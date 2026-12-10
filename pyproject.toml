@@ -3,9 +3,9 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "hl"
-version = "0.1.0"
-description = "Household accounting system built on hledger"
+name = "aledger"
+version = "0.2.0"
+description = "Household accounting system built on hledger (plaintext journals)"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 dependencies = [
@@ -19,16 +19,17 @@ charts = ["matplotlib>=3.7"]
 mcp = ["mcp>=1.26"]
 embeddings = ["sentence-transformers>=2.2", "numpy>=1.24"]
 ocr = ["pytesseract>=0.3", "Pillow>=10.0"]
-all = ["hl[ai,download,charts,mcp,embeddings,ocr]"]
+all = ["aledger[ai,download,charts,mcp,embeddings,ocr]"]
 
 [project.scripts]
+aledger = "aledger.cli:main"
 hl = "hl.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["lib"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "tests_new"]
 pythonpath = ["lib"]
 markers = [
     "tui: TUI tests requiring a real PTY (deselect with '-m \"not tui\"')",

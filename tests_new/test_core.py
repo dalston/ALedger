@@ -1,0 +1,55 @@
+import os
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from aledger.core.money import Money, parse_money
+from aledger.core.paths import (data_root, household_root,
+                                is_valid_household_id)
+
+
+def test_money_is_decimal_not_float():
+    m = Money(Decimal("90.41"))
+    assert isinstance(m.amount, Decimal)
+    assert str(m) == "$90.41"
+
+
+def test_money_add_same_commodity():
+    assert Money(Decimal("1.00")) + Money(Decimal("2.00")) == Money(Decimal("3.00"))
+
+
+def test_money_add_different_commodity_raises():
+    with pytest.raises(ValueError):
+        Money(Decimal("1"), "USD") + Money(Decimal("1"), "ILS")
+
+
+def test_parse_money_variants():
+    assert parse_money("$-90.41").amount == Decimal("-90.41")
+    assert parse_money("1,234.56").amount == Decimal("1234.56")
+    assert parse_money("0.01", "BTC").amount == Decimal("0.01000000")
+    with pytest.raises(ValueError):
+        parse_money("not-money")
+
+
+def test_household_id_validation():
+    assert is_valid_household_id("household-1")
+    assert not is_valid_household_id("../etc")
+    assert not is_valid_household_id("/etc/passwd")
+    assert not is_valid_household_id("a b")
+    assert not is_valid_household_id("")
+
+
+def test_household_root_blocks_traversal():
+    with pytest.raises(ValueError):
+        household_root("../escape")
+
+
+def test_data_root_env(monkeypatch, tmp_path):
+    monkeypatch.setenv("ALEDGER_DATA", str(tmp_path / "data"))
+    assert data_root() == (tmp_path / "data").resolve()
+
+
+def test_data_root_default(monkeypatch):
+    monkeypatch.delenv("ALEDGER_DATA", raising=False)
+    assert data_root() == Path.home() / ".aledger"

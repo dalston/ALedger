@@ -1,0 +1,106 @@
+"""config — load aledger.yaml. Defaults win when no file exists.
+
+Purpose: resolve global + per-household config, with env overrides.
+Inputs: $ALEDGER_DATA/config/aledger.yaml (YAML, optional),
+  env ALEDGER_* (see ENV_OVERRIDES).
+Outputs: dict with keys: data_root, web {host, port, token},
+  ollama {endpoint, model, fallback_model, enabled, timeout},
+  currency {default, rates_source}, households {default}.
+Invariants:
+  - Missing config file is NOT an error; defaults apply.
+  - Secrets (web token, API keys) come from env or file, never defaults
+    that grant access: web token defaults to a random per-install token
+    stored in $ALEDGER_DATA/config/.web-token (created once).
+  - yaml.safe_load only; never yaml.load.
+"""
+from __future__ import annotations
+
+import os
+import secrets
+from pathlib import Path
+from typing import Any
+
+try:
+    import yaml
+    _HAS_YAML = True
+except ImportError:  # pragma: no cover
+    _HAS_YAML = False
+
+from .paths import config_file, data_root
+
+__all__ = ["DEFAULTS", "load_config", "web_token"]
+
+DEFAULTS: dict[str, Any] = {
+    "web": {"host": "127.0.0.1", "port": 8080, "token_required": True},
+    "ollama": {"endpoint": "http://127.0.0.1:11434",
+               "model": "qwen3:8b", "fallback_model": "qwen2.5:3b",
+               "enabled": True, "timeout": 120},
+    "currency": {"default": "USD", "rates_source": "static"},
+    "households": {"default": "household-1"},
+}
+
+ENV_OVERRIDES = {
+    "ALEDGER_WEB_HOST": ("web", "host"),
+    "ALEDGER_WEB_PORT": ("web", "port"),
+    "ALEDGER_WEB_TOKEN": ("web", "token"),
+    "ALEDGER_OLLAMA_HOST": ("ollama", "endpoint"),
+    "ALEDGER_OLLAMA_MODEL": ("ollama", "model"),
+    "ALEDGER_CURRENCY": ("currency", "default"),
+}
+
+
+def _deep_merge(base: dict, over: dict) -> dict:
+    out = dict(base)
+    for key, val in over.items():
+        if isinstance(val, dict) and isinstance(out.get(key), dict):
+            out[key] = _deep_merge(out[key], val)
+        else:
+            out[key] = val
+    return out
+
+
+def load_config(root: Path | None = None) -> dict[str, Any]:
+    """Load config file + env overrides over DEFAULTS. Never raises
+    on a missing/unreadable file — logs via return value 'errors'."""
+    cfg: dict[str, Any] = _deep_merge(DEFAULTS, {})
+    errors: list[str] = []
+    path = config_file(root)
+    if path.is_file():
+        try:
+            raw = path.read_text(encoding="utf-8")
+            data = yaml.safe_load(raw) if _HAS_YAML else {}
+            if isinstance(data, dict):
+                cfg = _deep_merge(cfg, data)
+        except Exception as exc:  # noqa: BLE001 — config must not crash boot
+            errors.append(f"{path}: {exc}")
+    for env, (section, key) in ENV_OVERRIDES.items():
+        if env in os.environ:
+            val: Any = os.environ[env]
+            if key == "port":
+                try:
+                    val = int(val)
+                except ValueError:
+                    errors.append(f"{env}: not an int")
+                    continue
+            cfg.setdefault(section, {})[key] = val
+    cfg["data_root"] = str(root or data_root())
+    cfg["errors"] = errors
+    return cfg
+
+
+def web_token(root: Path | None = None) -> str:
+    """Return the web token: env ALEDGER_WEB_TOKEN, else the persisted
+    per-install token in $ALEDGER_DATA/config/.web-token (created once,
+    mode 0o600). Never a hardcoded default."""
+    env = os.environ.get("ALEDGER_WEB_TOKEN", "").strip()
+    if env:
+        return env
+    base = root or data_root()
+    token_file = base / "config" / ".web-token"
+    if token_file.is_file():
+        return token_file.read_text(encoding="utf-8").strip()
+    token = secrets.token_urlsafe(32)
+    token_file.parent.mkdir(parents=True, exist_ok=True)
+    token_file.write_text(token, encoding="utf-8")
+    os.chmod(token_file, 0o600)
+    return token

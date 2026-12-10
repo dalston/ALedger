@@ -67,6 +67,9 @@ aledger quickstart FILE.csv --organization organization-1
 | `budget init --from D --to D [--period auto] [--write]` | Generate a budget from actuals (fuzzy dates: `last 6 months`, `jan`, `ytd`); `budget show [--month YYYY-MM]` compares budgeted vs actual |
 | `remote status\|balance\|transactions\|organizations\|check\|import` | Workstation client for the container API (`ALEDGER_URL`, default `http://127.0.0.1:8080`) |
 | `categorize DESC` | Rules/keyword account for a description |
+| `categories [--list] [--rename OLD NEW --yes] [--merge OLD NEW --yes]` | Account tree TUI (curses); `--list` prints tree + balances; rename/merge rewrite journal postings + rules (backup, re-parse) |
+| `calendar [--print [YYYY-MM]] [--day YYYY-MM-DD]` | Month-view TUI (curses) with per-day expense totals; `--print` / `--day` are headless |
+| `classify [--list] [--dry-run] [--apply N --account ACCT [--learn] --yes]` | Uncategorized queue TUI (curses) with categoriser suggestion + confidence; `--learn` saves a learned rule only on confirmation |
 | `organizations` | List organizations under `$ALEDGER_DATA` |
 | `web [--port N] [--no-token] [--single-user]` | Web/API server (localhost, token required by default; `--single-user` is testing only: bypasses user management + token auth, local owns every org) |
 | `--install [--system]` | Install systemd unit — NOT enabled on boot |

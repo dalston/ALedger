@@ -43,7 +43,8 @@
 | `systemd` | Render/install/uninstall unit. Never enables on boot. | `systemd/__init__.py` |
 | `web` | Web/API + dashboard. Native: 127.0.0.1; Docker: 0.0.0.0 in-container (host mapping stays 127.0.0.1:8080). Bearer token required. Browser GET / with no token gets a login page (200 HTML, POST /login sets an HttpOnly cookie); /api/* still returns 401 JSON. Dashboard: summary cards, per-commodity balances tree, inline-SVG monthly chart, budget vs actual, filterable transactions, org switcher; light/dark toggle (`data-theme`, localStorage); every user/journal string escaped; no financial data in logs. POST /api/import (editor/owner); org CRUD under /api/organizations* (token + owner). Handler errors -> 500 `{"error": "internal_error"}`; /api/health never raises. | `web/handlers.py`, `web/dashboard.py`, `web/dashboard_data.py`, `web/charts.py`, `web/login.py`, `web/org_routes.py`, `web/server.py`, `web/import_routes.py` |
 | `org` | Organization CRUD + archive lifecycle + legacy households/ migration. Metadata in `organizations/<id>/config/metadata.yaml`; delete moves to `trash/`. | `org/core.py`, `org/migrate.py`, `org/flags.py`, `org/cli.py` |
-| `cli` | `aledger` dispatch: status, doctor, check, init, quickstart, import, rules, budget, remote, web, org, organizations | `cli.py` |
+| `cli` | `aledger` dispatch: status, doctor, check, init, quickstart, import, rules, budget, remote, web, org, organizations, categories, calendar, classify | `cli.py` |
+| `tui` | Curses screens + headless modes: `categories` (tree, rename/merge), `calendar` (month, per-day totals), `classify` (uncategorized queue, learn-on-confirm). Logic in `tui/logic.py` + `tui/queue.py` (TTY-free, tested); screens are thin curses wrappers. Writes are text-level journal rewrites (backup + atomic write + re-parse). | `tui/logic.py`, `tui/queue.py`, `tui/calendar.py`, `tui/categories.py`, `tui/classify.py`, `tui/common.py` |
 | `initcmd` / `quickstart` | First run: `init --example/--empty`, `status`, `quickstart FILE.csv` | `initcmd.py`, `quickstart.py` |
 | `budget_cmd` / `rules_cmd` / `remote_cmd` | Subcommand front ends for budget / rules / remote | `budget_cmd.py`, `rules_cmd.py`, `remote_cmd.py` |
 | `remote` | Workstation HTTP client for the container API (stdlib urllib) | `remote/__init__.py` |
@@ -78,6 +79,9 @@ bin/aledger remote status|balance|transactions|organizations|check|import
 bin/aledger remote organization <id> | org-create <id> | org-archive <id> | org-restore <id> | org-delete <id>
 bin/aledger org create <id> [--name N] [--description T] | list [--all] | show <id> | rename <id> <new-id> | archive <id> | restore <id> | delete <id> [--force] | migrate [--yes] [--force]
 bin/aledger categorize DESC           # rules/keyword account for a description
+bin/aledger categories [--list]       # account-tree TUI; --rename/--merge OLD NEW --yes (headless)
+bin/aledger calendar [--print [YYYY-MM]] [--day YYYY-MM-DD]  # month-view TUI
+bin/aledger classify [--list]         # uncategorized queue TUI; --apply N --account ACCT [--learn] --yes
 bin/aledger web [--port N]            # web/API on 127.0.0.1:8080 (token required)
 bin/aledger web --single-user         # testing only: bypass user mgmt + token
                                       # (also: --single-user before web, ALEDGER_SINGLE_USER=1,

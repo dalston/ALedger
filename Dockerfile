@@ -1,0 +1,29 @@
+# syntax=docker/dockerfile:1
+# ALedger — Docker image.
+# Build:  docker build -t aledger:latest .
+# Run:    docker run --rm -p 127.0.0.1:8080:8080 \
+#           -v "$ALEDGER_DATA":/data -e ALEDGER_DATA=/data aledger:latest
+# Ollama: host Ollama is reached via host.docker.internal:11434
+#         (set ALEDGER_OLLAMA_HOST=http://host.docker.internal:11434).
+#         Or run Ollama as a second service in docker-compose.yml.
+FROM python:3.12-slim
+
+# hledger binary (Debian package) + CA certs for HTTPS rate lookups.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends hledger ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY lib/ ./lib/
+COPY data-example/ ./data-example/
+RUN pip install --no-cache-dir -e . \
+ && python3 -m compileall -q lib/aledger \
+ && useradd --create-home --uid 1000 aledger
+USER aledger
+ENV ALEDGER_DATA=/data
+ENV PYTHONUNBUFFERED=1
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
+  CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health?household=household-1', timeout=3)" || exit 1
+CMD ["aledger", "web"]

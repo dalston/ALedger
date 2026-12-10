@@ -1,0 +1,22 @@
+# ALedger systemd unit — TEMPLATE. Installed by `aledger --install`.
+# NOT enabled on boot by default. Enable only when the user asks:
+#   systemctl --user enable --now aledger.service
+# Paths: user mode  ~/.config/systemd/user/aledger.service
+#        system mode /etc/systemd/system/aledger.service
+[Unit]
+Description=ALedger — plaintext home finance (Docker)
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+Restart=on-failure
+RestartSec=10
+Environment=ALEDGER_DATA=%h/.aledger
+ExecStart=/usr/bin/docker run --rm --name aledger -e ALEDGER_DATA=/data -v %h/.aledger:/data -p 127.0.0.1:8080:8080 aledger:latest
+ExecStop=/usr/bin/docker stop aledger
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

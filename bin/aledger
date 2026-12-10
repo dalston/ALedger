@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# aledger — wrapper: run locally, or install/uninstall the systemd service.
+# Usage:
+#   bin/aledger                    # run web server (local, foreground)
+#   bin/aledger status|doctor|check|import FILE|categorize DESC|web|households
+#   bin/aledger --install          # systemd user unit (NOT enabled on boot)
+#   bin/aledger --install --system # systemd system unit (needs root)
+#   bin/aledger --uninstall
+#   bin/aledger --docker           # run the Docker container (foreground)
+# Env: ALEDGER_DATA (default $HOME/.aledger), ALEDGER_WEB_TOKEN.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export PYTHONPATH="$ROOT/lib${PYTHONPATH:+:$PYTHONPATH}"
+export ALEDGER_DATA="${ALEDGER_DATA:-$HOME/.aledger}"
+
+if [[ "${1:-}" == "--docker" ]]; then
+  shift
+  exec docker run --rm -p 127.0.0.1:8080:8080 \
+    -e ALEDGER_DATA=/data \
+    -e ALEDGER_OLLAMA_HOST="${ALEDGER_OLLAMA_HOST:-http://host.docker.internal:11434}" \
+    -v "$ALEDGER_DATA:/data" \
+    --add-host=host.docker.internal:host-gateway \
+    aledger:latest "$@"
+fi
+
+if [[ "${1:-}" == "--install" || "${1:-}" == "--uninstall" ]]; then
+  exec python3 -m aledger.cli "$@"
+fi
+
+# Local run: prefer the installed `aledger` console script, else the module.
+if command -v aledger >/dev/null 2>&1; then
+  exec aledger "$@"
+else
+  exec python3 -m aledger.cli "$@"
+fi

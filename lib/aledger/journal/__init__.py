@@ -16,6 +16,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+from ..core.errors import is_verbose
 from ..core.money import Money, parse_money
 
 __all__ = ["Posting", "Transaction", "parse_journal", "parse_file",
@@ -28,6 +29,16 @@ _INCLUDE_RE = re.compile(r"^include\s+(.+)$")
 
 class JournalError(ValueError):
     """Journal is malformed or unbalanced."""
+
+
+def _parse_error(lineno: int, line: str) -> str:
+    """Parse-failure message. The raw line is journal content
+    (descriptions, amounts, accounts) — include it only in verbose
+    mode, where the operator asked for detail; otherwise line number
+    only, so the error is safe to print or log."""
+    if is_verbose():
+        return f"line {lineno}: cannot parse {line!r}"
+    return f"line {lineno}: cannot parse line"
 
 
 @dataclass
@@ -62,12 +73,15 @@ class Transaction:
 
 
 def check_balanced(txn: Transaction) -> None:
-    """Raise JournalError if postings do not sum to zero per commodity."""
+    """Raise JournalError if postings do not sum to zero per commodity.
+
+    The message carries the date + commodity only — never the
+    description or the amount (no financial data in error output).
+    """
     for commodity, total in txn.total_by_commodity().items():
         if total != 0:
             raise JournalError(
-                f"{txn.date} {txn.description!r}: unbalanced "
-                f"{commodity} {total}")
+                f"{txn.date}: unbalanced {commodity}")
 
 
 def parse_journal(text: str) -> list[Transaction]:
@@ -116,7 +130,7 @@ def parse_journal(text: str) -> list[Transaction]:
             money, cost = _parse_amount(amt)
             current.postings.append(Posting(acct, money, cost=cost))
             continue
-        raise JournalError(f"line {lineno}: cannot parse {line!r}")
+        raise JournalError(_parse_error(lineno, line))
     if current is not None:
         check_balanced(current)
         txns.append(current)

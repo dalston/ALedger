@@ -31,9 +31,11 @@ try:
 except ImportError:  # pragma: no cover
     _HAS_YAML = False
 
+from .errors import is_verbose
+from .logging import redact
 from .paths import config_file, data_root
 
-__all__ = ["DEFAULTS", "load_config", "web_token"]
+__all__ = ["DEFAULTS", "load_config", "web_token", "web_token_source"]
 
 DEFAULTS: dict[str, Any] = {
     "web": {"host": "127.0.0.1", "port": 8080, "token_required": True},
@@ -82,7 +84,7 @@ def load_config(root: Path | None = None) -> dict[str, Any]:
             if isinstance(data, dict):
                 cfg = _deep_merge(cfg, data)
         except Exception as exc:  # noqa: BLE001 — config must not crash boot
-            errors.append(f"{path}: {exc}")
+            errors.append(redact(f"{path}: {exc}"))
     for env, (section, key) in ENV_OVERRIDES.items():
         if env in os.environ:
             val: Any = os.environ[env]
@@ -90,7 +92,7 @@ def load_config(root: Path | None = None) -> dict[str, Any]:
                 try:
                     val = int(val)
                 except ValueError:
-                    errors.append(f"{env}: not an int")
+                    errors.append(redact(f"{env}: not an int"))
                     continue
             cfg.setdefault(section, {})[key] = val
     cfg["data_root"] = str(root or data_root())
@@ -99,6 +101,30 @@ def load_config(root: Path | None = None) -> dict[str, Any]:
 
 
 _EPHEMERAL_TOKEN: str | None = None
+
+
+def web_token_source(root: Path | None = None) -> str:
+    """Where the web token comes from, WITHOUT the value.
+
+    Returns "env" (ALEDGER_WEB_TOKEN), "file"
+    ($ALEDGER_DATA/config/.web-token), "ephemeral" (a fallback token
+    was already minted in this process because the file could not
+    be written — see web_token), or "none" (no token minted yet; the
+    first web_token() call will persist one). Verbose output uses
+    this; the token value itself is never printed or logged.
+    """
+    if os.environ.get("ALEDGER_WEB_TOKEN", "").strip():
+        return "env"
+    base = root or data_root()
+    token_file = base / "config" / ".web-token"
+    try:
+        if token_file.is_file():
+            return "file"
+    except OSError:
+        pass
+    if _EPHEMERAL_TOKEN is not None:
+        return "ephemeral"
+    return "none"
 
 
 def web_token(root: Path | None = None) -> str:
@@ -110,8 +136,17 @@ def web_token(root: Path | None = None) -> str:
     owned by another uid — the container entrypoint normally fixes
     this), do NOT crash the boot with PermissionError. Use an
     ephemeral in-memory token for this process only, warn loudly,
-    and print the fix. The token is printed once so the operator can
-    still use `aledger remote` in this run; it is lost on restart.
+    and print the fix.
+
+    Ephemeral-token print policy (the ONE exception to "never print
+    a token", decided in the error-handling slice): the token VALUE
+    is printed to stderr only when it was just generated AND the
+    operator can actually use it in this session — i.e. stderr is
+    an interactive TTY, or verbose mode is on. In non-interactive
+    runs (systemd, Docker logs, CI) the value is withheld: it would
+    land in a log file, and it is useless there anyway (lost on
+    restart). The warning + fix hint print in all cases, without
+    the value. The value is never written to a file or a log.
     """
     global _EPHEMERAL_TOKEN
     env = os.environ.get("ALEDGER_WEB_TOKEN", "").strip()
@@ -142,6 +177,11 @@ def web_token(root: Path | None = None) -> str:
                   file=sys.stderr)
             print("  or set ALEDGER_WEB_TOKEN, or (Docker) rebuild "
                   "with the fixed entrypoint.", file=sys.stderr)
-            print(f"WARNING: ephemeral web token: {token}",
-                  file=sys.stderr)
+            if sys.stderr.isatty() or is_verbose():
+                print(f"WARNING: ephemeral web token: {token}",
+                      file=sys.stderr)
+            else:
+                print("WARNING: ephemeral token value withheld "
+                      "(non-interactive run; re-run on a TTY or with "
+                      "--verbose to display it).", file=sys.stderr)
         return _EPHEMERAL_TOKEN

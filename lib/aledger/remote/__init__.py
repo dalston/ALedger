@@ -29,7 +29,15 @@ DEFAULT_BASE_URL = "http://127.0.0.1:8080"
 
 
 class RemoteError(Exception):
-    """Actionable remote failure. str() is safe to show the user."""
+    """Actionable remote failure. str() is safe to show the user.
+
+    ``code`` is a key of core.errors.ERROR_CODES, so the CLI can
+    report it as ``aledger: <code>: <message> (hint: ...)``.
+    """
+
+    def __init__(self, message: str, code: str = "remote-error"):
+        super().__init__(message)
+        self.code = code
 
 
 def mask_token(token: str | None) -> str:
@@ -117,13 +125,15 @@ class RemoteClient:
                     "unauthorized (401): token missing or wrong — check "
                     "ALEDGER_WEB_TOKEN or $ALEDGER_DATA/config/.web-token "
                     f"(token in use ends {mask_token(self.token)})"
-                    + (f": {detail}" if detail else "")) from exc
+                    + (f": {detail}" if detail else ""),
+                    code="remote-auth") from exc
             if exc.code == 403:
                 raise RemoteError(
                     "forbidden (403): the token user may not access that "
                     "household — cross-household access is denied by the "
                     "server ACL"
-                    + (f": {detail}" if detail else "")) from exc
+                    + (f": {detail}" if detail else ""),
+                    code="remote-forbidden") from exc
             if exc.code == 404:
                 raise RemoteError(
                     f"not found (404): {method} {path} — the server has no "
@@ -142,7 +152,8 @@ class RemoteClient:
             if "refused" in str(reason).lower():
                 raise RemoteError(
                     f"connection refused to {self.base_url} — is the "
-                    "container running? Run: docker compose up") from exc
+                    "container running? Run: docker compose up",
+                    code="remote-unreachable") from exc
             raise RemoteError(
                 f"could not reach {self.base_url}: {reason}") from exc
 

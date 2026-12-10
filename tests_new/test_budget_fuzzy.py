@@ -178,7 +178,7 @@ def test_budget_cmd_show_missing_journal_hint(monkeypatch, tmp_path, capsys):
     assert rc == 1
     captured = capsys.readouterr()
     out = captured.out + captured.err
-    assert "No journal data found" in out
+    assert "aledger: no-journal: no journal at" in out
     assert "aledger init --example" in out
     assert "aledger quickstart FILE.csv" in out
 

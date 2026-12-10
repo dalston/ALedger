@@ -15,20 +15,39 @@
 git clone https://github.com/dalston/ALedger.git
 cd ALedger
 pip install -e .                 # core deps (pyyaml)
+
+# First run — pick one:
+bin/aledger quickstart statement.csv   # new household from a bank CSV (preview only)
+bin/aledger init --example             # synthetic 6-month household (164 txns)
+bin/aledger init --empty               # empty journal + commented rules/budget templates
+
 bin/aledger status               # config, data root, journal, Ollama
 bin/aledger doctor               # hledger present? Ollama up? journal found?
 bin/aledger check                # parse + balance-check the journal
 bin/aledger web                  # web/API on http://127.0.0.1:8080 (token required)
 ```
 
+No journal yet? `aledger status` says so and prints the fix:
+
+```bash
+No journal found at $ALEDGER_DATA/households/household-1/journal/main.journal
+aledger init --example --household household-1
+aledger quickstart FILE.csv --household household-1
+```
+
 ## `aledger` commands
 
 | Command | Description |
 |---|---|
+| `init [--household H] (--example\|--empty) [--force]` | Create household layout; never overwrites an existing journal without `--force` |
+| `quickstart FILE.csv [--household H] [--yes] [--learn-rules]` | First import: create layout if missing (asks on TTY, `--yes` if not), preview CSV import |
 | `status` | Config, data root, journal path, Ollama endpoint/model |
 | `doctor` | hledger / Ollama / journal checks (Ollama down ≠ model missing) |
 | `check [--household H]` | Parse journal, verify every transaction balances |
-| `import FILE [--household H]` | Prosperity CSV preview → categorised rows (dry-run) |
+| `import FILE [--household H] [--write] [--learn-rules]` | Prosperity CSV preview (dry-run); `--write` imports atomically (backup, dedupe, archive); `--learn-rules` saves learned rules (explicit permission) |
+| `rules list\|show\|generate\|edit` | List/show rules files; `generate --from-journal [--write]` learns rules from journal history; `edit` opens `$EDITOR` |
+| `budget init --from D --to D [--period auto] [--write]` | Generate a budget from actuals (fuzzy dates: `last 6 months`, `jan`, `ytd`); `budget show [--month YYYY-MM]` compares budgeted vs actual |
+| `remote status\|balance\|transactions\|households\|check\|import` | Workstation client for the container API (`ALEDGER_URL`, default `http://127.0.0.1:8080`) |
 | `categorize DESC` | Rules/keyword account for a description |
 | `households` | List households under `$ALEDGER_DATA` |
 | `web [--port N] [--no-token]` | Web/API server (localhost, token required by default) |
@@ -43,6 +62,23 @@ Legacy launcher (unchanged in this PR): `bin/hl <command>` — see `AGENTS.md`.
 ```bash
 docker build -t aledger:latest .
 docker compose up --build        # web on http://127.0.0.1:8080
+```
+
+## Remote workflow (workstation → container)
+
+The container runs the web API (`aledger web`, localhost +
+Bearer token); the workstation talks to it with `aledger remote`
+(`lib/aledger/remote/` + `lib/aledger/remote_cmd.py`, stdlib only).
+Token: `ALEDGER_WEB_TOKEN` env, else `$ALEDGER_DATA/config/.web-token`.
+
+```bash
+docker compose up
+aledger remote status                    # health + token (masked)
+aledger remote balance                   # balances, Decimal per account
+aledger remote transactions --limit 10   # newest first
+aledger remote households                # households this token may access
+aledger remote check                     # health + balance sanity
+aledger remote import FILE.csv [--household H]  # token-gated POST /api/import
 ```
 
 ```bash
@@ -112,7 +148,7 @@ Detail: `docs/llm-selection.md`.
 ## Testing
 
 ```bash
-# New core (this PR) — 37 tests, no network, no Ollama, no hledger needed
+# New core (this PR) — 120 tests, no network, no Ollama, no hledger needed
 PYTHONPATH=lib python3 -m pytest tests_new/ -q
 # Legacy suite (not run in this PR; old code untouched)
 PYTHONPATH=lib python3 -m pytest tests/ -q -m "not tui"

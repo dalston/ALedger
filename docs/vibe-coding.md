@@ -241,3 +241,100 @@ def acquire(path):
 - [ ] Docs updated in same PR (`README.md`, `AGENTS.md`, `docs/`)
 - [ ] No real data, no secrets, no `main` commits
 - [ ] PR description: what changed, how tested, what was not tested
+
+## 14. Budget generation (`aledger budget`)
+
+Generate a periodic-transaction budget from actuals, then compare it
+against a month's real spend. Amounts are Decimal averages per period
+over the range, rounded to cents; a checking plug line makes the rule
+balance. Dates accept hledger-style fuzzy references (`last 6 months`,
+`jan 2026`, `today`, `ytd`, ...); see `lib/aledger/core/fuzzy_dates.py`.
+
+```bash
+# Preview a budget built from the last 6 months (auto period)
+aledger budget init --from "last 6 months" --to today --period auto
+
+# Write it to households/<id>/journal/budget-<period>.journal
+# (backs up any existing file to .bak first)
+aledger budget init --from "last 6 months" --to today --period auto --write
+
+# Budgeted vs actual for a month
+aledger budget show --month 2026-06
+```
+
+Period auto-pick: span < 45 days → weekly, < 1 year → monthly,
+≥ 1 year → quarterly, ≥ 2 years → yearly. Generated budgets cover
+USD expense/income accounts only; opening balances are excluded.
+
+## 15. Remote workflow (workstation → container)
+
+The container runs the web API (`aledger web`, localhost +
+Bearer token); the workstation talks to it with `aledger remote`.
+Client: `lib/aledger/remote/` (`RemoteClient`, stdlib urllib only);
+commands: `lib/aledger/remote_cmd.py` (`main(argv) -> int`, wired into
+`cli.py` as the `remote` subcommand).
+
+```bash
+docker compose up
+aledger remote status                    # health + token (masked, last 4)
+aledger remote balance [--household H]   # balances, Decimal per account
+aledger remote transactions --limit 10   # newest first
+aledger remote households                # households this token may access
+aledger remote check                     # health + balance sanity
+aledger remote import FILE.csv [--household H]  # token-gated POST /api/import
+```
+
+Config: base URL from `ALEDGER_URL` (default `http://127.0.0.1:8080`);
+token from `ALEDGER_WEB_TOKEN`, else `$ALEDGER_DATA/config/.web-token`
+(0600). Errors are actionable: connection refused → `docker compose up`;
+401 → token sources; 403 → cross-household ACL denial. The full token
+is never printed (masked to last 4 chars). Amounts are parsed as
+`Decimal` from JSON strings, never float.
+
+`remote import FILE.csv` POSTs multipart to the token-gated
+`POST /api/import` (editor/owner role). The server runs the same
+`csv_import.import_csv` pipeline as the CLI (atomic write, backup,
+dedupe, archive to `imported/`).
+
+## 16. First run — init / quickstart
+
+| Command | Behaviour |
+|---|---|
+| `aledger init --example [--household H] [--force]` | Seed layout from `data-example/` (journal, rules, budget, Prosperity CSVs) |
+| `aledger init --empty [--household H] [--force]` | Empty journal + commented rules/budget templates (hledger-valid) |
+| `aledger quickstart FILE.csv [--household H] [--yes] [--learn-rules]` | Create layout if missing, then preview the CSV import (nothing written) |
+| `aledger status [--household H]` | Households, journal + txn count; `No journal found` + exact fix when missing |
+
+| Rule | Detail |
+|---|---|
+| Never overwrite | `init` refuses when the journal exists; `--force` required to overwrite |
+| No silent creation | `quickstart` without `--yes` asks `y/N` on a TTY; non-interactive without `--yes` creates nothing |
+| Preview only | `quickstart` never writes the journal; import pipeline is `aledger.csv_import` |
+| Wired | Rule learning: `csv_import.import_csv(learn_rules=True)` + `rules.generate_rules_text`; `--learn-rules` writes `rules/learned.rules`. Starter budget: `budget.budget_from_actuals` on the preview transactions (in-memory); save it with `aledger budget init … --write` |
+| Wiring | Logic in `lib/aledger/initcmd.py` + `lib/aledger/quickstart.py`; dispatch in `cli.py` |
+
+```bash
+aledger quickstart ~/Downloads/prosperity.csv --yes
+aledger init --example --household household-1
+aledger init --empty --force   # overwrite an existing journal
+```
+
+## 17. Import --write + auto-rules workflow
+
+```bash
+aledger import FILE --write --learn-rules
+aledger rules list
+aledger rules show [FILE]
+aledger rules generate --from-journal [--household H] [--write]
+aledger rules edit [FILE]
+```
+
+| Rule | Detail |
+|---|---|
+| Preview is the default | `import` without `--write` categorises and counts, writes nothing |
+| `--write` | Backs up the journal first (`<journal>.<YYYYMMDD-HHMMSS>.bak`), appends new balanced transactions atomically (`core.atomic`), dedupes on (date, description, amount), moves the CSV to `imported/` (move, not copy) |
+| `--learn-rules` | Explicit flag only (or interactive y/N on a TTY in the CLI when `--write`); never by default. The CLI writes the learned text to `rules/learned.rules` when the flag was given |
+| `rules generate --write` | Writes `<household>/rules/learned.rules`; without `--write` it prints to stdout |
+| Learned rules | Merchant → account from journal history, only merchants seen 2+ times (or explicitly confirmed); counts in comments; header says "edit this file by hand — rules are plain text" |
+| One parser only | `rules.parse_rules` / `match_account` — learned text re-parses with it; never write a second parser |
+| Wiring | `csv_import.import_csv`, `rules.learn_rules` / `rules_from_history` / `generate_rules_text`, `rules_cmd.main` — dispatch in `cli.py` |

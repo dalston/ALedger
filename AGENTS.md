@@ -18,7 +18,7 @@
 | `bin/aledger` | Wrapper: run locally, `--docker`, `--install` / `--uninstall` (systemd) |
 | `bin/hl` | Legacy launcher |
 | `data-example/` | Synthetic 6-month household data (164 txns) + Prosperity CSVs + rules + budget + generator |
-| `tests_new/` | Tests for new code (37+ tests, no network) |
+| `tests_new/` | Tests for new code (120 tests, no network) |
 | `tests/` | Legacy test suite (not run in the overhaul PR) |
 | `docs/` | `vibe-coding.md`, `architecture.md`, `llm-selection.md`, `audit-2026-12-10.md` |
 | `ASSETS/` | Agent scratch space. Never imported by product code. |
@@ -41,8 +41,13 @@
 | `currency` | Display-only conversion, pluggable rates, never rewrites journal | `currency/__init__.py` |
 | `plugins` | In-code registry: importer / rates / reporter / categoriser | `plugins/__init__.py` |
 | `systemd` | Render/install/uninstall unit. Never enables on boot. | `systemd/__init__.py` |
-| `web` | Read-only stdlib web/API. Localhost, Bearer token required. | `web/__init__.py` |
-| `cli` | `aledger` dispatch: status, doctor, check, import, categorize, web, households | `cli.py` |
+| `web` | Web/API. Localhost, Bearer token required. POST /api/import is the only write (editor/owner). | `web/__init__.py` |
+| `cli` | `aledger` dispatch: status, doctor, check, init, quickstart, import, rules, budget, remote, web, households | `cli.py` |
+| `initcmd` / `quickstart` | First run: `init --example/--empty`, `status`, `quickstart FILE.csv` | `initcmd.py`, `quickstart.py` |
+| `budget_cmd` / `rules_cmd` / `remote_cmd` | Subcommand front ends for budget / rules / remote | `budget_cmd.py`, `rules_cmd.py`, `remote_cmd.py` |
+| `remote` | Workstation HTTP client for the container API (stdlib urllib) | `remote/__init__.py` |
+| `core/doctor` | Package self-check: every subpackage found/missing | `core/doctor.py` |
+| `core/fuzzy_dates` | Fuzzy date references (`last month`, `jan`, `ytd`, …) | `core/fuzzy_dates.py` |
 
 ## `$ALEDGER_DATA` layout
 
@@ -59,9 +64,13 @@
 
 ```bash
 bin/aledger status                    # config, data root, journal, Ollama
-bin/aledger doctor                    # hledger / Ollama / journal checks
+bin/aledger doctor                    # package self-check + hledger/Ollama/journal
 bin/aledger check [--household H]     # parse + balance-check journal
-bin/aledger import FILE [--household H]  # Prosperity CSV preview (dry-run)
+bin/aledger import FILE [--household H] [--write] [--learn-rules]
+bin/aledger quickstart FILE.csv [--household H] [--yes] [--learn-rules]
+bin/aledger rules list|show|generate|edit
+bin/aledger budget init|show          # generate / compare a budget
+bin/aledger remote status|balance|transactions|households|check|import
 bin/aledger categorize DESC           # rules/keyword account for a description
 bin/aledger web [--port N]            # web/API on 127.0.0.1:8080 (token required)
 bin/aledger --install                 # systemd user unit (NOT enabled on boot)
@@ -118,5 +127,5 @@ PYTHONPATH=lib python3 -m pytest tests_new/ -q   # new tests
 ## Legacy (`lib/hl/`) — known issues
 
 - Web auth optional, default bind `0.0.0.0`; workflows run `shell=True`; MCP file tools unsandboxed. See `SECURITY.md` + `docs/audit-2026-12-10.md`.
-- Do not expose legacy web to a network. New `aledger web` is the deployed path: localhost + token + read-only API.
+- Do not expose legacy web to a network. New `aledger web` is the deployed path: localhost + token (+ token-gated POST /api/import).
 - `hl` commands still work via `bin/hl`. Migrate per `MIGRATION.md`, one slice per PR.

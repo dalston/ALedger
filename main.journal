@@ -1,5 +1,5 @@
-;include budget/forecast.journal
-include budget/budget-2026-05-minimal.journal
-include data/mybank.journal
-include data/mybank.journal
-
+; main.journal — EXAMPLE entry point (synthetic data only).
+; Real households live in $ALEDGER_DATA/households/<id>/journal/main.journal.
+; Never add transactions here. Never commit real data.
+include data-example/budget-2026.journal
+include data-example/2026.journal

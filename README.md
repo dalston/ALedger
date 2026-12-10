@@ -30,6 +30,21 @@ bin/aledger web                  # web/API on http://127.0.0.1:8080 (token requi
 # Authorization: Bearer <token> and still get 401 JSON without one.
 ```
 
+## Dashboard
+
+`GET /` (localhost, Bearer token or login cookie) shows:
+
+- Summary cards: checking, savings, income / expenses / net (latest month in the journal)
+- Balances per account and commodity, collapsible tree (never summed across currencies)
+- Monthly income/expense bar chart (inline SVG)
+- Budget vs actual for the latest month, progress bar per account
+- Recent transactions table (newest first, filterable) and an organization switcher
+
+Routes: `GET /` dashboard · `GET /login` sign-in page · `POST /login`
+(JSON `{"token": ...}`, sets an HttpOnly cookie) · `POST /logout` ·
+`GET /api/health` (`journal_ok`, transaction count, never raises).
+Theme: light/dark toggle, saved in the browser (`data-theme`).
+
 No journal yet? `aledger status` says so and prints the fix:
 
 ```bash

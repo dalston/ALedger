@@ -212,14 +212,14 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                                  "transactions": out})
                 return
             if parsed.path in ("/", "/index.html"):
-                bals = balances(organization)
-                rows = "".join(
-                    f"<tr><td>{a}</td><td>{c}: {v}</td></tr>"
-                    for a, by_cur in bals.items()
-                    for c, v in by_cur.items())
-                html = (f"<!doctype html><title>ALedger — {organization}</title>"
-                        f"<h1>ALedger — {organization}</h1>"
-                        f"<table>{rows}</table>")
+                from .dashboard import render_dashboard
+                from .dashboard_data import build_dashboard_data
+                data = build_dashboard_data(organization)
+                html = render_dashboard(
+                    data["org_display"], data["balances"],
+                    data["summary"], data["monthly"], data["budget"],
+                    data["transactions"], data["journal_ok"],
+                    data["organizations"])
                 self._send(200, html.encode(), "text/html")
                 return
             self._json(404, {"error": "not found"})

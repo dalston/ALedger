@@ -16,35 +16,41 @@ from __future__ import annotations
 import hmac
 from urllib.parse import parse_qs
 
+from .dashboard import login_css
+
 __all__ = ["LOGIN_HTML", "handle_login", "cookie_name"]
 
 cookie_name = "aledger-token"
 
-LOGIN_HTML = """<!doctype html><meta charset=utf-8>
-<title>ALedger — sign in</title>
-<h1>ALedger</h1>
-<p>Enter the web token to continue.</p>
-<p>Token: <code>$ALEDGER_WEB_TOKEN</code> or
-<code>$ALEDGER_DATA/config/.web-token</code></p>
-<form id=f method=post action=/login>
-<input id=t name=token type=password autocomplete=current-password
-  placeholder="web token" autofocus>
-<button>Sign in</button>
-</form>
-<p id=err style="color:red"></p>
-<script>
-document.getElementById('f').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const token = document.getElementById('t').value;
-  const r = await fetch('/login', {method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({token})});
-  if (r.ok) { location.href = '/'; }
-  else { document.getElementById('err').textContent =
-    'Wrong token — try again.'; }
-});
-</script>
-"""
+# Same stylesheet as the dashboard (web/dashboard.SHARED_CSS), so
+# the login page looks like the app it signs into.
+LOGIN_HTML = (
+    "<!doctype html><meta charset=utf-8>"
+    '<meta name="viewport" content="width=device-width, initial-scale=1">'
+    f"<style>{login_css()}</style>"
+    "<title>ALedger — sign in</title>"
+    "<h1>ALedger</h1>"
+    "<p>Enter the web token to continue.</p>"
+    "<p>Token: <code>$ALEDGER_WEB_TOKEN</code> or "
+    "<code>$ALEDGER_DATA/config/.web-token</code></p>"
+    '<form id="f" method="post" action="/login">'
+    '<input id="t" name="token" type="password" '
+    'autocomplete="current-password" placeholder="web token" autofocus>'
+    "<button>Sign in</button></form>"
+    '<p id="err"></p>'
+    "<script>"
+    "document.getElementById('f').addEventListener('submit', async (e) => {"
+    "  e.preventDefault();"
+    "  const token = document.getElementById('t').value;"
+    "  const r = await fetch('/login', {method: 'POST',"
+    "    headers: {'Content-Type': 'application/json'},"
+    "    body: JSON.stringify({token})});"
+    "  if (r.ok) { location.href = '/'; }"
+    "  else { document.getElementById('err').textContent ="
+    "    'Wrong token — try again.'; }"
+    "});"
+    "</script>"
+)
 
 
 def handle_login(handler, token: str) -> None:

@@ -5,15 +5,18 @@ Routes:
   GET  /            dashboard (HTML, balances by account)
   GET  /api/health {"status": "ok", "household": ..., "transactions": N}
   GET  /api/balance?account=expenses:food  (totals, Decimal as string)
-  GET  /api/transactions?limit=50
+  GET  /api/transactions?limit=50&household=H  (newest first)
+  GET  /api/households  (households the token user may access)
+  POST /api/import  (multipart CSV, Bearer token + editor/owner role)
 Auth: Bearer token (ALEDGER_WEB_TOKEN or $ALEDGER_DATA/config/.web-token).
   Token required by default; --no-token only for local dev, prints a warning.
 Binding: 127.0.0.1 by default. Never 0.0.0.0 unless explicitly configured.
 ACL: every request needs ?household=<id> (or X-Household header) and
   the ACL must allow the user (user from X-User header; default 'local').
 Invariants:
-  - No writes in this module (read-only API in v0.2; writes go through
-    the CLI with the confirmed pattern — see docs).
+  - The only write is POST /api/import, which requires a Bearer token
+    and an editor/owner role, and goes through the same import_csv
+    pipeline as the CLI (atomic write, backup, dedupe, archive).
   - Amounts are rendered as strings, never floats.
 """
 from __future__ import annotations
@@ -24,8 +27,10 @@ from urllib.parse import urlparse, parse_qs
 
 from ..auth import ACL
 from ..core.config import load_config, web_token
-from ..core.paths import data_root, journal_file
+from ..core.paths import data_root, household_root, journal_file
+from ..csv_import import import_csv
 from ..journal import parse_file
+from ..rules import parse_rules
 
 __all__ = ["run_server"]
 
@@ -50,6 +55,40 @@ def _balances(household: str, account_prefix: str = "") -> dict[str, dict[str, s
     for (account, commodity), total in sorted(sums.items()):
         out.setdefault(account, {})[commodity] = str(total)
     return out
+
+
+def _parse_multipart(body: bytes, boundary: bytes
+                     ) -> tuple[dict[str, str], dict[str, tuple[str, bytes]]]:
+    """Minimal multipart/form-data parser (stdlib only).
+
+    Returns (fields, files): fields[name] = text value,
+    files[name] = (filename, content bytes)."""
+    fields: dict[str, str] = {}
+    files: dict[str, tuple[str, bytes]] = {}
+    sep = b"--" + boundary
+    for part in body.split(sep)[1:]:
+        part = part.strip(b"\r\n")
+        if not part or part == b"--":
+            continue
+        head, _, content = part.partition(b"\r\n\r\n")
+        headers: dict[str, str] = {}
+        for line in head.decode("utf-8", "replace").split("\r\n"):
+            if ":" in line:
+                k, v = line.split(":", 1)
+                headers[k.strip().lower()] = v.strip()
+        disp = headers.get("content-disposition", "")
+        attrs: dict[str, str] = {}
+        for chunk in disp.split(";"):
+            chunk = chunk.strip()
+            if "=" in chunk:
+                k, v = chunk.split("=", 1)
+                attrs[k.strip()] = v.strip().strip('"')
+        name = attrs.get("name", "")
+        if "filename" in attrs:
+            files[name] = (attrs["filename"], content)
+        elif name:
+            fields[name] = content.decode("utf-8", "replace")
+    return fields, files
 
 
 def make_handler(acl: ACL, token: str, token_required: bool):
@@ -105,10 +144,25 @@ def make_handler(acl: ACL, token: str, token_required: bool):
                 self._json(200, {"household": household,
                                  "balances": _balances(household, prefix)})
                 return
+            if parsed.path == "/api/households":
+                # Households the token user may access (ACL grants).
+                # Sorted by id; role is the user's role on that household.
+                grants = acl.grants.get(user, {})
+                out = [{"household": h, "role": grants[h]}
+                       for h in sorted(grants)]
+                self._json(200, {"user": user, "households": out})
+                return
             if parsed.path == "/api/transactions":
-                limit = int(qs.get("limit", ["50"])[0])
+                try:
+                    limit = int(qs.get("limit", ["50"])[0])
+                except ValueError:
+                    self._json(400, {"error": "limit must be an integer"})
+                    return
+                limit = max(1, min(limit, 500))
                 path = journal_file(household)
                 txns = parse_file(path) if path.is_file() else []
+                # Newest first: journal is chronological, so take the
+                # last `limit` and reverse.
                 out = [{"date": str(t.date), "description": t.description,
                         "postings": [{"account": p.account,
                                       "amount": str(p.money.amount)
@@ -116,7 +170,7 @@ def make_handler(acl: ACL, token: str, token_required: bool):
                                       "commodity": p.money.commodity
                                       if p.money else None}
                                      for p in t.postings]}
-                       for t in txns[-limit:]]
+                       for t in reversed(txns[-limit:])]
                 self._json(200, {"household": household,
                                  "transactions": out})
                 return
@@ -132,6 +186,72 @@ def make_handler(acl: ACL, token: str, token_required: bool):
                 self._send(200, html.encode(), "text/html")
                 return
             self._json(404, {"error": "not found"})
+
+        def do_POST(self):
+            parsed = urlparse(self.path)
+            if parsed.path != "/api/import":
+                self._json(501, {"error": "not implemented"})
+                return
+            if token_required:
+                auth = self.headers.get("Authorization", "")
+                if auth != f"Bearer {token}":
+                    self._json(401, {"error":
+                                     "unauthorized: Bearer token required"})
+                    return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                self._json(400, {"error": "bad Content-Length"})
+                return
+            body = self.rfile.read(length) if length else b""
+            ctype = self.headers.get("Content-Type", "")
+            if "multipart/form-data" not in ctype or "boundary=" not in ctype:
+                self._json(400, {"error":
+                                 "multipart/form-data with a CSV file "
+                                 "is required"})
+                return
+            boundary = ctype.split("boundary=", 1)[1].strip().encode()
+            fields, files = _parse_multipart(body, boundary)
+            qs = parse_qs(parsed.query)
+            household = (fields.get("household")
+                         or qs.get("household", [None])[0]
+                         or self.headers.get("X-Household", "household-1"))
+            user = self.headers.get("X-User", "local")
+            try:
+                acl.require(user, household, "write")
+            except PermissionError as exc:
+                self._json(403, {"error": str(exc)})
+                return
+            if "file" not in files:
+                self._json(400, {"error": "no file part in upload"})
+                return
+            filename, content = files["file"]
+            jpath = journal_file(household)
+            if not jpath.is_file():
+                self._json(400, {"error":
+                                 f"no journal for household {household!r}; "
+                                 "run: aledger init --example"})
+                return
+            hroot = household_root(household)
+            upload = hroot / "import" / (filename or "upload.csv")
+            upload.parent.mkdir(parents=True, exist_ok=True)
+            upload.write_bytes(content)
+            rules_path = hroot / "rules" / "prosperity.rules"
+            rules = parse_rules(rules_path.read_text(encoding="utf-8")) \
+                if rules_path.is_file() else parse_rules("")
+            try:
+                result = import_csv(upload, jpath, rules, write=True)
+            except ValueError as exc:
+                self._json(400, {"error": str(exc)})
+                return
+            self._json(200, {"household": household,
+                             "imported": result["imported"],
+                             "skipped_duplicates":
+                                 result["skipped_duplicates"],
+                             "uncategorised": result["uncategorised"],
+                             "archived_to": result["archived_to"],
+                             "preview": result["preview"]})
+            return
 
     return Handler
 

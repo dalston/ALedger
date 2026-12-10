@@ -28,8 +28,10 @@ if [[ "${1:-}" == "--install" || "${1:-}" == "--uninstall" ]]; then
 fi
 
 # Local run: prefer the installed `aledger` console script, else the module.
-if command -v aledger >/dev/null 2>&1; then
-  exec aledger "$@"
+# (Skip a hit that is this very script, e.g. when bin/ is on PATH.)
+_ALEDGER_BIN="$(command -v aledger 2>/dev/null || true)"
+if [[ -n "$_ALEDGER_BIN" && "$_ALEDGER_BIN" != "$ROOT/bin/aledger" ]]; then
+  exec "$_ALEDGER_BIN" "$@"
 else
   exec python3 -m aledger.cli "$@"
 fi

@@ -10,13 +10,13 @@ venv/
 # ALedger runtime data — NEVER commit household data
 .aledger/
 $ALEDGER_DATA
-data/
-import/
-imported/
-reports/
-etc/
-rules/
-*.journal
+/data/
+/import/
+/imported/
+/reports/
+/etc/
+/rules/
+/*.journal
 !data-example/
 !data-example/**/*.journal
 !data-example/**/*.csv

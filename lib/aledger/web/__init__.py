@@ -30,21 +30,26 @@ from ..journal import parse_file
 __all__ = ["run_server"]
 
 
-def _balances(household: str, account_prefix: str = "") -> dict[str, str]:
+def _balances(household: str, account_prefix: str = "") -> dict[str, dict[str, str]]:
+    """Balances per account AND commodity. Never sums across commodities
+    (a USD + BTC + ILS account has three separate balances)."""
     path = journal_file(household)
     if not path.is_file():
         return {}
-    totals: dict[str, str] = {}
     from decimal import Decimal
-    sums: dict[str, Decimal] = {}
+    sums: dict[tuple[str, str], Decimal] = {}
     for txn in parse_file(path):
         for p in txn.postings:
             if p.money is None:
                 continue
             if account_prefix and not p.account.startswith(account_prefix):
                 continue
-            sums[p.account] = sums.get(p.account, Decimal(0)) + p.money.amount
-    return {k: str(v) for k, v in sorted(sums.items())}
+            key = (p.account, p.money.commodity)
+            sums[key] = sums.get(key, Decimal(0)) + p.money.amount
+    out: dict[str, dict[str, str]] = {}
+    for (account, commodity), total in sorted(sums.items()):
+        out.setdefault(account, {})[commodity] = str(total)
+    return out
 
 
 def make_handler(acl: ACL, token: str, token_required: bool):
@@ -118,8 +123,9 @@ def make_handler(acl: ACL, token: str, token_required: bool):
             if parsed.path in ("/", "/index.html"):
                 bals = _balances(household)
                 rows = "".join(
-                    f"<tr><td>{a}</td><td>{v}</td></tr>"
-                    for a, v in bals.items())
+                    f"<tr><td>{a}</td><td>{c}: {v}</td></tr>"
+                    for a, by_cur in bals.items()
+                    for c, v in by_cur.items())
                 html = (f"<!doctype html><title>ALedger — {household}</title>"
                         f"<h1>ALedger — {household}</h1>"
                         f"<table>{rows}</table>")

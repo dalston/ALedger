@@ -1,0 +1,28 @@
+date,description,check_number,amount,balance,order,category
+05/01/2026,EXAMPLE CORP PAYROLL,,9389.37,23268.87,1,income:salary
+05/03/2026,EXAMPLE BANK MORTGAGE,,-2000.00,21268.87,2,expenses:housing:mortgage
+05/04/2026,WALMART SUPERCENTER #4521,,-375.98,20892.89,3,expenses:food:grocery
+05/05/2026,STATE FARM INSURANCE,,-385.00,20507.89,4,expenses:insurance:auto
+05/06/2026,CHIPOTLE MEXICAN GRILL,,-51.43,20456.46,5,expenses:food:dining
+05/07/2026,SHELL #77412,,-108.80,20347.66,6,expenses:auto:fuel:van
+05/08/2026,WOODCREEK CHURCH - GIVING,,-500.00,19847.66,7,expenses:giving
+05/08/2026,TXU ENERGY,,-189.32,19658.34,8,expenses:utilities:electric
+05/09/2026,CHEVRON #20981,,-71.36,19586.98,9,expenses:auto:fuel:car
+05/10/2026,CITY OF EXAMPLEVILLE WATER,,-79.50,19507.48,10,expenses:utilities:water
+05/11/2026,EXAMPLEVILLE SOCCER CLUB,,-299.65,19207.83,11,expenses:kids:activities
+05/12/2026,COSTCO WHOLESALE #1187,,-325.43,18882.40,12,expenses:food:grocery
+05/12/2026,SPECTRUM INTERNET,,-79.99,18802.41,13,expenses:utilities:internet
+05/13/2026,HOME DEPOT #6812,,-124.42,18677.99,14,expenses:household
+05/14/2026,VERIZON WIRELESS,,-120.00,18557.99,15,expenses:utilities:phone
+05/14/2026,DISCOUNT TIRE,,-118.00,18439.99,16,expenses:auto:maintenance:van
+05/15/2026,CHICK-FIL-A #02311,,-49.07,18390.92,17,expenses:food:dining
+05/16/2026,CVS PHARMACY #8821,,-85.14,18305.78,18,expenses:health:pharmacy
+05/17/2026,NETFLIX/SPOTIFY/PRIME/DISNEY+/ICLOUD/GYM,,-84.44,18221.34,19,expenses:subscriptions
+05/18/2026,KUMON MATH & READING,,-158.28,18063.06,20,expenses:kids:education
+05/20/2026,SHELL #77412,,-92.44,17970.62,21,expenses:auto:fuel:van
+05/20/2026,TRANSFER TO SAVINGS x0001,,-2000.00,15970.62,22,assets:bank:savings
+05/21/2026,KROGER #0314,,-216.22,15754.40,23,expenses:food:grocery
+05/22/2026,EXAMPLE FAMILY CLINIC,,-120.00,15634.40,24,expenses:health:medical
+05/23/2026,CHEVRON #20981,,-53.40,15581.00,25,expenses:auto:fuel:car
+05/24/2026,TARGET #2290,,-102.23,15478.77,26,expenses:household
+05/26/2026,OLIVE GARDEN #1842,,-131.55,15347.22,27,expenses:food:dining

@@ -1,0 +1,37 @@
+; ALedger example budget -- SYNTHETIC, no real people or accounts.
+; Monthly periodic budget for Jan-Jun 2026. Totals near actuals.
+; Usage: hledger -f 2026.journal -f budget-2026.journal bal --budget
+;        hledger -f budget-2026.journal bal --budget -p 2026-01 -p 2026-06
+
+~ monthly
+    expenses:housing:mortgage              $2,000.00
+    expenses:food:grocery                  $1,150.00
+    expenses:utilities:electric            $180.00
+    expenses:utilities:water               $70.00
+    expenses:utilities:internet            $79.99
+    expenses:utilities:phone               $120.00
+    expenses:auto:fuel:van                 $200.00
+    expenses:auto:fuel:car                 $140.00
+    expenses:auto:maintenance              $100.00
+    expenses:insurance:auto                $185.00
+    expenses:insurance:home                $145.00
+    expenses:insurance:life                $55.00
+    expenses:kids:activities               $300.00
+    expenses:kids:education                $150.00
+    expenses:health:pharmacy               $80.00
+    expenses:health:medical                $120.00
+    expenses:food:dining                   $350.00
+    expenses:subscriptions                 $84.44
+    expenses:giving                        $500.00
+    expenses:household                     $220.00
+    assets:retirement:401k                 $1,458.33
+    expenses:tax:federal                   $2,200.00
+    expenses:tax:social-security           $904.17
+    expenses:tax:medicare                  $211.46
+    expenses:health:insurance-premium      $420.00
+    assets:bank:savings                    $2,000.00
+    assets:bank:checking                   $1,159.94
+    income:salary                          $-14,583.33
+
+; Budget check: expenses $6,229.43 + 401k $1,458.33 + deductions $3,735.63 + savings $2,000.00
+; + checking plug $1,159.94 = gross income $14,583.33.

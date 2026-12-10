@@ -1,0 +1,732 @@
+; ALedger example data -- SYNTHETIC, no real people or accounts.
+; Household of 5, suburb of Exampleville, TX. Full-time income $175,000/yr.
+; Period: 2026-01-01 to 2026-06-30. Van + car. Checking: Prosperity Bank x0000.
+; Regenerate with: python3 generate_data_example.py --out <dir>
+commodity $1,000.00
+commodity ₪1,000.00
+commodity 0.00000000 BTC
+
+D $1,000.00
+
+; Exchange rates (price directives; underlying amounts are never rewritten)
+P 2026-01-01 ILS $0.27
+P 2026-01-01 BTC $95,000.00
+P 2026-03-10 BTC $98,000.00
+P 2026-06-20 BTC $105,000.00
+
+; ---- January 2026 ----
+
+2026-01-01 Opening balances
+    assets:bank:checking                   $8,500.00
+    assets:bank:savings                    $12,000.00
+    assets:cash                            $200.00
+    assets:cash:ils                        ₪1,000.00
+    assets:crypto:btc                      0.02000000 BTC
+    assets:retirement:401k                 $45,000.00
+    equity:opening-balances                $-65,700.00
+    equity:opening-balances                ₪-1,000.00
+    equity:opening-balances                -0.02000000 BTC
+
+2026-01-01 EXAMPLE CORP PAYROLL - SALARY
+    assets:bank:checking                   $9,389.37
+    assets:retirement:401k                 $1,458.33
+    expenses:tax:federal                   $2,200.00
+    expenses:tax:social-security           $904.17
+    expenses:tax:medicare                  $211.46
+    expenses:health:insurance-premium      $420.00
+    income:salary                          $-14,583.33
+
+2026-01-03 EXAMPLE BANK MORTGAGE
+    assets:bank:checking                   $-2,000.00
+    expenses:housing:mortgage              $2,000.00
+
+2026-01-04 WALMART SUPERCENTER #4521
+    assets:bank:checking                   $-367.32
+    expenses:food:grocery                  $367.32
+
+2026-01-05 STATE FARM INSURANCE
+    assets:bank:checking                   $-385.00
+    expenses:insurance:auto                $185.00
+    expenses:insurance:home                $145.00
+    expenses:insurance:life                $55.00
+
+2026-01-06 CHIPOTLE MEXICAN GRILL
+    assets:bank:checking                   $-45.88
+    expenses:food:dining                   $45.88
+
+2026-01-07 SHELL #77412
+    assets:bank:checking                   $-88.26
+    expenses:auto:fuel:van                 $88.26
+
+2026-01-08 WOODCREEK CHURCH - GIVING
+    assets:bank:checking                   $-500.00
+    expenses:giving                        $500.00
+
+2026-01-08 TXU ENERGY - ELECTRIC
+    assets:bank:checking                   $-160.03
+    expenses:utilities:electric            $160.03
+
+2026-01-09 CHEVRON #20981
+    assets:bank:checking                   $-54.05
+    expenses:auto:fuel:car                 $54.05
+
+2026-01-10 CITY OF EXAMPLEVILLE WATER
+    assets:bank:checking                   $-63.48
+    expenses:utilities:water               $63.48
+
+2026-01-11 EXAMPLEVILLE SOCCER CLUB
+    assets:bank:checking                   $-281.68
+    expenses:kids:activities               $281.68
+
+2026-01-12 COSTCO WHOLESALE #1187
+    assets:bank:checking                   $-271.83
+    expenses:food:grocery                  $271.83
+
+2026-01-12 SPECTRUM INTERNET
+    assets:bank:checking                   $-79.99
+    expenses:utilities:internet            $79.99
+
+2026-01-13 HOME DEPOT #6812
+    assets:bank:checking                   $-92.63
+    expenses:household                     $92.63
+
+2026-01-14 VERIZON WIRELESS
+    assets:bank:checking                   $-120.00
+    expenses:utilities:phone               $120.00
+
+2026-01-15 CHICK-FIL-A #02311
+    assets:bank:checking                   $-38.63
+    expenses:food:dining                   $38.63
+
+2026-01-16 CVS PHARMACY #8821
+    assets:bank:checking                   $-76.05
+    expenses:health:pharmacy               $76.05
+
+2026-01-17 SUBSCRIPTIONS - NETFLIX/SPOTIFY/PRIME/DISNEY+/ICLOUD/GYM
+    assets:bank:checking                   $-84.44
+    expenses:subscriptions                 $84.44
+
+2026-01-18 KUMON MATH & READING
+    assets:bank:checking                   $-142.80
+    expenses:kids:education                $142.80
+
+2026-01-20 SHELL #77412
+    assets:bank:checking                   $-92.26
+    expenses:auto:fuel:van                 $92.26
+
+2026-01-20 TRANSFER TO SAVINGS x0001
+    assets:bank:checking                   $-2,000.00
+    assets:bank:savings                    $2,000.00
+
+2026-01-21 KROGER #0314
+    assets:bank:checking                   $-218.79
+    expenses:food:grocery                  $218.79
+
+2026-01-23 CHEVRON #20981
+    assets:bank:checking                   $-67.71
+    expenses:auto:fuel:car                 $67.71
+
+2026-01-24 TARGET #2290
+    assets:bank:checking                   $-113.38
+    expenses:household                     $113.38
+
+2026-01-26 OLIVE GARDEN #1842
+    assets:bank:checking                   $-131.98
+    expenses:food:dining                   $131.98
+
+; ---- February 2026 ----
+
+2026-02-01 EXAMPLE CORP PAYROLL - SALARY
+    assets:bank:checking                   $9,389.37
+    assets:retirement:401k                 $1,458.33
+    expenses:tax:federal                   $2,200.00
+    expenses:tax:social-security           $904.17
+    expenses:tax:medicare                  $211.46
+    expenses:health:insurance-premium      $420.00
+    income:salary                          $-14,583.33
+
+2026-02-03 EXAMPLE BANK MORTGAGE
+    assets:bank:checking                   $-2,000.00
+    expenses:housing:mortgage              $2,000.00
+
+2026-02-04 WALMART SUPERCENTER #4521
+    assets:bank:checking                   $-420.53
+    expenses:food:grocery                  $420.53
+
+2026-02-05 STATE FARM INSURANCE
+    assets:bank:checking                   $-385.00
+    expenses:insurance:auto                $185.00
+    expenses:insurance:home                $145.00
+    expenses:insurance:life                $55.00
+
+2026-02-06 CHIPOTLE MEXICAN GRILL
+    assets:bank:checking                   $-51.34
+    expenses:food:dining                   $51.34
+
+2026-02-07 SHELL #77412
+    assets:bank:checking                   $-99.01
+    expenses:auto:fuel:van                 $99.01
+
+2026-02-08 WOODCREEK CHURCH - GIVING
+    assets:bank:checking                   $-500.00
+    expenses:giving                        $500.00
+
+2026-02-08 TXU ENERGY - ELECTRIC
+    assets:bank:checking                   $-152.58
+    expenses:utilities:electric            $152.58
+
+2026-02-09 CHEVRON #20981
+    assets:bank:checking                   $-65.57
+    expenses:auto:fuel:car                 $65.57
+
+2026-02-10 CITY OF EXAMPLEVILLE WATER
+    assets:bank:checking                   $-77.30
+    expenses:utilities:water               $77.30
+
+2026-02-11 EXAMPLE PIANO STUDIO
+    assets:bank:checking                   $-324.07
+    expenses:kids:activities               $324.07
+
+2026-02-12 COSTCO WHOLESALE #1187
+    assets:bank:checking                   $-324.86
+    expenses:food:grocery                  $324.86
+
+2026-02-12 SPECTRUM INTERNET
+    assets:bank:checking                   $-79.99
+    expenses:utilities:internet            $79.99
+
+2026-02-13 HOME DEPOT #6812
+    assets:bank:checking                   $-125.80
+    expenses:household                     $125.80
+
+2026-02-14 VERIZON WIRELESS
+    assets:bank:checking                   $-120.00
+    expenses:utilities:phone               $120.00
+
+2026-02-14 FIRESTONE COMPLETE AUTO CARE
+    assets:bank:checking                   $-284.50
+    expenses:auto:maintenance:van          $284.50
+
+2026-02-15 CHICK-FIL-A #02311
+    assets:bank:checking                   $-36.24
+    expenses:food:dining                   $36.24
+
+2026-02-16 CVS PHARMACY #8821
+    assets:bank:checking                   $-90.20
+    expenses:health:pharmacy               $90.20
+
+2026-02-17 SUBSCRIPTIONS - NETFLIX/SPOTIFY/PRIME/DISNEY+/ICLOUD/GYM
+    assets:bank:checking                   $-84.44
+    expenses:subscriptions                 $84.44
+
+2026-02-18 EXAMPLEVILLE ISD - FEES
+    assets:bank:checking                   $-146.70
+    expenses:kids:education                $146.70
+
+2026-02-20 SHELL #77412
+    assets:bank:checking                   $-102.47
+    expenses:auto:fuel:van                 $102.47
+
+2026-02-20 TRANSFER TO SAVINGS x0001
+    assets:bank:checking                   $-2,000.00
+    assets:bank:savings                    $2,000.00
+
+2026-02-20 GIFT TO FAMILY - ILS CASH
+    assets:cash:ils                        ₪-180.00
+    expenses:gifts                         ₪180.00
+
+2026-02-21 KROGER #0314
+    assets:bank:checking                   $-206.32
+    expenses:food:grocery                  $206.32
+
+2026-02-22 EXAMPLEVILLE DENTAL
+    assets:bank:checking                   $-145.00
+    expenses:health:medical                $145.00
+
+2026-02-23 CHEVRON #20981
+    assets:bank:checking                   $-52.60
+    expenses:auto:fuel:car                 $52.60
+
+2026-02-24 TARGET #2290
+    assets:bank:checking                   $-124.42
+    expenses:household                     $124.42
+
+2026-02-26 OLIVE GARDEN #1842
+    assets:bank:checking                   $-105.70
+    expenses:food:dining                   $105.70
+
+; ---- March 2026 ----
+
+2026-03-01 EXAMPLE CORP PAYROLL - SALARY
+    assets:bank:checking                   $9,389.37
+    assets:retirement:401k                 $1,458.33
+    expenses:tax:federal                   $2,200.00
+    expenses:tax:social-security           $904.17
+    expenses:tax:medicare                  $211.46
+    expenses:health:insurance-premium      $420.00
+    income:salary                          $-14,583.33
+
+2026-03-03 EXAMPLE BANK MORTGAGE
+    assets:bank:checking                   $-2,000.00
+    expenses:housing:mortgage              $2,000.00
+
+2026-03-04 WALMART SUPERCENTER #4521
+    assets:bank:checking                   $-431.04
+    expenses:food:grocery                  $431.04
+
+2026-03-05 STATE FARM INSURANCE
+    assets:bank:checking                   $-385.00
+    expenses:insurance:auto                $185.00
+    expenses:insurance:home                $145.00
+    expenses:insurance:life                $55.00
+
+2026-03-06 CHIPOTLE MEXICAN GRILL
+    assets:bank:checking                   $-68.73
+    expenses:food:dining                   $68.73
+
+2026-03-07 SHELL #77412
+    assets:bank:checking                   $-90.25
+    expenses:auto:fuel:van                 $90.25
+
+2026-03-08 WOODCREEK CHURCH - GIVING
+    assets:bank:checking                   $-500.00
+    expenses:giving                        $500.00
+
+2026-03-08 TXU ENERGY - ELECTRIC
+    assets:bank:checking                   $-148.53
+    expenses:utilities:electric            $148.53
+
+2026-03-09 CHEVRON #20981
+    assets:bank:checking                   $-69.65
+    expenses:auto:fuel:car                 $69.65
+
+2026-03-10 CITY OF EXAMPLEVILLE WATER
+    assets:bank:checking                   $-82.23
+    expenses:utilities:water               $82.23
+
+2026-03-10 BUY BTC - EXAMPLE EXCHANGE
+    assets:crypto:btc                      0.00500000 BTC @ $98,000.00
+    assets:bank:savings                    $-490.00
+
+2026-03-11 EXAMPLEVILLE SOCCER CLUB
+    assets:bank:checking                   $-309.40
+    expenses:kids:activities               $309.40
+
+2026-03-12 COSTCO WHOLESALE #1187
+    assets:bank:checking                   $-279.06
+    expenses:food:grocery                  $279.06
+
+2026-03-12 SPECTRUM INTERNET
+    assets:bank:checking                   $-79.99
+    expenses:utilities:internet            $79.99
+
+2026-03-13 HOME DEPOT #6812
+    assets:bank:checking                   $-77.28
+    expenses:household                     $77.28
+
+2026-03-14 VERIZON WIRELESS
+    assets:bank:checking                   $-120.00
+    expenses:utilities:phone               $120.00
+
+2026-03-15 CHICK-FIL-A #02311
+    assets:bank:checking                   $-35.12
+    expenses:food:dining                   $35.12
+
+2026-03-16 CVS PHARMACY #8821
+    assets:bank:checking                   $-93.50
+    expenses:health:pharmacy               $93.50
+
+2026-03-17 SUBSCRIPTIONS - NETFLIX/SPOTIFY/PRIME/DISNEY+/ICLOUD/GYM
+    assets:bank:checking                   $-84.44
+    expenses:subscriptions                 $84.44
+
+2026-03-18 KUMON MATH & READING
+    assets:bank:checking                   $-133.61
+    expenses:kids:education                $133.61
+
+2026-03-18 SOUTHWEST AIRLINES
+    assets:bank:checking                   $-486.00
+    expenses:travel:flights                $486.00
+
+2026-03-20 SHELL #77412
+    assets:bank:checking                   $-104.23
+    expenses:auto:fuel:van                 $104.23
+
+2026-03-20 TRANSFER TO SAVINGS x0001
+    assets:bank:checking                   $-2,000.00
+    assets:bank:savings                    $2,000.00
+
+2026-03-20 EXAMPLE HOTEL - FAMILY TRIP
+    assets:bank:checking                   $-624.00
+    expenses:travel:lodging                $624.00
+
+2026-03-21 KROGER #0314
+    assets:bank:checking                   $-244.63
+    expenses:food:grocery                  $244.63
+
+2026-03-22 ENTERPRISE RENT-A-CAR
+    assets:bank:checking                   $-148.50
+    expenses:travel:other                  $148.50
+
+2026-03-23 CHEVRON #20981
+    assets:bank:checking                   $-52.71
+    expenses:auto:fuel:car                 $52.71
+
+2026-03-24 TARGET #2290
+    assets:bank:checking                   $-125.85
+    expenses:household                     $125.85
+
+2026-03-26 OLIVE GARDEN #1842
+    assets:bank:checking                   $-123.53
+    expenses:food:dining                   $123.53
+
+; ---- April 2026 ----
+
+2026-04-01 EXAMPLE CORP PAYROLL - SALARY
+    assets:bank:checking                   $9,389.37
+    assets:retirement:401k                 $1,458.33
+    expenses:tax:federal                   $2,200.00
+    expenses:tax:social-security           $904.17
+    expenses:tax:medicare                  $211.46
+    expenses:health:insurance-premium      $420.00
+    income:salary                          $-14,583.33
+
+2026-04-03 EXAMPLE BANK MORTGAGE
+    assets:bank:checking                   $-2,000.00
+    expenses:housing:mortgage              $2,000.00
+
+2026-04-04 WALMART SUPERCENTER #4521
+    assets:bank:checking                   $-381.24
+    expenses:food:grocery                  $381.24
+
+2026-04-05 STATE FARM INSURANCE
+    assets:bank:checking                   $-385.00
+    expenses:insurance:auto                $185.00
+    expenses:insurance:home                $145.00
+    expenses:insurance:life                $55.00
+
+2026-04-06 CHIPOTLE MEXICAN GRILL
+    assets:bank:checking                   $-55.31
+    expenses:food:dining                   $55.31
+
+2026-04-07 SHELL #77412
+    assets:bank:checking                   $-93.46
+    expenses:auto:fuel:van                 $93.46
+
+2026-04-08 WOODCREEK CHURCH - GIVING
+    assets:bank:checking                   $-500.00
+    expenses:giving                        $500.00
+
+2026-04-08 TXU ENERGY - ELECTRIC
+    assets:bank:checking                   $-161.08
+    expenses:utilities:electric            $161.08
+
+2026-04-09 CHEVRON #20981
+    assets:bank:checking                   $-55.54
+    expenses:auto:fuel:car                 $55.54
+
+2026-04-10 CITY OF EXAMPLEVILLE WATER
+    assets:bank:checking                   $-65.37
+    expenses:utilities:water               $65.37
+
+2026-04-11 EXAMPLE PIANO STUDIO
+    assets:bank:checking                   $-308.58
+    expenses:kids:activities               $308.58
+
+2026-04-12 COSTCO WHOLESALE #1187
+    assets:bank:checking                   $-275.35
+    expenses:food:grocery                  $275.35
+
+2026-04-12 SPECTRUM INTERNET
+    assets:bank:checking                   $-79.99
+    expenses:utilities:internet            $79.99
+
+2026-04-13 HOME DEPOT #6812
+    assets:bank:checking                   $-81.99
+    expenses:household                     $81.99
+
+2026-04-14 VERIZON WIRELESS
+    assets:bank:checking                   $-120.00
+    expenses:utilities:phone               $120.00
+
+2026-04-14 JIMMY'S AUTO REPAIR
+    assets:bank:checking                   $-176.25
+    expenses:auto:maintenance:car          $176.25
+
+2026-04-15 CHICK-FIL-A #02311
+    assets:bank:checking                   $-42.99
+    expenses:food:dining                   $42.99
+
+2026-04-16 CVS PHARMACY #8821
+    assets:bank:checking                   $-77.16
+    expenses:health:pharmacy               $77.16
+
+2026-04-17 SUBSCRIPTIONS - NETFLIX/SPOTIFY/PRIME/DISNEY+/ICLOUD/GYM
+    assets:bank:checking                   $-84.44
+    expenses:subscriptions                 $84.44
+
+2026-04-18 EXAMPLEVILLE ISD - FEES
+    assets:bank:checking                   $-153.06
+    expenses:kids:education                $153.06
+
+2026-04-20 SHELL #77412
+    assets:bank:checking                   $-101.58
+    expenses:auto:fuel:van                 $101.58
+
+2026-04-20 TRANSFER TO SAVINGS x0001
+    assets:bank:checking                   $-2,000.00
+    assets:bank:savings                    $2,000.00
+
+2026-04-21 KROGER #0314
+    assets:bank:checking                   $-203.00
+    expenses:food:grocery                  $203.00
+
+2026-04-23 CHEVRON #20981
+    assets:bank:checking                   $-60.66
+    expenses:auto:fuel:car                 $60.66
+
+2026-04-24 TARGET #2290
+    assets:bank:checking                   $-133.49
+    expenses:household                     $133.49
+
+2026-04-26 OLIVE GARDEN #1842
+    assets:bank:checking                   $-104.33
+    expenses:food:dining                   $104.33
+
+; ---- May 2026 ----
+
+2026-05-01 EXAMPLE CORP PAYROLL - SALARY
+    assets:bank:checking                   $9,389.37
+    assets:retirement:401k                 $1,458.33
+    expenses:tax:federal                   $2,200.00
+    expenses:tax:social-security           $904.17
+    expenses:tax:medicare                  $211.46
+    expenses:health:insurance-premium      $420.00
+    income:salary                          $-14,583.33
+
+2026-05-03 EXAMPLE BANK MORTGAGE
+    assets:bank:checking                   $-2,000.00
+    expenses:housing:mortgage              $2,000.00
+
+2026-05-04 WALMART SUPERCENTER #4521
+    assets:bank:checking                   $-375.98
+    expenses:food:grocery                  $375.98
+
+2026-05-05 STATE FARM INSURANCE
+    assets:bank:checking                   $-385.00
+    expenses:insurance:auto                $185.00
+    expenses:insurance:home                $145.00
+    expenses:insurance:life                $55.00
+
+2026-05-06 CHIPOTLE MEXICAN GRILL
+    assets:bank:checking                   $-51.43
+    expenses:food:dining                   $51.43
+
+2026-05-07 SHELL #77412
+    assets:bank:checking                   $-108.80
+    expenses:auto:fuel:van                 $108.80
+
+2026-05-08 WOODCREEK CHURCH - GIVING
+    assets:bank:checking                   $-500.00
+    expenses:giving                        $500.00
+
+2026-05-08 TXU ENERGY - ELECTRIC
+    assets:bank:checking                   $-189.32
+    expenses:utilities:electric            $189.32
+
+2026-05-09 CHEVRON #20981
+    assets:bank:checking                   $-71.36
+    expenses:auto:fuel:car                 $71.36
+
+2026-05-10 CITY OF EXAMPLEVILLE WATER
+    assets:bank:checking                   $-79.50
+    expenses:utilities:water               $79.50
+
+2026-05-11 EXAMPLEVILLE SOCCER CLUB
+    assets:bank:checking                   $-299.65
+    expenses:kids:activities               $299.65
+
+2026-05-12 COSTCO WHOLESALE #1187
+    assets:bank:checking                   $-325.43
+    expenses:food:grocery                  $325.43
+
+2026-05-12 SPECTRUM INTERNET
+    assets:bank:checking                   $-79.99
+    expenses:utilities:internet            $79.99
+
+2026-05-13 HOME DEPOT #6812
+    assets:bank:checking                   $-124.42
+    expenses:household                     $124.42
+
+2026-05-14 VERIZON WIRELESS
+    assets:bank:checking                   $-120.00
+    expenses:utilities:phone               $120.00
+
+2026-05-14 DISCOUNT TIRE
+    assets:bank:checking                   $-118.00
+    expenses:auto:maintenance:van          $118.00
+
+2026-05-15 CHICK-FIL-A #02311
+    assets:bank:checking                   $-49.07
+    expenses:food:dining                   $49.07
+
+2026-05-15 RESTAURANT - TEL AVIV - ILS CASH
+    assets:cash:ils                        ₪-250.00
+    expenses:food:dining                   ₪250.00
+
+2026-05-16 CVS PHARMACY #8821
+    assets:bank:checking                   $-85.14
+    expenses:health:pharmacy               $85.14
+
+2026-05-17 SUBSCRIPTIONS - NETFLIX/SPOTIFY/PRIME/DISNEY+/ICLOUD/GYM
+    assets:bank:checking                   $-84.44
+    expenses:subscriptions                 $84.44
+
+2026-05-18 KUMON MATH & READING
+    assets:bank:checking                   $-158.28
+    expenses:kids:education                $158.28
+
+2026-05-20 SHELL #77412
+    assets:bank:checking                   $-92.44
+    expenses:auto:fuel:van                 $92.44
+
+2026-05-20 TRANSFER TO SAVINGS x0001
+    assets:bank:checking                   $-2,000.00
+    assets:bank:savings                    $2,000.00
+
+2026-05-21 KROGER #0314
+    assets:bank:checking                   $-216.22
+    expenses:food:grocery                  $216.22
+
+2026-05-22 EXAMPLE FAMILY CLINIC
+    assets:bank:checking                   $-120.00
+    expenses:health:medical                $120.00
+
+2026-05-23 CHEVRON #20981
+    assets:bank:checking                   $-53.40
+    expenses:auto:fuel:car                 $53.40
+
+2026-05-24 TARGET #2290
+    assets:bank:checking                   $-102.23
+    expenses:household                     $102.23
+
+2026-05-26 OLIVE GARDEN #1842
+    assets:bank:checking                   $-131.55
+    expenses:food:dining                   $131.55
+
+; ---- June 2026 ----
+
+2026-06-01 EXAMPLE CORP PAYROLL - SALARY
+    assets:bank:checking                   $9,389.37
+    assets:retirement:401k                 $1,458.33
+    expenses:tax:federal                   $2,200.00
+    expenses:tax:social-security           $904.17
+    expenses:tax:medicare                  $211.46
+    expenses:health:insurance-premium      $420.00
+    income:salary                          $-14,583.33
+
+2026-06-03 EXAMPLE BANK MORTGAGE
+    assets:bank:checking                   $-2,000.00
+    expenses:housing:mortgage              $2,000.00
+
+2026-06-04 WALMART SUPERCENTER #4521
+    assets:bank:checking                   $-437.23
+    expenses:food:grocery                  $437.23
+
+2026-06-05 STATE FARM INSURANCE
+    assets:bank:checking                   $-385.00
+    expenses:insurance:auto                $185.00
+    expenses:insurance:home                $145.00
+    expenses:insurance:life                $55.00
+
+2026-06-06 CHIPOTLE MEXICAN GRILL
+    assets:bank:checking                   $-47.22
+    expenses:food:dining                   $47.22
+
+2026-06-07 SHELL #77412
+    assets:bank:checking                   $-108.56
+    expenses:auto:fuel:van                 $108.56
+
+2026-06-08 WOODCREEK CHURCH - GIVING
+    assets:bank:checking                   $-500.00
+    expenses:giving                        $500.00
+
+2026-06-08 TXU ENERGY - ELECTRIC
+    assets:bank:checking                   $-218.43
+    expenses:utilities:electric            $218.43
+
+2026-06-09 CHEVRON #20981
+    assets:bank:checking                   $-56.40
+    expenses:auto:fuel:car                 $56.40
+
+2026-06-10 CITY OF EXAMPLEVILLE WATER
+    assets:bank:checking                   $-68.11
+    expenses:utilities:water               $68.11
+
+2026-06-11 EXAMPLE PIANO STUDIO
+    assets:bank:checking                   $-329.66
+    expenses:kids:activities               $329.66
+
+2026-06-12 COSTCO WHOLESALE #1187
+    assets:bank:checking                   $-286.88
+    expenses:food:grocery                  $286.88
+
+2026-06-12 SPECTRUM INTERNET
+    assets:bank:checking                   $-79.99
+    expenses:utilities:internet            $79.99
+
+2026-06-13 HOME DEPOT #6812
+    assets:bank:checking                   $-141.55
+    expenses:household                     $141.55
+
+2026-06-14 VERIZON WIRELESS
+    assets:bank:checking                   $-120.00
+    expenses:utilities:phone               $120.00
+
+2026-06-14 JIMMY'S AUTO REPAIR
+    assets:bank:checking                   $-92.40
+    expenses:auto:maintenance:car          $92.40
+
+2026-06-15 CHICK-FIL-A #02311
+    assets:bank:checking                   $-39.04
+    expenses:food:dining                   $39.04
+
+2026-06-16 CVS PHARMACY #8821
+    assets:bank:checking                   $-89.89
+    expenses:health:pharmacy               $89.89
+
+2026-06-17 SUBSCRIPTIONS - NETFLIX/SPOTIFY/PRIME/DISNEY+/ICLOUD/GYM
+    assets:bank:checking                   $-84.44
+    expenses:subscriptions                 $84.44
+
+2026-06-18 EXAMPLEVILLE ISD - FEES
+    assets:bank:checking                   $-147.75
+    expenses:kids:education                $147.75
+
+2026-06-20 SHELL #77412
+    assets:bank:checking                   $-100.63
+    expenses:auto:fuel:van                 $100.63
+
+2026-06-20 TRANSFER TO SAVINGS x0001
+    assets:bank:checking                   $-2,000.00
+    assets:bank:savings                    $2,000.00
+
+2026-06-20 BUY BTC - EXAMPLE EXCHANGE
+    assets:crypto:btc                      0.00200000 BTC @ $105,000.00
+    assets:bank:savings                    $-210.00
+
+2026-06-21 KROGER #0314
+    assets:bank:checking                   $-249.93
+    expenses:food:grocery                  $249.93
+
+2026-06-23 CHEVRON #20981
+    assets:bank:checking                   $-64.51
+    expenses:auto:fuel:car                 $64.51
+
+2026-06-24 TARGET #2290
+    assets:bank:checking                   $-139.31
+    expenses:household                     $139.31
+
+2026-06-26 OLIVE GARDEN #1842
+    assets:bank:checking                   $-118.16
+    expenses:food:dining                   $118.16

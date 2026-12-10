@@ -1,0 +1,29 @@
+date,description,check_number,amount,balance,order,category
+03/01/2026,EXAMPLE CORP PAYROLL,,9389.37,21087.28,1,income:salary
+03/03/2026,EXAMPLE BANK MORTGAGE,,-2000.00,19087.28,2,expenses:housing:mortgage
+03/04/2026,WALMART SUPERCENTER #4521,,-431.04,18656.24,3,expenses:food:grocery
+03/05/2026,STATE FARM INSURANCE,,-385.00,18271.24,4,expenses:insurance:auto
+03/06/2026,CHIPOTLE MEXICAN GRILL,,-68.73,18202.51,5,expenses:food:dining
+03/07/2026,SHELL #77412,,-90.25,18112.26,6,expenses:auto:fuel:van
+03/08/2026,WOODCREEK CHURCH - GIVING,,-500.00,17612.26,7,expenses:giving
+03/08/2026,TXU ENERGY,,-148.53,17463.73,8,expenses:utilities:electric
+03/09/2026,CHEVRON #20981,,-69.65,17394.08,9,expenses:auto:fuel:car
+03/10/2026,CITY OF EXAMPLEVILLE WATER,,-82.23,17311.85,10,expenses:utilities:water
+03/11/2026,EXAMPLEVILLE SOCCER CLUB,,-309.40,17002.45,11,expenses:kids:activities
+03/12/2026,COSTCO WHOLESALE #1187,,-279.06,16723.39,12,expenses:food:grocery
+03/12/2026,SPECTRUM INTERNET,,-79.99,16643.40,13,expenses:utilities:internet
+03/13/2026,HOME DEPOT #6812,,-77.28,16566.12,14,expenses:household
+03/14/2026,VERIZON WIRELESS,,-120.00,16446.12,15,expenses:utilities:phone
+03/15/2026,CHICK-FIL-A #02311,,-35.12,16411.00,16,expenses:food:dining
+03/16/2026,CVS PHARMACY #8821,,-93.50,16317.50,17,expenses:health:pharmacy
+03/17/2026,NETFLIX/SPOTIFY/PRIME/DISNEY+/ICLOUD/GYM,,-84.44,16233.06,18,expenses:subscriptions
+03/18/2026,KUMON MATH & READING,,-133.61,16099.45,19,expenses:kids:education
+03/18/2026,SOUTHWEST AIRLINES,,-486.00,15613.45,20,expenses:travel:flights
+03/20/2026,SHELL #77412,,-104.23,15509.22,21,expenses:auto:fuel:van
+03/20/2026,TRANSFER TO SAVINGS x0001,,-2000.00,13509.22,22,assets:bank:savings
+03/20/2026,EXAMPLE HOTEL - FAMILY TRIP,,-624.00,12885.22,23,expenses:travel:lodging
+03/21/2026,KROGER #0314,,-244.63,12640.59,24,expenses:food:grocery
+03/22/2026,ENTERPRISE RENT-A-CAR,,-148.50,12492.09,25,expenses:travel:other
+03/23/2026,CHEVRON #20981,,-52.71,12439.38,26,expenses:auto:fuel:car
+03/24/2026,TARGET #2290,,-125.85,12313.53,27,expenses:household
+03/26/2026,OLIVE GARDEN #1842,,-123.53,12190.00,28,expenses:food:dining

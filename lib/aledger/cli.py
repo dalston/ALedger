@@ -2,6 +2,7 @@
 
 Commands: status, doctor, check, init, quickstart, import,
 categorize, rules, budget, forecast, remote, web, organizations,
+categories, calendar, classify,
 --install / --uninstall, --version. See `aledger --help` and
 docs/vibe-coding.md for the full list.
 Env: ALEDGER_DATA (default $HOME/.aledger), ALEDGER_WEB_TOKEN.
@@ -211,7 +212,8 @@ def _build_parser() -> argparse.ArgumentParser:
         add_organization_argument(sp)
     # Deprecated alias for `organizations` (pre-rename command name).
     sub.add_parser("households")
-    for name in ("init", "quickstart", "budget", "rules", "remote", "org"):
+    for name in ("init", "quickstart", "budget", "rules", "remote", "org",
+               "categories", "calendar", "classify"):
         # Listed for --help only. These commands are dispatched manually
         # in main() before argparse runs: argparse's REMAINDER cannot
         # capture leading "--" options after a subcommand name, so the
@@ -259,6 +261,9 @@ def main(argv: list[str] | None = None) -> int:
     from .quickstart import main as _quickstart_main
     from .remote_cmd import main as _remote_main
     from .rules_cmd import main as _rules_main
+    from .tui.calendar import main as _calendar_main
+    from .tui.categories import main as _categories_main
+    from .tui.classify import main as _classify_main
     if argv:
         head, rest = argv[0], argv[1:]
         if head == "init":
@@ -273,6 +278,12 @@ def main(argv: list[str] | None = None) -> int:
             return _remote_main(rest)
         if head == "org":
             return _org_main(rest)
+        if head == "categories":
+            return _categories_main(rest)
+        if head == "calendar":
+            return _calendar_main(rest)
+        if head == "classify":
+            return _classify_main(rest)
     args = _build_parser().parse_args(argv)
     if is_verbose():
         args.verbose = True

@@ -14,6 +14,11 @@ services:
     container_name: aledger
     environment:
       ALEDGER_DATA: /data
+      # Host uid/gid, so the entrypoint can chown /data to match the
+      # host user. Without this a root-owned or non-1000 $ALEDGER_DATA
+      # crashes the container with PermissionError on /data/config.
+      ALEDGER_UID: ${UID:-1000}
+      ALEDGER_GID: ${GID:-1000}
       ALEDGER_OLLAMA_HOST: ${ALEDGER_OLLAMA_HOST:-http://host.docker.internal:11434}
       ALEDGER_OLLAMA_MODEL: ${ALEDGER_OLLAMA_MODEL:-qwen3:8b}
       ALEDGER_WEB_TOKEN: ${ALEDGER_WEB_TOKEN:-}

@@ -88,19 +88,50 @@ def load_config(root: Path | None = None) -> dict[str, Any]:
     return cfg
 
 
+_EPHEMERAL_TOKEN: str | None = None
+
+
 def web_token(root: Path | None = None) -> str:
     """Return the web token: env ALEDGER_WEB_TOKEN, else the persisted
     per-install token in $ALEDGER_DATA/config/.web-token (created once,
-    mode 0o600). Never a hardcoded default."""
+    mode 0o600). Never a hardcoded default.
+
+    Last resort: if $ALEDGER_DATA is not writable (e.g. a host volume
+    owned by another uid — the container entrypoint normally fixes
+    this), do NOT crash the boot with PermissionError. Use an
+    ephemeral in-memory token for this process only, warn loudly,
+    and print the fix. The token is printed once so the operator can
+    still use `aledger remote` in this run; it is lost on restart.
+    """
+    global _EPHEMERAL_TOKEN
     env = os.environ.get("ALEDGER_WEB_TOKEN", "").strip()
     if env:
         return env
     base = root or data_root()
     token_file = base / "config" / ".web-token"
-    if token_file.is_file():
-        return token_file.read_text(encoding="utf-8").strip()
+    try:
+        if token_file.is_file():
+            return token_file.read_text(encoding="utf-8").strip()
+    except OSError:
+        pass  # unreadable token file: fall through to (re)create it
     token = secrets.token_urlsafe(32)
-    token_file.parent.mkdir(parents=True, exist_ok=True)
-    token_file.write_text(token, encoding="utf-8")
-    os.chmod(token_file, 0o600)
-    return token
+    try:
+        token_file.parent.mkdir(parents=True, exist_ok=True)
+        token_file.write_text(token, encoding="utf-8")
+        os.chmod(token_file, 0o600)
+        return token
+    except OSError as exc:
+        if _EPHEMERAL_TOKEN is None:
+            _EPHEMERAL_TOKEN = token
+            import sys
+            print(f"WARNING: cannot write {token_file}: {exc}",
+                  file=sys.stderr)
+            print("WARNING: using an ephemeral web token for this "
+                  "run only. Fix ownership with:", file=sys.stderr)
+            print(f"  sudo chown -R $(id -u):$(id -g) {base}",
+                  file=sys.stderr)
+            print("  or set ALEDGER_WEB_TOKEN, or (Docker) rebuild "
+                  "with the fixed entrypoint.", file=sys.stderr)
+            print(f"WARNING: ephemeral web token: {token}",
+                  file=sys.stderr)
+        return _EPHEMERAL_TOKEN

@@ -53,3 +53,21 @@ def test_data_root_env(monkeypatch, tmp_path):
 def test_data_root_default(monkeypatch):
     monkeypatch.delenv("ALEDGER_DATA", raising=False)
     assert data_root() == Path.home() / ".aledger"
+
+
+def test_web_token_unwritable_root_is_ephemeral_not_crash(
+        monkeypatch, tmp_path, capsys):
+    """Regression: /data/config PermissionError must not crash boot.
+    $ALEDGER_DATA/config cannot be created when `config` is a file
+    (mkdir raises) — web_token() must return a stable ephemeral
+    token for this process and warn, not raise."""
+    import aledger.core.config as cfg_mod
+    from aledger.core.config import web_token
+    monkeypatch.delenv("ALEDGER_WEB_TOKEN", raising=False)
+    monkeypatch.setattr(cfg_mod, "_EPHEMERAL_TOKEN", None)
+    blocked = tmp_path / "data"
+    blocked.write_text("not a directory")
+    t1 = web_token(root=blocked)
+    t2 = web_token(root=blocked)
+    assert t1 == t2 and len(t1) > 20
+    assert "ephemeral" in capsys.readouterr().err.lower()

@@ -66,6 +66,13 @@ docker build -t aledger:latest .
 docker compose up --build        # web on http://127.0.0.1:8080
 ```
 
+Permissions: the container entrypoint (`docker/entrypoint.sh`) runs as
+root, chowns `$ALEDGER_DATA` to `ALEDGER_UID`/`ALEDGER_GID`
+(`UID`/`GID` from your shell in compose), then drops to the `aledger`
+user. If the container ever fails with `Permission denied: '/data/config'`,
+rebuild (`bin/refresh.sh -d`) — an old image without the entrypoint is
+the cause. Last resort on the host: `sudo chown -R $UID:$GID ~/.aledger`.
+
 ## Remote workflow (workstation → container)
 
 The container runs the web API (`aledger web`, localhost +

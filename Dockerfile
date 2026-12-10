@@ -17,10 +17,16 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY lib/ ./lib/
 COPY data-example/ ./data-example/
+COPY docker/entrypoint.sh ./entrypoint.sh
 RUN pip install --no-cache-dir -e . \
  && python3 -m compileall -q lib/aledger \
- && useradd --create-home --uid 1000 aledger
-USER aledger
+ && useradd --create-home --uid 1000 aledger \
+ && chmod +x ./entrypoint.sh
+# No USER here on purpose: entrypoint.sh runs as root, fixes /data
+# ownership to ALEDGER_UID/ALEDGER_GID, then drops to `aledger`.
+# (A bare `USER aledger` cannot chown a host-owned /data volume —
+# that was the /data/config PermissionError crash on first boot.)
+ENTRYPOINT ["/app/entrypoint.sh"]
 ENV ALEDGER_DATA=/data
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8080

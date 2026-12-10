@@ -1,0 +1,67 @@
+"""Web balance tests — per-commodity, never summed across currencies."""
+import os
+import threading
+import urllib.request
+import urllib.error
+import json
+
+from aledger.core.paths import ensure_household, journal_file
+from aledger.web import make_handler
+from aledger.auth import ACL
+from http.server import ThreadingHTTPServer
+
+
+def _serve(tmp_path, token="test-token"):
+    os.environ["ALEDGER_DATA"] = str(tmp_path)
+    ensure_household("household-1")
+    journal_file("household-1").write_text(
+        "2026-01-01 Opening\n"
+        "    assets:bank:checking  $100.00\n"
+        "    assets:cash:ils  ₪1000.00\n"
+        "    assets:crypto:btc  0.02000000 BTC\n"
+        "    equity:opening-balances  $-100.00\n"
+        "    equity:opening-balances  ₪-1000.00\n"
+        "    equity:opening-balances  -0.02000000 BTC\n")
+    acl = ACL()
+    acl.grant("local", "household-1", "owner")
+    handler = make_handler(acl, token, True)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, token
+
+
+def _get(srv, path, token=None):
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{srv.server_address[1]}{path}")
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+def test_balances_never_sum_across_currencies(tmp_path):
+    srv, token = _serve(tmp_path)
+    try:
+        code, body = _get(
+            srv, "/api/balance?household=household-1", token)
+        assert code == 200
+        eq = body["balances"]["equity:opening-balances"]
+        # Three separate balances — NOT one summed number.
+        assert eq == {"USD": "-100.00", "ILS": "-1000.00",
+                      "BTC": "-0.02000000"}
+    finally:
+        srv.shutdown()
+
+
+def test_balance_requires_token_and_acl(tmp_path):
+    srv, token = _serve(tmp_path)
+    try:
+        code, _ = _get(srv, "/api/balance?household=household-1")
+        assert code == 401
+        code, _ = _get(srv, "/api/balance?household=household-2", token)
+        assert code == 403
+    finally:
+        srv.shutdown()

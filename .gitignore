@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# ALedger runtime data — NEVER commit household data
+.aledger/
+$ALEDGER_DATA
+data/
+import/
+imported/
+reports/
+etc/
+rules/
+*.journal
+!data-example/
+!data-example/**/*.journal
+!data-example/**/*.csv
+!data-example/**/*.rules
+!main.journal
+!data-example/**
+
+# Secrets / credentials
+.env
+*.pem
+*.key
+*.token
+config/secrets*
+**/secrets.yaml
+**/*.secret
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Test / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# ASSETS tmp (agent scratch, never committed)
+ASSETS/tmp/

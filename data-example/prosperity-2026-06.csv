@@ -1,0 +1,27 @@
+date,description,check_number,amount,balance,order,category
+06/01/2026,EXAMPLE CORP PAYROLL,,9389.37,24736.59,1,income:salary
+06/03/2026,EXAMPLE BANK MORTGAGE,,-2000.00,22736.59,2,expenses:housing:mortgage
+06/04/2026,WALMART SUPERCENTER #4521,,-437.23,22299.36,3,expenses:food:grocery
+06/05/2026,STATE FARM INSURANCE,,-385.00,21914.36,4,expenses:insurance:auto
+06/06/2026,CHIPOTLE MEXICAN GRILL,,-47.22,21867.14,5,expenses:food:dining
+06/07/2026,SHELL #77412,,-108.56,21758.58,6,expenses:auto:fuel:van
+06/08/2026,WOODCREEK CHURCH - GIVING,,-500.00,21258.58,7,expenses:giving
+06/08/2026,TXU ENERGY,,-218.43,21040.15,8,expenses:utilities:electric
+06/09/2026,CHEVRON #20981,,-56.40,20983.75,9,expenses:auto:fuel:car
+06/10/2026,CITY OF EXAMPLEVILLE WATER,,-68.11,20915.64,10,expenses:utilities:water
+06/11/2026,EXAMPLE PIANO STUDIO,,-329.66,20585.98,11,expenses:kids:activities
+06/12/2026,COSTCO WHOLESALE #1187,,-286.88,20299.10,12,expenses:food:grocery
+06/12/2026,SPECTRUM INTERNET,,-79.99,20219.11,13,expenses:utilities:internet
+06/13/2026,HOME DEPOT #6812,,-141.55,20077.56,14,expenses:household
+06/14/2026,VERIZON WIRELESS,,-120.00,19957.56,15,expenses:utilities:phone
+06/14/2026,JIMMY'S AUTO REPAIR,,-92.40,19865.16,16,expenses:auto:maintenance:car
+06/15/2026,CHICK-FIL-A #02311,,-39.04,19826.12,17,expenses:food:dining
+06/16/2026,CVS PHARMACY #8821,,-89.89,19736.23,18,expenses:health:pharmacy
+06/17/2026,NETFLIX/SPOTIFY/PRIME/DISNEY+/ICLOUD/GYM,,-84.44,19651.79,19,expenses:subscriptions
+06/18/2026,EXAMPLEVILLE ISD - FEES,,-147.75,19504.04,20,expenses:kids:education
+06/20/2026,SHELL #77412,,-100.63,19403.41,21,expenses:auto:fuel:van
+06/20/2026,TRANSFER TO SAVINGS x0001,,-2000.00,17403.41,22,assets:bank:savings
+06/21/2026,KROGER #0314,,-249.93,17153.48,23,expenses:food:grocery
+06/23/2026,CHEVRON #20981,,-64.51,17088.97,24,expenses:auto:fuel:car
+06/24/2026,TARGET #2290,,-139.31,16949.66,25,expenses:household
+06/26/2026,OLIVE GARDEN #1842,,-118.16,16831.50,26,expenses:food:dining

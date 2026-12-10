@@ -1,0 +1,35 @@
+# ALedger — docker compose.
+# Usage:
+#   cp .env.example .env        # set ALEDGER_WEB_TOKEN
+#   docker compose up --build   # web on http://127.0.0.1:8080
+#   docker compose down
+# Ollama: the web service reaches host Ollama at
+#   http://host.docker.internal:11434 (Linux: needs extra_hosts below).
+#   Or uncomment the ollama service and set
+#   ALEDGER_OLLAMA_HOST=http://ollama:11434
+services:
+  aledger:
+    build: .
+    image: aledger:latest
+    container_name: aledger
+    environment:
+      ALEDGER_DATA: /data
+      ALEDGER_OLLAMA_HOST: ${ALEDGER_OLLAMA_HOST:-http://host.docker.internal:11434}
+      ALEDGER_OLLAMA_MODEL: ${ALEDGER_OLLAMA_MODEL:-qwen3:8b}
+      ALEDGER_WEB_TOKEN: ${ALEDGER_WEB_TOKEN:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ${ALEDGER_DATA:-~/.aledger}:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+  # ollama:
+  #   image: ollama/ollama:latest
+  #   container_name: aledger-ollama
+  #   ports:
+  #     - "127.0.0.1:11434:11434"
+  #   volumes:
+  #     - ollama-data:/root/.ollama
+# volumes:
+#   ollama-data:

@@ -1,0 +1,92 @@
+"""ollama — Ollama client. Errors are distinct, never conflated.
+
+Purpose: chat completions against a local Ollama server.
+Errors (callers branch on type, not message text):
+  - OllamaUnreachable: connection refused / timeout (server down).
+  - OllamaModelMissing: HTTP 404 on the model (pull it, server is up).
+  - OllamaError: other HTTP / protocol errors (status attached).
+Inputs: endpoint (default http://127.0.0.1:11434), model, timeout.
+Outputs: str completion.
+Invariants:
+  - No API key, no cloud. Local only by default (127.0.0.1, not localhost,
+    so IPv6/IPv4 localhost ambiguity cannot misreport reachability).
+  - AI is optional: callers must catch OllamaError and fall back to rules.
+"""
+from __future__ import annotations
+
+import json
+import urllib.error
+import urllib.request
+
+__all__ = ["OllamaError", "OllamaUnreachable", "OllamaModelMissing",
+           "OllamaClient", "DEFAULT_ENDPOINT", "DEFAULT_MODEL",
+           "FALLBACK_MODEL"]
+
+DEFAULT_ENDPOINT = "http://127.0.0.1:11434"
+DEFAULT_MODEL = "qwen3:8b"
+FALLBACK_MODEL = "qwen2.5:3b"
+
+
+class OllamaError(Exception):
+    """Base. `status` is the HTTP status when known, else None."""
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
+
+
+class OllamaUnreachable(OllamaError):
+    """Server not listening / connection failed. Start Ollama first."""
+
+
+class OllamaModelMissing(OllamaError):
+    """Server is up, model is not pulled. Run: ollama pull <model>."""
+
+
+class OllamaClient:
+    def __init__(self, endpoint: str = DEFAULT_ENDPOINT,
+                 model: str = DEFAULT_MODEL, timeout: int = 120):
+        self.endpoint = endpoint.rstrip("/")
+        self.model = model
+        self.timeout = timeout
+
+    def list_models(self) -> list[str]:
+        """GET /api/tags. Raises OllamaUnreachable if server is down."""
+        try:
+            with urllib.request.urlopen(
+                    f"{self.endpoint}/api/tags",
+                    timeout=self.timeout) as resp:
+                data = json.loads(resp.read())
+        except urllib.error.URLError as exc:
+            raise OllamaUnreachable(
+                f"Ollama is not reachable at {self.endpoint}: {exc}") from exc
+        return [m.get("name", "") for m in data.get("models", [])]
+
+    def chat(self, prompt: str, model: str | None = None) -> str:
+        """POST /api/chat (non-streaming). Distinct errors, see module doc."""
+        payload = json.dumps({
+            "model": model or self.model,
+            "messages": [{"role": "user", "content": prompt}],
+            "stream": False,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            f"{self.endpoint}/api/chat", data=payload,
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                data = json.loads(resp.read())
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", "replace")[:500]
+            if exc.code == 404:
+                raise OllamaModelMissing(
+                    f"model {model or self.model!r} not found on "
+                    f"{self.endpoint} (server IS up). "
+                    f"Run: ollama pull {model or self.model}. "
+                    f"Detail: {body}", status=404) from exc
+            raise OllamaError(
+                f"Ollama HTTP {exc.code}: {body}", status=exc.code) from exc
+        except urllib.error.URLError as exc:
+            raise OllamaUnreachable(
+                f"Ollama is not reachable at {self.endpoint}: {exc}. "
+                f"Start it: ollama serve (or systemctl --user start ollama).",
+                ) from exc
+        return data.get("message", {}).get("content", "")

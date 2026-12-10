@@ -1,0 +1,75 @@
+# hledger CSV rules for Prosperity Bank export (prosperity-2026-*.csv)
+# Usage: hledger -f 2026.journal --rules-file prosperity.rules -f prosperity-2026-01.csv print
+# The `category` column in the CSV is informational (the bank's export);
+# the journal account is derived from the merchant/description below.
+skip 1
+fields date, description, check_number, amount, balance, order, category
+date-format %m/%d/%Y
+decimal-mark .
+currency $
+account1 assets:bank:checking
+
+# --- income / transfers ---
+if EXAMPLE CORP PAYROLL
+ account2 income:salary
+if TRANSFER TO SAVINGS
+ account2 assets:bank:savings
+
+# --- housing ---
+if EXAMPLE BANK MORTGAGE
+ account2 expenses:housing:mortgage
+
+# --- groceries ---
+if WALMART|COSTCO|KROGER|H-E-B
+ account2 expenses:food:grocery
+
+# --- dining out ---
+if CHIPOTLE|CHICK-FIL-A|OLIVE GARDEN|PANERA|STARBUCKS|TORCHY
+ account2 expenses:food:dining
+
+# --- fuel (rules cannot tell van from car by merchant alone) ---
+if SHELL|CHEVRON|EXXON|QUIKTRIP|7-ELEVEN
+ account2 expenses:auto:fuel
+
+# --- utilities ---
+if TXU ENERGY|RELIANT
+ account2 expenses:utilities:electric
+if CITY OF EXAMPLEVILLE WATER
+ account2 expenses:utilities:water
+if SPECTRUM INTERNET
+ account2 expenses:utilities:internet
+if VERIZON WIRELESS
+ account2 expenses:utilities:phone
+
+# --- insurance ---
+if STATE FARM INSURANCE
+ account2 expenses:insurance
+
+# --- auto maintenance ---
+if FIRESTONE|JIMMY'S AUTO|DISCOUNT TIRE
+ account2 expenses:auto:maintenance
+
+# --- kids ---
+if SOCCER CLUB|PIANO STUDIO|KUMON|EXAMPLEVILLE ISD
+ account2 expenses:kids
+
+# --- health ---
+if CVS PHARMACY|WALGREENS
+ account2 expenses:health:pharmacy
+if EXAMPLEVILLE DENTAL|EXAMPLE FAMILY CLINIC
+ account2 expenses:health:medical
+
+# --- subscriptions ---
+if NETFLIX|SPOTIFY|AMAZON PRIME|DISNEY|ICLOUD|EXAMPLE GYM
+ account2 expenses:subscriptions
+
+# --- giving / household / travel ---
+if WOODCREEK CHURCH|EXAMPLE CHARITY
+ account2 expenses:giving
+if HOME DEPOT|TARGET|AMAZON.COM
+ account2 expenses:household
+if SOUTHWEST AIRLINES|EXAMPLE HOTEL|ENTERPRISE RENT
+ account2 expenses:travel
+
+# --- fallback ---
+account2 expenses:household

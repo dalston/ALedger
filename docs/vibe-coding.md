@@ -1,0 +1,243 @@
+# Vibe-Coding Guidelines — ALedger
+
+> Style: no prose — tables, checklists, code blocks only.
+> Authority: user decisions, Dec 10 2026, branch `overhaul/vibe-coding-architecture`.
+
+## 1. Ground rules
+
+| # | Rule |
+|---|---|
+| 1 | Plaintext hledger journal is the source of truth. No database. |
+| 2 | All persistent household data/config/logs/metrics live under `$ALEDGER_DATA` (default `$HOME/.aledger/`). |
+| 3 | Work in a branch. Open a PR. Never commit to `main`. |
+| 4 | Never commit real financial data, credentials, tokens, or `$ALEDGER_DATA` contents. Synthetic fixtures only. |
+| 5 | Never break hledger compatibility. Journal must parse with stock `hledger`. Verify with `hledger check` where available. |
+| 6 | Money is `Decimal`. `float` for money is a build failure. |
+| 7 | Every journal/config write is atomic: temp file → fsync → rename (`aledger.core.atomic`). Mode 0600. |
+| 8 | Every write tool defaults to dry-run preview. Mutation needs `--commit` / `--yes` / `confirmed=true`. |
+| 9 | Expert-system rules are the unbreakable core. Ollama/AI is optional only, never required. AI failure never breaks a command. |
+| 10 | Web binds `127.0.0.1` by default; token required by default. Never default to `0.0.0.0` or no-auth. |
+
+## 2. Module-size budget
+
+| Budget | Limit | Action if exceeded |
+|---|---|---|
+| Target | ≤ 300 lines per module | — |
+| Hard cap | 500 lines | Split before PR; no exceptions without user approval |
+| Single responsibility | 1 concern per module | Extract the second concern |
+| Function | ≤ 50 lines | Extract helper |
+| Test file | Mirrors one module | `tests_new/test_<module>.py` |
+
+| Largest legacy modules (split plan, see `MIGRATION.md`) | Lines |
+|---|---|
+| `lib/hl/hl_web_templates.py` | 7,356 |
+| `lib/hl/hl_report.py` | 2,431 |
+| `lib/hl/hl_ai_tui.py` | 2,253 |
+| `lib/hl/hl_calendar.py` | 2,218 |
+| `lib/hl/hl_categories_ui.py` | 1,878 |
+
+## 3. Single-responsibility test
+
+| Question | If YES |
+|---|---|
+| Module name contains `and` / `or` / `utils` / `misc`? | Rename or split |
+| Imports from two unrelated domains (CSV parsing + TUI rendering)? | Split at the domain boundary |
+| Can you describe it in one sentence without "and"? | Keep |
+| Owns both parsing and writing of the same format? | Split: parse / write |
+| A test needs > 3 fixtures to cover one function? | Function does too much — split |
+
+## 4. Module header template
+
+Copy verbatim at the top of every new module:
+
+```python
+"""<module>: <one-line purpose>.
+
+Purpose: <one sentence>
+Inputs: <type / source, one per line>
+Outputs: <type / destination, one per line>
+Invariants:
+  - <guarantee, e.g. "never mutates the journal in place">
+  - <e.g. "all money values are Decimal, never float">
+"""
+```
+
+## 5. Reuse first — shared helpers (new code)
+
+| Concern | Reuse — do not duplicate |
+|---|---|
+| Data root / household paths | `aledger.core.paths` (`data_root`, `household_root`, `journal_file`) |
+| Config | `aledger.core.config` (`load_config`, `web_token`) |
+| Money | `aledger.core.money` (`Money`, `parse_money`) |
+| Atomic writes | `aledger.core.atomic` (`atomic_write`, `atomic_write_bytes`) |
+| Journal parse / balance / render | `aledger.journal` (`parse_journal`, `check_balanced`, `render_transaction`) |
+| CSV import (Prosperity) | `aledger.csv_import` (`parse_prosperity`, `BankRow`) |
+| Rules parsing | `aledger.rules` (`parse_rules`, `match_account`) — ONE parser |
+| Categorisation | `aledger.categorize` (`Categoriser`) |
+| Ollama | `aledger.ai` (`OllamaClient`, distinct `OllamaUnreachable` / `OllamaModelMissing`) |
+| ACL | `aledger.auth` (`ACL.require`) |
+| Currency conversion (display only) | `aledger.currency` (`convert`, `StaticRates`) |
+| Plugins | `aledger.plugins` (`register`, `get`, `list_plugins`) |
+| Budget / forecast | `aledger.budget`, `aledger.forecast` |
+| systemd | `aledger.systemd` (`install`, `uninstall`, `render_unit`) |
+
+Commit-message rule: first commit of a feature references a reused module,
+or contains `reuse-audit: none-applicable` + one-line justification.
+
+## 6. How to add a command
+
+- [ ] 1. Logic in `lib/aledger/<package>/` (≤ 300 lines, header §4). No business logic in `cli.py`.
+- [ ] 2. Wire it in `lib/aledger/cli.py` (`_build_parser` + dispatch). Dry-run by default.
+- [ ] 3. Add row to the command table in `README.md` and `AGENTS.md`.
+- [ ] 4. Add `tests_new/test_<name>.py` (fixture journal in `tmp_path`, never real data).
+- [ ] 5. Run `PYTHONPATH=lib python3 -m pytest tests_new/ -q` — green before PR.
+
+```python
+# lib/aledger/<package>/__init__.py — skeleton
+"""<name>: <one-line purpose>. ... (header §4) ..."""
+import argparse
+
+
+def run(args) -> int:
+    """Dry-run by default; --commit performs the write."""
+    try:
+        result = compute(args)          # pure function, Decimal money
+    except (ValueError, FileNotFoundError) as exc:  # specific exceptions only
+        print(f"[ERROR] <name>: {exc}", file=sys.stderr)
+        return 1
+    render(result, args)
+    if not args.commit:
+        print("Dry run — no files changed. Re-run with --commit to apply.")
+        return 0
+    atomic_write(args.path, result.text)
+    return 0
+```
+
+## 7. How to add a plugin
+
+- [ ] 1. `aledger.plugins.register(kind, name, fn)` — kinds: `importer`, `rates`, `reporter`, `categoriser`.
+- [ ] 2. Plugin touches the journal only through `aledger.journal` APIs — never raw file writes.
+- [ ] 3. Plugin is read-only by default; writes need explicit `--commit` / `confirmed=true`.
+- [ ] 4. Add `tests_new/test_plugin_<name>.py` + entry in plugin docs.
+- [ ] 5. Never import plugin code from `core` — dependency direction is one-way.
+
+```python
+# my plugin module
+from aledger.plugins import hook
+
+@hook("importer", "mybank")
+def acquire(path):
+    """(path) -> list[BankRow]."""
+    ...
+```
+
+## 8. How to add an importer
+
+- [ ] 1. Add module under `lib/aledger/csv_import/` (or a plugin, §7).
+- [ ] 2. Map bank columns → canonical `BankRow` fields (table below).
+- [ ] 3. Date parsing: bank format first, fall back to ISO `YYYY-MM-DD` only.
+- [ ] 4. Amounts: `Decimal` from raw string, strip `$` `,` — never `float()`.
+- [ ] 5. Dedupe before append; never import twice.
+- [ ] 6. Unmatched rows → `expenses:uncategorized` (or rules default), never dropped silently.
+- [ ] 7. Archive source CSV to `$ALEDGER_DATA/<household>/imported/` after import.
+- [ ] 8. Tests: fixture CSV in `tests_new/`, assert journal balances to zero.
+
+### Canonical CSV fields (Prosperity Bank)
+
+| Field | Type | Notes |
+|---|---|---|
+| `date` | `date` | Prosperity: `%m/%d/%Y` |
+| `description` | `str` | Raw merchant string, uncleaned |
+| `check_number` | `str` | Empty when absent |
+| `amount` | `Decimal` | Signed; negative = money out |
+| `balance` | `Decimal` | Bank-reported running balance |
+| `order` | `str` | Row order within file (stable sort) |
+| `category` | `str` | Bank's pre-assigned category (informational) |
+
+### Journal output (one transaction per row)
+
+```journal
+2026-01-02 WALMART SUPERCENTER #4521
+    assets:bank:checking         $-367.32
+    expenses:food:grocery         $367.32
+```
+
+- [ ] Postings balance to zero (assert in test).
+- [ ] Dates `YYYY-MM-DD`; amounts `$` prefix; descriptions raw.
+- [ ] Manual entries carry `; manual:true, source:manual` on the description line.
+
+## 9. How to test
+
+| Command | When |
+|---|---|
+| `PYTHONPATH=lib python3 -m pytest tests_new/ -q` | After every change, before every PR |
+| `PYTHONPATH=lib python3 -m pytest tests_new/test_<module>.py -q` | While working on one module |
+| `PYTHONPATH=lib python3 -m pytest tests/ -q -m "not tui"` | Legacy suite only (old code) |
+
+| Rule | Detail |
+|---|---|
+| Fixtures | Synthetic data only, in `data-example/` or `tmp_path` |
+| Journal fixtures | Small (≤ 20 transactions), must parse with stock `hledger` |
+| Money assertions | Compare `Decimal` to `Decimal`, never `float` |
+| Write tests | Assert atomic write: temp file + rename, no partial file on failure |
+| Dry-run tests | Dry-run output byte-identical to `--commit` output minus the write |
+| No network | Tests never hit Ollama, bank sites, or the internet |
+| No real paths | Tests use `tmp_path` / `$ALEDGER_DATA` override, never `$HOME/.aledger/` |
+
+## 10. Never do
+
+| Never | Why / instead |
+|---|---|
+| `float` for money | `Decimal` only (§5) |
+| Real data in repo (journal, CSV, account numbers) | Synthetic fixtures |
+| Read a journal/rules file whole without checking size | `wc -l` first; filter |
+| `hledger print -O json` unfiltered | `hledger register -O csv` + `head` / aggregation |
+| Duplicate a helper that exists (§5) | Extend the shared module |
+| Truncate-then-write | Atomic temp → fsync → rename |
+| Bare `except:` / bare `except Exception:` | Specific exception class + `[ERROR] <op>: <msg>` to stderr |
+| Silent config/schema upgrades | Additive schema; migrations with `--dry-run` + rollback |
+| Break existing CLI flags | New flags default off; old flags keep working |
+| Commit to `main` | Branch + PR |
+| Hardcode a household path | Resolve via `$ALEDGER_DATA` + household id |
+| Let AI bypass expert rules | Ollama output is advisory; rules engine decides |
+| Log secrets / keys / tokens | Never log credentials |
+| New web mutation without auth + ACL | Token + `ACL.require()` first, 403 otherwise |
+| Bind web to `0.0.0.0` by default | `127.0.0.1` |
+
+## 11. Context-safety rules (large files)
+
+| Rule | Detail |
+|---|---|
+| Check size first | `wc -l <file>` before reading; > 200 lines → filter first |
+| Never read whole | `hl_web_templates.py` (7,356), `hl_report.py` (2,431), `hl_ai_tui.py` (2,253), `hl_calendar.py` (2,218), `hl_categories_ui.py` (1,878) |
+| Bulk extraction | `hledger register -f main.journal -O csv` (~160 KB) instead of JSON (~5 MB) |
+| Aggregate before reading | `python -c` + `collections.Counter` over CSV, `head -500` |
+| One agent per large file | Never run parallel agents on the same > 500-line file |
+| New modules | ≤ 300 lines — safe to read whole |
+| Keep docs current | `docs/` for usability changes; `AGENTS.md` + `README.md` in the same PR |
+
+## 12. ASSETS/ — agent scratch space
+
+| Path | Contents | Lifetime |
+|---|---|---|
+| `ASSETS/bin/` | Throwaway scripts, one-off helpers | Delete when task done |
+| `ASSETS/lib/` | Scratch modules, experiments, spikes | Delete or promote via PR |
+| `ASSETS/doc/` | Agent notes, plans, working drafts | Delete or promote to `docs/` via PR |
+| `ASSETS/tmp/` | Raw dumps, scrapes, intermediate output | Ephemeral; purge anytime |
+
+| Rule | Detail |
+|---|---|
+| Product code never imports from `ASSETS/` | `ASSETS/` is not on `PYTHONPATH` |
+| Promote, don't copy | Move scratch → product location in a PR, with tests + header (§4) |
+| No real data | Same rule as repo (§10); synthetic only |
+| No secrets | No tokens/keys in `ASSETS/` |
+
+## 13. Branch / PR checklist
+
+- [ ] Branch off `main`: `git checkout -b overhaul/<short-name>` (or `feature/<name>`)
+- [ ] One concern per PR; module ≤ 300 lines (§2)
+- [ ] `PYTHONPATH=lib python3 -m pytest tests_new/ -q` green
+- [ ] Reuse audit in commit message (§5) or `reuse-audit: none-applicable`
+- [ ] Docs updated in same PR (`README.md`, `AGENTS.md`, `docs/`)
+- [ ] No real data, no secrets, no `main` commits
+- [ ] PR description: what changed, how tested, what was not tested

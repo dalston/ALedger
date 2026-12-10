@@ -19,16 +19,19 @@ import argparse
 import sys
 from decimal import Decimal
 
-from .remote import RemoteClient, RemoteError, mask_token
+from .core.errors import guard, is_verbose, set_verbose, timed, vlog
+from .core.logging import safe_url
+from .remote import RemoteClient, mask_token
 
 __all__ = ["main", "build_parser"]
 
+# RemoteError carries its own code (remote-auth / remote-forbidden /
+# remote-unreachable / remote-error); the @guard on main() reports it
+# as `aledger: <code>: <message> (hint: ...)` — no per-command prints.
+
+
 def _cmd_import(args) -> int:
-    try:
-        result = _client(args).import_csv(args.file, args.household)
-    except RemoteError as exc:
-        print(f"remote import: FAIL — {exc}", file=sys.stderr)
-        return 1
+    result = _client(args).import_csv(args.file, args.household)
     print(f"remote import: {result.get('imported')} imported "
           f"into {result.get('household')}")
     print(f"  archived to: {result.get('archived_to')}")
@@ -36,18 +39,18 @@ def _cmd_import(args) -> int:
 
 
 def _client(args) -> RemoteClient:
-    return RemoteClient(base_url=args.url, token=args.token)
+    client = RemoteClient(base_url=args.url, token=args.token)
+    if is_verbose():
+        vlog(f"remote: url={safe_url(client.base_url)} "
+             f"token: {mask_token(client.token)}")
+    return client
 
 
 def _cmd_status(args) -> int:
     client = _client(args)
-    try:
-        health = client.health()
-    except RemoteError as exc:
-        print(f"remote status: FAIL — {exc}", file=sys.stderr)
-        return 1
+    health = client.health()
     print(f"remote: ok — {health.get('status', 'ok')}")
-    print(f"  url:        {client.base_url}")
+    print(f"  url:        {safe_url(client.base_url)}")
     print(f"  household:  {health.get('household')}")
     print(f"  txns:       {health.get('transactions')}")
     print(f"  token:      {mask_token(client.token)}")
@@ -55,11 +58,7 @@ def _cmd_status(args) -> int:
 
 
 def _cmd_balance(args) -> int:
-    try:
-        result = _client(args).balance(args.household)
-    except RemoteError as exc:
-        print(f"remote balance: FAIL — {exc}", file=sys.stderr)
-        return 1
+    result = _client(args).balance(args.household)
     print(f"balances ({result.get('household')}):")
     for account, by_cur in sorted(result.get("balances", {}).items()):
         for commodity, total in sorted(by_cur.items()):
@@ -69,11 +68,7 @@ def _cmd_balance(args) -> int:
 
 
 def _cmd_transactions(args) -> int:
-    try:
-        result = _client(args).transactions(args.limit, args.household)
-    except RemoteError as exc:
-        print(f"remote transactions: FAIL — {exc}", file=sys.stderr)
-        return 1
+    result = _client(args).transactions(args.limit, args.household)
     print(f"transactions ({result.get('household')}), newest first:")
     for txn in result.get("transactions", []):
         for posting in txn["postings"]:
@@ -87,11 +82,7 @@ def _cmd_transactions(args) -> int:
 
 
 def _cmd_households(args) -> int:
-    try:
-        rows = _client(args).households()
-    except RemoteError as exc:
-        print(f"remote households: FAIL — {exc}", file=sys.stderr)
-        return 1
+    rows = _client(args).households()
     if not rows:
         print("(no households accessible with this token)")
         return 0
@@ -101,11 +92,7 @@ def _cmd_households(args) -> int:
 
 
 def _cmd_check(args) -> int:
-    try:
-        result = _client(args).check()
-    except RemoteError as exc:
-        print(f"remote check: FAIL — {exc}", file=sys.stderr)
-        return 1
+    result = _client(args).check()
     n_accounts = len(result.get("balances", {}))
     print(f"remote check: OK — {result['household']}: "
           f"{result['transactions']} transactions, "
@@ -115,6 +102,8 @@ def _cmd_check(args) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="aledger remote")
+    p.add_argument("-v", "--verbose", action="store_true",
+                   help="verbose output (also ALEDGER_VERBOSE=1)")
     p.add_argument("--url", help="server base URL (default: ALEDGER_URL "
                    "or http://127.0.0.1:8080)")
     p.add_argument("--token", help="Bearer token (default: "
@@ -137,9 +126,13 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+@guard
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    return args.fn(args)
+    if args.verbose:
+        set_verbose(True)
+    with timed(f"remote {args.cmd}"):
+        return args.fn(args)
 
 
 if __name__ == "__main__":

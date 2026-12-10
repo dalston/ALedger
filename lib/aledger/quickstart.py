@@ -28,6 +28,8 @@ from pathlib import Path
 from .budget import budget_from_actuals, recommend_period
 from .core.atomic import atomic_write
 from .core.config import load_config
+from .core.errors import AledgerError, guard, set_verbose, timed
+from .core.logging import import_summary, redact
 from .core.money import Money
 from .core.paths import data_root, household_root, journal_file
 from .csv_import import import_csv
@@ -80,17 +82,20 @@ def quickstart(csv_path, data_root, household: str, yes: bool = False,
     result: dict = {"ok": False, "created": False, "csv": str(csv),
                     "household": household, "rows": 0, "preview": []}
     if not csv.is_file():
+        result["code"] = "no-csv"
         result["error"] = f"CSV not found: {csv}"
         return result
     jpath = journal_file(household, root)
     if not jpath.is_file():
         if not yes and not _confirm_create(csv):
+            result["code"] = "no-journal"
             result["error"] = ("no journal found; nothing created "
                                "(non-interactive run needs --yes)")
             result["hint"] = missing_hint(root, household)
             return result
         created = init_household(root, household, empty=True)
         if not created.get("ok"):
+            result["code"] = created.get("code") or "bad-input"
             result["error"] = created.get("error", "init failed")
             result["path"] = created.get("path")
             return result
@@ -99,17 +104,22 @@ def quickstart(csv_path, data_root, household: str, yes: bool = False,
     rules_path = household_root(household, root) / "rules" / "prosperity.rules"
     rules = parse_rules(rules_path.read_text(encoding="utf-8")) \
         if rules_path.is_file() else parse_rules("")
-    result_imp = import_csv(csv, jpath, rules, write=False,
-                            learn_rules=learn_rules)
+    try:
+        result_imp = import_csv(csv, jpath, rules, write=False,
+                                learn_rules=learn_rules)
+    except ValueError as exc:
+        result["code"] = "bad-csv"
+        result["error"] = redact(str(exc))
+        return result
     preview = result_imp["preview"]
     for row in preview:
         print(f"{row['date']} {row['description'][:40]:40} "
               f"{row['amount']} -> {row['account']} "
               f"({row['source']}{', duplicate' if row['duplicate'] else ''})")
     print(f"{len(preview)} rows (preview only — nothing written to the journal)")
-    print(f"  to import: {result_imp['imported']}, "
-          f"duplicates skipped: {result_imp['skipped_duplicates']}, "
-          f"uncategorised: {result_imp['uncategorised']}")
+    print("  " + import_summary(len(preview), result_imp["imported"],
+                                result_imp["skipped_duplicates"],
+                                result_imp["uncategorised"]))
     result.update({"ok": True, "rows": len(preview), "preview": preview,
                    "journal": str(jpath),
                    "imported": result_imp["imported"],
@@ -148,10 +158,13 @@ def quickstart(csv_path, data_root, household: str, yes: bool = False,
     return result
 
 
+@guard
 def main(argv: list[str] | None = None) -> int:
     """`aledger quickstart FILE.csv [--household H] [--yes]
     [--learn-rules]`."""
     p = argparse.ArgumentParser(prog="aledger")
+    p.add_argument("-v", "--verbose", action="store_true",
+                   help="verbose output (also ALEDGER_VERBOSE=1)")
     sub = p.add_subparsers(dest="cmd", required=True)
     qs = sub.add_parser("quickstart")
     qs.add_argument("file")
@@ -161,14 +174,17 @@ def main(argv: list[str] | None = None) -> int:
     qs.add_argument("--learn-rules", action="store_true",
                     help="learn rules from this import (needs permission)")
     args = p.parse_args(argv)
+    if args.verbose:
+        set_verbose(True)
     household = args.household or str(load_config()["households"]["default"])
-    result = quickstart(args.file, data_root(), household,
-                        yes=args.yes, learn_rules=args.learn_rules)
+    with timed(f"quickstart {args.file}"):
+        result = quickstart(args.file, data_root(), household,
+                            yes=args.yes, learn_rules=args.learn_rules)
     if not result.get("ok"):
-        print(f"[ERROR] quickstart: {result['error']}", file=sys.stderr)
-        if result.get("hint"):
-            print(result["hint"], file=sys.stderr)
-        return 1
+        raise AledgerError(
+            result.get("code") or "bad-input",
+            redact(str(result["error"]))
+            + (f" (hint: {result['hint']})" if result.get("hint") else ""))
     return 0
 
 

@@ -20,6 +20,8 @@ from pathlib import Path
 
 from .core.atomic import atomic_write
 from .core.config import load_config
+from .core.errors import AledgerError, guard, set_verbose, timed
+from .core.logging import redact
 from .core.paths import (HOUSEHOLD_DIRS, data_root, ensure_household,
                          ensure_layout, household_root, is_valid_household_id,
                          journal_file)
@@ -90,17 +92,20 @@ def init_household(data_root, household: str, example: bool = False,
     (--empty). Never overwrites an existing journal without force=True."""
     root = Path(data_root)
     if not is_valid_household_id(household):
-        return {"ok": False, "error": f"invalid household id: {household!r}",
+        return {"ok": False, "code": "bad-household",
+                "error": f"invalid household id: {household!r}",
                 "path": None}
     if example and empty:
-        return {"ok": False, "error": "pick one of --example or --empty",
+        return {"ok": False, "code": "init-usage",
+                "error": "pick one of --example or --empty",
                 "path": None}
     if not example and not empty:
-        return {"ok": False, "error": "pick one of --example or --empty",
+        return {"ok": False, "code": "init-usage",
+                "error": "pick one of --example or --empty",
                 "path": None}
     jpath = journal_file(household, root)
     if jpath.is_file() and not force:
-        return {"ok": False,
+        return {"ok": False, "code": "init-exists",
                 "error": f"journal already exists: {jpath}",
                 "path": str(jpath)}
     mode = "example" if example else "empty"
@@ -110,7 +115,7 @@ def init_household(data_root, household: str, example: bool = False,
     if example:
         ex = _example_dir()
         if ex is None:
-            return {"ok": False,
+            return {"ok": False, "code": "no-example-data",
                     "error": "data-example/ not found next to the repo",
                     "path": None}
         seeds = [(ex / EXAMPLE_JOURNAL, hroot / "journal" / "main.journal"),
@@ -118,7 +123,7 @@ def init_household(data_root, household: str, example: bool = False,
                  (ex / EXAMPLE_BUDGET, hroot / "journal" / EXAMPLE_BUDGET)]
         for src, dst in seeds:
             if not src.is_file():
-                return {"ok": False,
+                return {"ok": False, "code": "seed-missing",
                         "error": f"seed file missing: {src}",
                         "path": str(src)}
             atomic_write(dst, src.read_text(encoding="utf-8"))
@@ -185,7 +190,7 @@ def status(data_root, household: str | None = None) -> dict:
             result["transactions"] = len(txns)
             print(f"journal: found, {len(txns)} transactions ({jpath})")
         except JournalError as exc:
-            print(f"journal: found but UNREADABLE: {exc}")
+            print(f"journal: found but UNREADABLE: {redact(str(exc))}")
             result["error"] = str(exc)
     else:
         print(f"No journal found at {jpath}")
@@ -198,10 +203,13 @@ def status(data_root, household: str | None = None) -> dict:
     return result
 
 
+@guard
 def main(argv: list[str] | None = None) -> int:
     """`aledger init [--household H] (--example|--empty) [--force]`;
     `aledger status [--household H]`."""
     p = argparse.ArgumentParser(prog="aledger")
+    p.add_argument("-v", "--verbose", action="store_true",
+                   help="verbose output (also ALEDGER_VERBOSE=1)")
     sub = p.add_subparsers(dest="cmd", required=True)
     ini = sub.add_parser("init")
     ini.add_argument("--household")
@@ -212,17 +220,20 @@ def main(argv: list[str] | None = None) -> int:
     sta = sub.add_parser("status")
     sta.add_argument("--household")
     args = p.parse_args(argv)
+    if args.verbose:
+        set_verbose(True)
     root = data_root()
     if args.cmd == "init":
         household = args.household or _default_household()
-        result = init_household(root, household, example=args.example,
-                                empty=args.empty, force=args.force)
+        with timed(f"init {household}"):
+            result = init_household(root, household, example=args.example,
+                                    empty=args.empty, force=args.force)
         if not result.get("ok"):
-            print(f"[ERROR] init: {result['error']}", file=sys.stderr)
-            if result.get("path"):
-                print(f"  existing path: {result['path']}",
-                      file=sys.stderr)
-            return 1
+            raise AledgerError(
+                result.get("code") or "bad-input",
+                redact(str(result["error"]))
+                + (f" (path: {result['path']})"
+                   if result.get("path") else ""))
         print(f"household {household!r} ready ({result['mode']}): "
               f"{result['journal']}")
         for path in result["seeded"]:

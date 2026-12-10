@@ -9,8 +9,8 @@ Invariants:
     households/<id>/journal/budget-<period>.journal (with a .bak
     backup of any existing file).
   - Money is Decimal; no float.
-  - Missing journal -> "No journal data found" + the init/quickstart
-    hint, exit code 1.
+  - Missing journal -> `aledger: no-journal: ...` + the init/quickstart
+    hint, exit code 1. Bad dates -> `aledger: bad-date: ...`, exit 2.
 """
 from __future__ import annotations
 
@@ -22,16 +22,13 @@ from datetime import date
 from .budget import (PERIODS, budget_from_actuals, recommend_period,
                      show_budget, write_budget_file)
 from .core.config import load_config
+from .core.errors import AledgerError, guard, set_verbose, timed
 from .core.fuzzy_dates import parse_fuzzy_range
+from .core.logging import redact
 from .core.paths import household_root, journal_file
 from .journal import parse_file
 
 __all__ = ["main"]
-
-_NO_JOURNAL_HINT = ("No journal data found\n"
-                    "Get started with: aledger init --example\n"
-                    "  or import a bank CSV: aledger quickstart FILE.csv")
-
 
 def _household(args) -> str:
     cfg = load_config()
@@ -42,12 +39,10 @@ def _cmd_init(args) -> int:
     try:
         start, end = parse_fuzzy_range(args.from_date, args.to_date)
     except ValueError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
+        raise AledgerError("bad-date", redact(str(exc))) from exc
     path = journal_file(_household(args))
     if not path.is_file():
-        print(_NO_JOURNAL_HINT, file=sys.stderr)
-        return 1
+        raise AledgerError("no-journal", f"no journal at {path}")
     txns = parse_file(path)
     period = args.period
     if period == "auto":
@@ -69,8 +64,7 @@ def _cmd_init(args) -> int:
 def _cmd_show(args) -> int:
     path = journal_file(_household(args))
     if not path.is_file():
-        print(_NO_JOURNAL_HINT, file=sys.stderr)
-        return 1
+        raise AledgerError("no-journal", f"no journal at {path}")
     month = args.month
     if month is None:
         today = date.today()
@@ -78,8 +72,7 @@ def _cmd_show(args) -> int:
     try:
         result = show_budget(path, month=month)
     except ValueError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
+        raise AledgerError("bad-date", redact(str(exc))) from exc
     if result["budget_path"] is None:
         print(f"No budget file found for household {_household(args)}.")
         print("Generate one with:")
@@ -100,6 +93,8 @@ def _cmd_show(args) -> int:
 
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="aledger budget")
+    p.add_argument("-v", "--verbose", action="store_true",
+                   help="verbose output (also ALEDGER_VERBOSE=1)")
     sub = p.add_subparsers(dest="cmd", required=True)
     init = sub.add_parser("init", help="generate a budget from actuals")
     init.add_argument("--from", dest="from_date", required=True,
@@ -118,12 +113,17 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
+@guard
 def main(argv: list[str] | None = None) -> int:
     """Entry point for `aledger budget ...`. Returns an exit code."""
     args = _build_parser().parse_args(argv)
+    if args.verbose:
+        set_verbose(True)
     if args.cmd == "init":
-        return _cmd_init(args)
-    return _cmd_show(args)
+        with timed("budget init"):
+            return _cmd_init(args)
+    with timed("budget show"):
+        return _cmd_show(args)
 
 
 if __name__ == "__main__":

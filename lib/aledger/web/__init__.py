@@ -18,6 +18,11 @@ Invariants:
     and an editor/owner role, and goes through the same import_csv
     pipeline as the CLI (atomic write, backup, dedupe, archive).
   - Amounts are rendered as strings, never floats.
+  - Logging: log_message is suppressed — no request lines are ever
+    written (a request line could carry an Authorization header or
+    secret query args). Error bodies are redacted (core.logging).
+    Handler crashes / 500 JSON are owned by the web-hardening slice;
+    this module only guarantees redaction + no request logging.
 """
 from __future__ import annotations
 
@@ -27,6 +32,7 @@ from urllib.parse import urlparse, parse_qs
 
 from ..auth import ACL
 from ..core.config import load_config, web_token
+from ..core.logging import redact
 from ..core.paths import data_root, household_root, journal_file
 from ..csv_import import import_csv
 from ..journal import parse_file
@@ -242,7 +248,9 @@ def make_handler(acl: ACL, token: str, token_required: bool):
             try:
                 result = import_csv(upload, jpath, rules, write=True)
             except ValueError as exc:
-                self._json(400, {"error": str(exc)})
+                # Redacted: an import error can embed CSV/journal
+                # content (descriptions, amounts, accounts).
+                self._json(400, {"error": redact(str(exc))})
                 return
             self._json(200, {"household": household,
                              "imported": result["imported"],

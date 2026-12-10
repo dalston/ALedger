@@ -60,6 +60,8 @@ Legacy launcher (unchanged in this PR): `bin/hl <command>` — see `AGENTS.md`.
 ## Docker
 
 ```bash
+bin/refresh.sh                   # tests + install + build + compose up (one command)
+bin/refresh.sh -d                # same, detached; --fast skips tests/install
 docker build -t aledger:latest .
 docker compose up --build        # web on http://127.0.0.1:8080
 ```

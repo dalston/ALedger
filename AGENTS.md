@@ -75,6 +75,8 @@ bin/aledger categorize DESC           # rules/keyword account for a description
 bin/aledger web [--port N]            # web/API on 127.0.0.1:8080 (token required)
 bin/aledger --install                 # systemd user unit (NOT enabled on boot)
 bin/aledger --uninstall
+bin/refresh.sh                        # tests + install + docker build + compose up
+bin/refresh.sh -d                     # detached; --fast skips tests/install; --tests-only
 PYTHONPATH=lib python3 -m pytest tests_new/ -q   # new tests
 ```
 

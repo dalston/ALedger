@@ -1,0 +1,5 @@
+;include budget/forecast.journal
+include budget/budget-2026-05-minimal.journal
+include data/mybank.journal
+include data/mybank.journal
+

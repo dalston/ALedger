@@ -1,0 +1,410 @@
+#!/usr/bin/env python3
+"""hl — unified CLI launcher for hledger interactive tools.
+
+Run with no arguments for a TUI launcher (or an overview if curses is
+not available).  Use a subcommand to launch a specific tool directly.
+
+    hl                  TUI launcher (or command overview)
+    hl categories       interactive transaction categorization
+    hl ai               AI accounting assistant chat
+    hl import           import bank CSV into journal
+    hl classify         AI-assisted CSV categorization
+    hl chart            generate charts from CSV data
+
+Each subcommand passes through all CLI arguments of the underlying
+tool, so 'hl categories --help' shows the full categories help.
+"""
+from __future__ import annotations
+
+import importlib
+import os
+import sys
+import textwrap
+
+# ── Constants ─────────────────────────────────────────────────────────
+
+# Canonical command list lives in lib/hl/hl_commands.py.
+# Imported after _setup_pythonpath() populates sys.path — see main().
+_COMMANDS: list[dict] = []
+
+# ── Helpers ───────────────────────────────────────────────────────────
+
+def _setup_pythonpath() -> None:
+    """Ensure lib/ is on sys.path so hl.* modules can be imported."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    lib_dir = os.path.join(os.path.dirname(here), 'lib')
+    if lib_dir not in sys.path:
+        sys.path.insert(0, lib_dir)
+
+
+def _probe_commands() -> dict[str, dict]:
+    """Return mapping of command name → info for importable modules."""
+    available: dict[str, dict] = {}
+    for cmd in _COMMANDS:
+        try:
+            importlib.import_module(cmd['module'])
+            available[cmd['name']] = cmd
+            for alias in cmd['aliases']:
+                available[alias] = cmd
+        except ImportError:
+            pass
+    return available
+
+
+def _resolve_command(name: str, available: dict[str, dict]) -> dict | None:
+    """Look up a command by name or alias."""
+    return available.get(name)
+
+
+def _print_banner(available: dict[str, dict]) -> None:
+    """Print the main help / overview screen."""
+    seen: set[str] = set()
+    tui_cmds = []
+    proc_cmds = []
+    for cmd in _COMMANDS:
+        if cmd['name'] in seen:
+            continue
+        seen.add(cmd['name'])
+        is_available = cmd['name'] in available
+        entry = (cmd, is_available)
+        if cmd.get('type') == 'tui':
+            tui_cmds.append(entry)
+        else:
+            proc_cmds.append(entry)
+
+    print()
+    print('  hl — hledger interactive tools')
+    print('  ' + '─' * 38)
+    print()
+
+    if not tui_cmds and not proc_cmds:
+        print('  No tools are currently installed.')
+        print()
+        return
+
+    if tui_cmds:
+        print('  INTERACTIVE (TUI)')
+        for cmd, is_available in tui_cmds:
+            status = '●' if is_available else '○'
+            aliases = ''
+            if cmd['aliases']:
+                aliases = '  (' + ', '.join(cmd['aliases']) + ')'
+            print(f'    {status}  hl {cmd["name"]:<14s} {cmd["summary"]}{aliases}')
+        print()
+
+    if proc_cmds:
+        print('  CLI PROCESSING')
+        for cmd, is_available in proc_cmds:
+            status = '●' if is_available else '○'
+            aliases = ''
+            if cmd['aliases']:
+                aliases = '  (' + ', '.join(cmd['aliases']) + ')'
+            print(f'    {status}  hl {cmd["name"]:<14s} {cmd["summary"]}{aliases}')
+        print()
+
+    print('  ● available   ○ not installed')
+    print()
+
+    avail_names = [c['name'] for c, ok in tui_cmds + proc_cmds if ok]
+    if avail_names:
+        first = avail_names[0]
+        print(f'  usage:  hl {first} [OPTIONS]')
+        print(f'          hl {first} --help')
+    print()
+
+
+def _print_help(available: dict[str, dict]) -> None:
+    """Print improved --help with brief descriptions of all modules."""
+    print()
+    print('  hl — unified CLI launcher for hledger interactive tools')
+    print()
+    print('  USAGE')
+    print('    hl                    TUI launcher (interactive menu)')
+    print('    hl <command> [ARGS]   run a specific tool')
+    print('    hl status              show module & config status')
+    print('    hl --help             this help')
+    print('    hl --version          show version')
+    print()
+
+    seen: set[str] = set()
+    tui_cmds = []
+    proc_cmds = []
+    for cmd in _COMMANDS:
+        if cmd['name'] in seen:
+            continue
+        seen.add(cmd['name'])
+        if cmd.get('type') == 'tui':
+            tui_cmds.append(cmd)
+        else:
+            proc_cmds.append(cmd)
+
+    if tui_cmds:
+        print('  INTERACTIVE (TUI)')
+        for cmd in tui_cmds:
+            is_available = cmd['name'] in available
+            dot = '●' if is_available else '○'
+            alias_str = ''
+            if cmd['aliases']:
+                alias_str = ', '.join(cmd['aliases'])
+            name_col = cmd['name']
+            if alias_str:
+                name_col += f' ({alias_str})'
+            print(f'    {dot}  {name_col:<28s} {cmd["summary"]}')
+        print()
+
+    if proc_cmds:
+        print('  CLI PROCESSING')
+        for cmd in proc_cmds:
+            is_available = cmd['name'] in available
+            dot = '●' if is_available else '○'
+            alias_str = ''
+            if cmd['aliases']:
+                alias_str = ', '.join(cmd['aliases'])
+            name_col = cmd['name']
+            if alias_str:
+                name_col += f' ({alias_str})'
+            print(f'    {dot}  {name_col:<28s} {cmd["summary"]}')
+        print()
+
+    print('  ● available   ○ not installed')
+    print()
+    print('  Run hl <command> --help for detailed usage of any tool.')
+    print()
+
+
+def _print_status(available: dict[str, dict]) -> None:
+    """Print status subcommand showing module availability and configuration."""
+    print()
+    print('  hl — status')
+    print('  ' + '─' * 38)
+
+    seen: set[str] = set()
+    tui_cmds = []
+    proc_cmds = []
+    n_avail = 0
+    n_total = 0
+    for cmd in _COMMANDS:
+        if cmd['name'] in seen:
+            continue
+        seen.add(cmd['name'])
+        n_total += 1
+        is_available = cmd['name'] in available
+        if is_available:
+            n_avail += 1
+        entry = (cmd, is_available)
+        if cmd.get('type') == 'tui':
+            tui_cmds.append(entry)
+        else:
+            proc_cmds.append(entry)
+
+    if tui_cmds:
+        print()
+        print('  INTERACTIVE (TUI)')
+        for cmd, is_available in tui_cmds:
+            dot = '●' if is_available else '○'
+            status = 'available' if is_available else 'not installed'
+            print(f'    {dot}  {cmd["name"]:<16s} {status:<16s} ({cmd["module"]})')
+
+    if proc_cmds:
+        print()
+        print('  CLI PROCESSING')
+        for cmd, is_available in proc_cmds:
+            dot = '●' if is_available else '○'
+            status = 'available' if is_available else 'not installed'
+            print(f'    {dot}  {cmd["name"]:<16s} {status:<16s} ({cmd["module"]})')
+
+    print()
+    print(f'    {n_avail}/{n_total} modules available')
+
+    # AI configuration
+    print()
+    print('  AI CONFIGURATION')
+    try:
+        from hl.hl_ai_config import load_config, find_journal_file
+        config = load_config()
+        config_path = config.get('config_path', '(none)')
+        journal = config.get('journal_file', '(none)')
+        endpoint = config.get('endpoint', '(none)')
+        model = config.get('model', '(none)')
+        db_path = config.get('db_path', '(none)')
+
+        print(f'    config file:  {config_path}')
+        print(f'    journal:      {journal}')
+        print(f'    endpoint:     {endpoint}')
+        print(f'    model:        {model}')
+        print(f'    session db:   {db_path}')
+    except ImportError:
+        print('    (hl_ai_config not available)')
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f'    (error loading config: {e})')
+
+    # Environment overrides
+    print()
+    print('  ENVIRONMENT OVERRIDES')
+    env_vars = [
+        ('HLEDGER_AI_ENDPOINT', 'AI endpoint'),
+        ('HLEDGER_AI_MODEL', 'AI model'),
+        ('HLEDGER_AI_TIMEOUT', 'request timeout'),
+        ('HLEDGER_AI_CONFIG', 'config file path'),
+        ('HLEDGER_AI_SYSTEM_PROMPT', 'system prompt'),
+        ('LEDGER_FILE', 'journal file'),
+        ('HLEDGER_AI_JOURNAL', 'journal file (AI-specific)'),
+        ('HLEDGER_AI_INPUT_MODE', 'input mode (emacs/vi)'),
+        ('HLEDGER_AI_LOG', 'conversation log file'),
+        ('HLEDGER_AI_THINKING', 'thinking mode'),
+        ('HLEDGER_AI_VERBOSE', 'verbose output'),
+    ]
+    any_set = False
+    for var, desc in env_vars:
+        val = os.environ.get(var)
+        if val is not None:
+            any_set = True
+            if len(val) > 50:
+                val = val[:47] + '...'
+            print(f'    {var}={val}')
+            print(f'      → overrides {desc}')
+    if not any_set:
+        print('    (none set)')
+
+    # Curses availability
+    print()
+    print('  TUI SUPPORT')
+    try:
+        import curses
+        print('    curses: available (TUI launcher enabled)')
+    except ImportError:
+        print('    curses: not available (falling back to text banner)')
+
+    print()
+
+
+def _dispatch(cmd_info: dict, argv: list[str]) -> int:
+    """Import and run the main() of a subcommand module."""
+    mod = importlib.import_module(cmd_info['module'])
+    main_fn = getattr(mod, 'main', None)
+    if main_fn is None:
+        print(f"hl: module '{cmd_info['module']}' has no main() function",
+              file=sys.stderr)
+        return 1
+    try:
+        return main_fn(argv) or 0
+    except KeyboardInterrupt:
+        print()
+        return 130
+    except SystemExit as exc:
+        return exc.code if isinstance(exc.code, int) else 0
+
+
+def _try_tui_launcher() -> int:
+    """Try to launch the TUI launcher; fall back to banner on failure.
+
+    Runs in a loop: show launcher → launch selected module → return to
+    launcher.  The loop exits when the user quits the launcher (q/Esc).
+
+    For processing (non-TUI) commands, print --help and exit instead of
+    launching interactively.
+    """
+    try:
+        from hl.hl_tui import run_launcher, _execute_web_action
+        import importlib as _il
+
+        while True:
+            selected = run_launcher()
+            if selected is None:
+                return 0
+
+            action = selected.get('action')
+            if action:
+                _execute_web_action(action)
+                input("\nPress Enter to continue...")
+                continue
+
+            if selected.get('type') != 'tui':
+                return _dispatch(selected, ['--help'])
+
+            os.environ['HL_LAUNCHER'] = '1'
+            mod = _il.import_module(selected['module'])
+            main_fn = getattr(mod, 'main', None)
+            if main_fn is None:
+                print(f"hl: module '{selected['module']}' has no main() function",
+                      file=sys.stderr)
+                return 1
+            try:
+                main_fn([])
+            except KeyboardInterrupt:
+                pass
+            except SystemExit:
+                pass
+            finally:
+                os.environ.pop('HL_LAUNCHER', None)
+
+    except ImportError:
+        available = _probe_commands()
+        _print_banner(available)
+        return 0
+    except (OSError, ValueError, AttributeError, TypeError) as exc:
+        logger.debug('Unexpected error during dispatch: %s', exc,
+                     exc_info=True)
+        available = _probe_commands()
+        _print_banner(available)
+        return 0
+
+
+# ── Entry point ───────────────────────────────────────────────────────
+
+def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+
+    _setup_pythonpath()
+
+    global _COMMANDS
+    from hl.hl_commands import COMMANDS as _cmds
+    _COMMANDS = _cmds
+
+    # No arguments → TUI launcher (or banner fallback)
+    if not argv:
+        return _try_tui_launcher()
+
+    # Top-level flags
+    if argv[0] in ('--help', '-h'):
+        available = _probe_commands()
+        _print_help(available)
+        return 0
+
+    if argv[0] in ('--version', '-V'):
+        try:
+            from hl import __version__
+            print(f'hl {__version__}')
+        except ImportError:
+            print('hl (version unknown)')
+        return 0
+
+    if argv[0] in ('status', '--status'):
+        available = _probe_commands()
+        _print_status(available)
+        return 0
+
+    # Resolve subcommand
+    available = _probe_commands()
+    subcmd = argv[0]
+    rest = argv[1:]
+
+    cmd_info = _resolve_command(subcmd, available)
+    if cmd_info is None:
+        # Check if the module exists but failed to import
+        for cmd in _COMMANDS:
+            if subcmd == cmd['name'] or subcmd in cmd['aliases']:
+                print(f"hl: '{subcmd}' is not available "
+                      f"(module '{cmd['module']}' could not be imported)",
+                      file=sys.stderr)
+                return 1
+        print(f"hl: unknown command '{subcmd}'", file=sys.stderr)
+        print(f"    run 'hl --help' for available commands", file=sys.stderr)
+        return 1
+
+    return _dispatch(cmd_info, rest)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

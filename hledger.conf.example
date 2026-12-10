@@ -1,0 +1,218 @@
+# ============================================================================
+# hledger configuration file
+# ============================================================================
+#
+# Save this file to one of:
+#   ~/.config/hledger/hledger.conf   (recommended)
+#   ~/.hledger.conf
+#   hledger.conf                     (in or above your working directory)
+#
+# Or load it explicitly:
+#   hledger --conf /path/to/this/file ui
+#
+# Uncomment the options you want to enable. Lines starting with # are ignored.
+# For full documentation see: https://hledger.org/hledger.html#config-files
+
+
+# ============================================================================
+# GENERAL OPTIONS
+# ============================================================================
+# These apply to all hledger commands that support them.
+
+# --- Display ---
+
+# Use box-drawing characters for prettier table output.
+#--pretty
+
+# Control ANSI color output. Values: yes, no, auto
+#--color=auto
+
+# Control whether long output is paged. Values: yes, no
+#--pager=yes
+
+# --- Data processing ---
+
+# Postpone balance assertion checking.
+# Useful to avoid -I while piping or troubleshooting.
+#--ignore-assertions
+
+# Infer market prices from transaction prices.
+# https://hledger.org/hledger.html#--infer-market-prices-market-prices-from-transactions
+#--infer-market-prices
+
+# Infer costs from equity conversion postings.
+# https://hledger.org/hledger.html#equity-conversion-postings
+#--infer-costs
+
+# Infer equity conversion postings from costs.
+# https://hledger.org/hledger.html#inferring-equity-conversion-postings
+#--infer-equity
+
+
+# ============================================================================
+# [ui] — hledger-ui options
+# ============================================================================
+# These only take effect when running: hledger ui ...
+# (not when running hledger-ui directly)
+
+[ui]
+
+# --- Theme ---
+# Color theme for the terminal UI.
+# Values: default, greenterm, terminal, dark
+#   default   — black on white with colored highlights
+#   greenterm — green text on black background
+#   terminal  — inherits your terminal's own colors
+#   dark      — dark gray on black with colored selection
+#--theme=default
+
+# --- Startup screen ---
+# Which screen to show when hledger-ui launches.
+# Uncomment exactly one, or leave all commented to start at the menu.
+#--cash
+#--bs
+#--is
+#--all
+#--register=ACCTREGEX
+
+# --- Account display ---
+
+# Show accounts as a tree (hierarchy) instead of a flat list.
+#--tree
+
+# Show accounts as a flat list.
+#--flat
+
+# Maximum account depth to display (1-10).
+#--depth=3
+
+# Show period balance changes instead of historical end balances.
+#--change
+
+# Show accounts even when they have a zero balance.
+#--empty
+
+# --- Watch mode ---
+# Automatically reload when journal files or the system date change.
+#--watch
+
+# --- Journal file ---
+# Path to the journal file. Can be specified multiple times.
+# Overrides the LEDGER_FILE environment variable.
+#--file=main.journal
+
+# --- Date and period filters ---
+
+# Include only transactions on or after this date (YYYY-MM-DD).
+#--begin=2026-01-01
+
+# Include only transactions before this date (YYYY-MM-DD).
+#--end=2026-12-31
+
+# Period expression (e.g., "monthly", "quarterly in 2026").
+#--period=monthly
+
+# Override today's date (useful for testing or reviewing past data).
+#--today=2026-01-01
+
+# --- Status filters ---
+# Show only transactions with a specific status.
+# Uncomment one or more to restrict the view.
+#--cleared
+#--pending
+#--unmarked
+
+# --- Valuation ---
+
+# Show amounts converted to cost basis.
+#--cost
+
+# Show amounts at market value (using market prices).
+#--market
+
+# Convert all amounts to a specific commodity.
+#--exchange=USD
+
+# --- Posting filters ---
+
+# Exclude virtual (unbalanced) postings.
+#--real
+
+# --- Advanced ---
+
+# Generate periodic/forecast transactions.
+#--forecast
+
+# Rename accounts for display. Format: OLD=NEW or /REGEX/=REPLACEMENT
+#--alias=OLD=NEW
+
+# Pivot reports by a tag instead of account name.
+#--pivot=TAGNAME
+
+# Write debug output to hledger-ui.log (1 = minimal, 9 = verbose).
+#--debug=1
+
+# --- Query filters ---
+# Bare words and query expressions can follow the flags.
+# They filter which accounts and transactions are shown.
+#
+# Examples:
+#   not:type:e         — hide equity accounts
+#   expenses:food      — show only food expense accounts
+#   desc:costco        — show only transactions with "costco" in the description
+#   amt:>100           — show only amounts greater than 100
+#   cur:CAD            — show only CAD amounts
+
+
+# ============================================================================
+# [print] — hledger print options
+# ============================================================================
+
+#[print]
+#--explicit
+#--show-costs
+
+
+# ============================================================================
+# [web] — hledger-web options
+# ============================================================================
+
+#[web]
+# TCP port for the web interface (1-65535).
+#--port=5050
+# Access level. Values: view, add, edit
+#--allow=edit
+
+
+# ============================================================================
+# Balance report command defaults
+# ============================================================================
+# Uncomment to set defaults for any of the balance-family commands.
+
+#[balance]
+#--layout=bare --tree --depth 3
+
+#[balancesheet]
+#--layout=bare --tree --depth 3
+
+#[balancesheetequity]
+#--layout=bare --tree --depth 3
+
+#[cashflow]
+#--layout=bare --tree --depth 3
+
+#[incomestatement]
+#--layout=bare --tree --depth 3
+
+
+# ============================================================================
+# Other add-on commands
+# ============================================================================
+
+#[help]
+# Prefer man pages over info. Values: --man, --info, --pager
+#--man
+
+#[iadd]
+# Date format for hledger-iadd. Common formats: %Y-%m-%d, %d/%m/%Y
+#--date-format=%Y-%m-%d

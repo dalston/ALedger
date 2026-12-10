@@ -1,0 +1,6 @@
+pyyaml>=6.0
+mcp>=1.26
+# Optional:
+# openai>=1.0       # for: hl ai, hl classify
+# playwright>=1.40  # for: hl download
+# matplotlib>=3.7   # for: hl chart

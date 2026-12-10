@@ -23,6 +23,9 @@ services:
       # crashes the container with PermissionError on /data/config.
       ALEDGER_UID: ${UID:-1000}
       ALEDGER_GID: ${GID:-1000}
+      # Testing only: ALEDGER_SINGLE_USER=1 bypasses user management
+      # + token auth (local owns every org). Never set in production.
+      ALEDGER_SINGLE_USER: ${ALEDGER_SINGLE_USER:-}
       ALEDGER_OLLAMA_HOST: ${ALEDGER_OLLAMA_HOST:-http://host.docker.internal:11434}
       ALEDGER_OLLAMA_MODEL: ${ALEDGER_OLLAMA_MODEL:-qwen3:8b}
       ALEDGER_WEB_TOKEN: ${ALEDGER_WEB_TOKEN:-}

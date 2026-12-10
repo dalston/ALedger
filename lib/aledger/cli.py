@@ -171,11 +171,20 @@ def _cmd_organizations(args) -> int:
 
 
 def _cmd_web(args) -> int:
+    """--single-user (testing only): bypass user management + token
+    auth — 'local' owns every org. Env ALEDGER_SINGLE_USER=1 does
+    the same (used by Docker / bin/refresh.sh --single-user)."""
+    import os
     from .web import run_server
     cfg = load_config()
+    single = bool(getattr(args, "single_user", False)
+                  or os.environ.get(
+                      "ALEDGER_SINGLE_USER", "").lower()
+                  in ("1", "true", "yes"))
     run_server(cfg["web"]["host"], args.port or cfg["web"]["port"],
-               token_required=not args.no_token,
-               verbose=getattr(args, "verbose", False))
+               token_required=not (args.no_token or single),
+               verbose=getattr(args, "verbose", False),
+               single_user=True if single else None)
     return 0
 
 
@@ -183,6 +192,10 @@ def _build_parser() -> argparse.ArgumentParser:
     from .org import add_organization_argument
     p = argparse.ArgumentParser(prog="aledger")
     p.add_argument("--version", action="store_true")
+    p.add_argument("--single-user", action="store_true",
+                   help="testing only: bypass user management + token "
+                        "auth for `web` (local owns every org). "
+                        "Never expose a --single-user server.")
     p.add_argument("-v", "--verbose", action="store_true",
                    help="verbose: resolved paths, config/token sources, "
                         "timings, tracebacks (also ALEDGER_VERBOSE=1)")
@@ -218,6 +231,12 @@ def _build_parser() -> argparse.ArgumentParser:
     web = sub.add_parser("web")
     web.add_argument("--port", type=int)
     web.add_argument("--no-token", action="store_true")
+    web.add_argument("--single-user", action="store_true",
+                     default=argparse.SUPPRESS,
+                     help="testing only: bypass user management + "
+                          "token auth (local owns every org). "
+                          "SUPPRESS so a global --single-user before "
+                          "the subcommand is not overwritten.")
     web.add_argument("--verbose", action="store_true",
                      help="show deprecation notes for ?household= / "
                           "X-Household")

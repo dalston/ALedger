@@ -186,6 +186,37 @@ def test_login_sets_cookie_then_dashboard_loads(tmp_path):
         srv.shutdown()
 
 
+def test_single_user_bypasses_token_and_acl(tmp_path):
+    """--single-user (testing only): no token, no users.yaml check —
+    GET / and /api/balance work unauthenticated for local."""
+    os.environ["ALEDGER_DATA"] = str(tmp_path)
+    ensure_organization("organization-1")
+    journal_file("organization-1").write_text(
+        "2026-01-01 Opening\n"
+        "    assets:bank:checking  $100.00\n"
+        "    equity:opening-balances  $-100.00\n")
+    acl = ACL()
+    handler = make_handler(acl, "test-token", False, single_user=True)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        code, _, body = _raw(srv, "/")
+        assert code == 200
+        assert b"ALedger" in body
+        code, body = _get(srv, "/api/balance?organization=organization-1")
+        assert code == 200
+        assert body["balances"]["assets:bank:checking"] == {"USD": "100.00"}
+    finally:
+        srv.shutdown()
+
+
+def test_single_user_flag_parses_both_positions():
+    from aledger.cli import _build_parser
+    for argv in (["web", "--single-user"], ["--single-user", "web"]):
+        assert _build_parser().parse_args(argv).single_user is True
+    assert _build_parser().parse_args(["web"]).single_user is False
+
+
 def test_explicit_web_host_wins_over_in_docker(monkeypatch):
     monkeypatch.setenv("ALEDGER_IN_DOCKER", "1")
     monkeypatch.setenv("ALEDGER_WEB_HOST", "127.0.0.1")

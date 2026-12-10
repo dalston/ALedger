@@ -7,7 +7,8 @@
 #   bin/aledger --install --system # systemd system unit (needs root)
 #   bin/aledger --uninstall
 #   bin/aledger --docker           # run the Docker container (foreground)
-# Env: ALEDGER_DATA (default $HOME/.aledger), ALEDGER_WEB_TOKEN.
+# Env: ALEDGER_DATA (default $HOME/.aledger), ALEDGER_WEB_TOKEN,
+#   ALEDGER_SINGLE_USER=1 (testing only: bypass user mgmt + token auth).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export PYTHONPATH="$ROOT/lib${PYTHONPATH:+:$PYTHONPATH}"
@@ -18,6 +19,7 @@ if [[ "${1:-}" == "--docker" ]]; then
   exec docker run --rm -p 127.0.0.1:8080:8080 \
     -e ALEDGER_DATA=/data \
     -e ALEDGER_IN_DOCKER=1 \
+    -e ALEDGER_SINGLE_USER="${ALEDGER_SINGLE_USER:-}" \
     -e ALEDGER_WEB_HOST=0.0.0.0 \
     -e ALEDGER_OLLAMA_HOST="${ALEDGER_OLLAMA_HOST:-http://host.docker.internal:11434}" \
     -v "$ALEDGER_DATA:/data" \

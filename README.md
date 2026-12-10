@@ -53,7 +53,7 @@ aledger quickstart FILE.csv --organization organization-1
 | `remote status\|balance\|transactions\|organizations\|check\|import` | Workstation client for the container API (`ALEDGER_URL`, default `http://127.0.0.1:8080`) |
 | `categorize DESC` | Rules/keyword account for a description |
 | `organizations` | List organizations under `$ALEDGER_DATA` |
-| `web [--port N] [--no-token]` | Web/API server (localhost, token required by default) |
+| `web [--port N] [--no-token] [--single-user]` | Web/API server (localhost, token required by default; `--single-user` is testing only: bypasses user management + token auth, local owns every org) |
 | `--install [--system]` | Install systemd unit — NOT enabled on boot |
 | `--uninstall [--system]` | Remove systemd unit (data untouched) |
 | `--version` | Version |

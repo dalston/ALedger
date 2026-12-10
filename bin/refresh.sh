@@ -11,6 +11,8 @@
 #   bin/refresh.sh --no-cache      # docker build --no-cache
 #   bin/refresh.sh --logs          # with -d: follow logs after up
 #   bin/refresh.sh --diagnose      # docker/web status only, no rebuild
+#   bin/refresh.sh --single-user   # testing only: container bypasses
+#                                  # user management + token auth
 # Env: PYTHON (default python3), ALEDGER_DATA (default $HOME/.aledger).
 # systemd unit is installed, NOT enabled on boot. Data is never touched.
 set -euo pipefail
@@ -24,7 +26,7 @@ echo "refresh.sh: repo: $PWD"
 trap 'echo "refresh.sh: FAILED at line $LINENO while running: $BASH_COMMAND" >&2' ERR
 
 RUN_TESTS=1 RUN_INSTALL=1 RUN_DOCKER=1 DETACH=0 DOWN=0 NO_CACHE=0 LOGS=0
-DIAGNOSE=0
+DIAGNOSE=0 SINGLE_USER=0
 for arg in "$@"; do case "$arg" in
   -d|--detach) DETACH=1 ;;
   --tests-only) RUN_INSTALL=0; RUN_DOCKER=0 ;;
@@ -35,6 +37,7 @@ for arg in "$@"; do case "$arg" in
   --down) DOWN=1 ;;
   --no-cache) NO_CACHE=1 ;;
   --logs) LOGS=1 ;;
+  --single-user) SINGLE_USER=1 ;;
   --diagnose) DIAGNOSE=1 ;;
   -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
   *) echo "refresh.sh: unknown option '$arg' (try --help)" >&2; exit 2 ;;
@@ -100,6 +103,11 @@ if [ "$RUN_INSTALL" = 1 ]; then
 fi
 if [ "$RUN_DOCKER" = 1 ]; then
   need docker
+  if [ "$SINGLE_USER" = 1 ]; then
+    export ALEDGER_SINGLE_USER=1
+    echo "refresh.sh: WARNING: --single-user: container bypasses user "
+    echo "  management + token auth (testing only, localhost only)"
+  fi
   [ -f .env ] || echo "refresh.sh: no .env — using defaults (see .env.example)"
   if [ "$DOWN" = 1 ]; then
     step "3/4 down: docker compose down"

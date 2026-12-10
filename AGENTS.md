@@ -79,6 +79,9 @@ bin/aledger remote organization <id> | org-create <id> | org-archive <id> | org-
 bin/aledger org create <id> [--name N] [--description T] | list [--all] | show <id> | rename <id> <new-id> | archive <id> | restore <id> | delete <id> [--force] | migrate [--yes] [--force]
 bin/aledger categorize DESC           # rules/keyword account for a description
 bin/aledger web [--port N]            # web/API on 127.0.0.1:8080 (token required)
+bin/aledger web --single-user         # testing only: bypass user mgmt + token
+                                      # (also: --single-user before web, ALEDGER_SINGLE_USER=1,
+                                      #  bin/refresh.sh --single-user)
 bin/aledger --install                 # systemd user unit (NOT enabled on boot)
 bin/aledger --uninstall
 bin/refresh.sh                        # tests + install + docker build + compose up

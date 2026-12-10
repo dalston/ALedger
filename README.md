@@ -6,7 +6,7 @@
 | Backend | Plaintext `.journal` files (hledger). No database. hledger must always read the data. |
 | Interfaces | CLI (`aledger`), TUI (`hl`), Web/API (`aledger web`), MCP (`hl mcp-server`) |
 | AI | Local Ollama, optional only. Rules/heuristics are the unbreakable core. |
-| Data | `$ALEDGER_DATA` (default `$HOME/.aledger/`). Household data never in the repo. |
+| Data | `$ALEDGER_DATA` (default `$HOME/.aledger/`). Organization data never in the repo. |
 | Money | `Decimal` only. Multi-currency (USD default, ILS, BTC, …). Display conversion never rewrites the journal. |
 
 ## Quick start
@@ -17,8 +17,8 @@ cd ALedger
 pip install -e .                 # core deps (pyyaml)
 
 # First run — pick one:
-bin/aledger quickstart statement.csv   # new household from a bank CSV (preview only)
-bin/aledger init --example             # synthetic 6-month household (164 txns)
+bin/aledger quickstart statement.csv   # new organization from a bank CSV (preview only)
+bin/aledger init --example             # synthetic 6-month organization (164 txns)
 bin/aledger init --empty               # empty journal + commented rules/budget templates
 
 bin/aledger status               # config, data root, journal, Ollama
@@ -30,26 +30,26 @@ bin/aledger web                  # web/API on http://127.0.0.1:8080 (token requi
 No journal yet? `aledger status` says so and prints the fix:
 
 ```bash
-No journal found at $ALEDGER_DATA/households/household-1/journal/main.journal
-aledger init --example --household household-1
-aledger quickstart FILE.csv --household household-1
+No journal found at $ALEDGER_DATA/organizations/organization-1/journal/main.journal
+aledger init --example --organization organization-1
+aledger quickstart FILE.csv --organization organization-1
 ```
 
 ## `aledger` commands
 
 | Command | Description |
 |---|---|
-| `init [--household H] (--example\|--empty) [--force]` | Create household layout; never overwrites an existing journal without `--force` |
-| `quickstart FILE.csv [--household H] [--yes] [--learn-rules]` | First import: create layout if missing (asks on TTY, `--yes` if not), preview CSV import |
+| `init [--organization H] (--example\|--empty) [--force]` | Create organization layout; never overwrites an existing journal without `--force` |
+| `quickstart FILE.csv [--organization H] [--yes] [--learn-rules]` | First import: create layout if missing (asks on TTY, `--yes` if not), preview CSV import |
 | `status` | Config, data root, journal path, Ollama endpoint/model |
 | `doctor` | hledger / Ollama / journal checks (Ollama down ≠ model missing) |
-| `check [--household H]` | Parse journal, verify every transaction balances |
-| `import FILE [--household H] [--write] [--learn-rules]` | Prosperity CSV preview (dry-run); `--write` imports atomically (backup, dedupe, archive); `--learn-rules` saves learned rules (explicit permission) |
+| `check [--organization H]` | Parse journal, verify every transaction balances |
+| `import FILE [--organization H] [--write] [--learn-rules]` | Prosperity CSV preview (dry-run); `--write` imports atomically (backup, dedupe, archive); `--learn-rules` saves learned rules (explicit permission) |
 | `rules list\|show\|generate\|edit` | List/show rules files; `generate --from-journal [--write]` learns rules from journal history; `edit` opens `$EDITOR` |
 | `budget init --from D --to D [--period auto] [--write]` | Generate a budget from actuals (fuzzy dates: `last 6 months`, `jan`, `ytd`); `budget show [--month YYYY-MM]` compares budgeted vs actual |
-| `remote status\|balance\|transactions\|households\|check\|import` | Workstation client for the container API (`ALEDGER_URL`, default `http://127.0.0.1:8080`) |
+| `remote status\|balance\|transactions\|organizations\|check\|import` | Workstation client for the container API (`ALEDGER_URL`, default `http://127.0.0.1:8080`) |
 | `categorize DESC` | Rules/keyword account for a description |
-| `households` | List households under `$ALEDGER_DATA` |
+| `organizations` | List organizations under `$ALEDGER_DATA` |
 | `web [--port N] [--no-token]` | Web/API server (localhost, token required by default) |
 | `--install [--system]` | Install systemd unit — NOT enabled on boot |
 | `--uninstall [--system]` | Remove systemd unit (data untouched) |
@@ -85,9 +85,9 @@ docker compose up
 aledger remote status                    # health + token (masked)
 aledger remote balance                   # balances, Decimal per account
 aledger remote transactions --limit 10   # newest first
-aledger remote households                # households this token may access
+aledger remote organizations                # organizations this token may access
 aledger remote check                     # health + balance sanity
-aledger remote import FILE.csv [--household H]  # token-gated POST /api/import
+aledger remote import FILE.csv [--organization H]  # token-gated POST /api/import
 ```
 
 ```bash
@@ -105,25 +105,73 @@ Ollama from Docker: `ALEDGER_OLLAMA_HOST=http://host.docker.internal:11434`
 
 | Path | Contents |
 |---|---|
-| `$ALEDGER_DATA/config/aledger.yaml` | Global config (web, Ollama, currency, default household) |
-| `$ALEDGER_DATA/config/users.yaml` | Users + per-household roles (owner/editor/viewer) |
+| `$ALEDGER_DATA/config/aledger.yaml` | Global config (web, Ollama, currency, default organization) |
+| `$ALEDGER_DATA/config/users.yaml` | Users + per-organization roles (owner/editor/viewer) |
 | `$ALEDGER_DATA/config/.web-token` | Per-install web token (mode 0600, created once) |
-| `$ALEDGER_DATA/households/<id>/journal/main.journal` | Household entry point |
-| `$ALEDGER_DATA/households/<id>/journal/*.journal` | Transactions |
-| `$ALEDGER_DATA/households/<id>/rules/` | CSV rules (merchant → category) |
-| `$ALEDGER_DATA/households/<id>/import/` | CSVs staged for import |
-| `$ALEDGER_DATA/households/<id>/imported/` | Archived CSVs after import |
-| `$ALEDGER_DATA/households/<id>/reports/` | Generated reports |
-| `$ALEDGER_DATA/households/<id>/config/` `logs/` `cache/` | Per-household config, logs, cache |
+| `$ALEDGER_DATA/organizations/<id>/journal/main.journal` | Organization entry point |
+| `$ALEDGER_DATA/organizations/<id>/journal/*.journal` | Transactions |
+| `$ALEDGER_DATA/organizations/<id>/rules/` | CSV rules (merchant → category) |
+| `$ALEDGER_DATA/organizations/<id>/import/` | CSVs staged for import |
+| `$ALEDGER_DATA/organizations/<id>/imported/` | Archived CSVs after import |
+| `$ALEDGER_DATA/organizations/<id>/reports/` | Generated reports |
+| `$ALEDGER_DATA/organizations/<id>/config/` `logs/` `cache/` | Per-organization config, logs, cache |
 | `$ALEDGER_DATA/logs/` `metrics/` `cache/` | Global logs, metrics, cache |
+| `$ALEDGER_DATA/trash/organizations/<id>-<timestamp>/` | Deleted organizations (moved, never erased) |
+
+## Organizations
+
+One data root: `$ALEDGER_DATA/organizations/<id>/`. Each org has
+`config/metadata.yaml` (`id`, `name`, `created_at`, `archived_at`, `notes`).
+
+```bash
+aledger org create acme --name "Acme Corp" --description "Family accounts"
+aledger org list                  # active orgs only
+aledger org list --all            # include archived
+aledger org show acme
+aledger org rename acme acme-2    # renames the dir + metadata + ACL grants
+                                  # + the config default when it pointed at acme
+aledger org archive acme          # marks archived (archived_at set); excluded
+                                  # from default lists and from import/web writes;
+                                  # journal and data are kept
+aledger org restore acme
+aledger org delete acme           # asks on a TTY; --force when non-interactive
+                                  # moves the dir to $ALEDGER_DATA/trash/
+                                  # organizations/acme-<timestamp>/ — never rm -rf
+```
+
+Recovery after delete: move the trashed dir back —
+`mv $ALEDGER_DATA/trash/organizations/acme-<timestamp> $ALEDGER_DATA/organizations/acme`
+(and reset `organizations.default` in `config/aledger.yaml` if it was the default).
+
+Web/API (token + owner role for writes): `GET/POST /api/organizations`,
+`GET/PATCH/DELETE /api/organizations/<id>`,
+`POST /api/organizations/<id>/archive|restore`. No TUI surface for
+organizations exists in the new code (the `hl` TUIs under `lib/hl/` are
+legacy, untouched by the rename, and have no org-management screen),
+so org management is CLI / Web / API only.
+
+Migration from the pre-rename layout: if `$ALEDGER_DATA/households/`
+exists and `organizations/` does not, `aledger org migrate --yes`
+moves each `households/<id>/` dir to `organizations/<id>/`, writes
+`config/metadata.yaml` and a `MIGRATED` note. `aledger status` and
+`aledger doctor` only offer the migration — nothing moves silently.
+There is one data root; `households/` is not kept as a second root.
+
+Deprecated aliases (kept so existing scripts keep working):
+`--household` (for `--organization`), `?household=` / `X-Household`
+(for `?organization=` / `X-Organization`), `aledger households`,
+`aledger remote households`, `GET /api/households`, and the legacy
+`households:` key in `config/aledger.yaml` / `config/users.yaml`.
+A one-line deprecation note prints only with `--verbose`
+(or `ALEDGER_VERBOSE=1`).
 
 ## Import workflow
 
 ```bash
-# 1. Export CSV from bank → $ALEDGER_DATA/households/<id>/import/
+# 1. Export CSV from bank → $ALEDGER_DATA/organizations/<id>/import/
 #    Prosperity format: date,description,check_number,amount,balance,order,category
 #    date %m/%d/%Y
-bin/aledger import $ALEDGER_DATA/households/household-1/import/prosperity.csv
+bin/aledger import $ALEDGER_DATA/organizations/organization-1/import/prosperity.csv
 # 2. Review expenses:uncategorized, fix categories, add rules
 # 3. Archive CSV to imported/
 ```
@@ -163,7 +211,7 @@ PYTHONPATH=lib python3 -m pytest tests_new/ -q
 PYTHONPATH=lib python3 -m pytest tests/ -q -m "not tui"
 ```
 
-Test data (synthetic, 6 months, household of 5, $175k/yr): `data-example/`
+Test data (synthetic, 6 months, organization of 5, $175k/yr): `data-example/`
 — regenerate with `python3 data-example/generate_data_example.py`.
 
 ## Docs

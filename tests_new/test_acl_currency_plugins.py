@@ -9,36 +9,36 @@ from aledger.plugins import register, get, list_plugins
 
 def test_acl_deny_by_default():
     acl = ACL()
-    assert not acl.can("alice", "household-1", "read")
+    assert not acl.can("alice", "organization-1", "read")
     with pytest.raises(AccessDenied):
-        acl.require("alice", "household-1", "read")
+        acl.require("alice", "organization-1", "read")
 
 
 def test_acl_roles():
     acl = ACL()
-    acl.grant("alice", "household-1", "viewer")
-    acl.grant("bob", "household-1", "editor")
-    acl.grant("carol", "household-1", "owner")
-    assert acl.can("alice", "household-1", "read")
-    assert not acl.can("alice", "household-1", "write")
-    assert acl.can("bob", "household-1", "write")
-    assert not acl.can("bob", "household-1", "manage")
-    assert acl.can("carol", "household-1", "manage")
+    acl.grant("alice", "organization-1", "viewer")
+    acl.grant("bob", "organization-1", "editor")
+    acl.grant("carol", "organization-1", "owner")
+    assert acl.can("alice", "organization-1", "read")
+    assert not acl.can("alice", "organization-1", "write")
+    assert acl.can("bob", "organization-1", "write")
+    assert not acl.can("bob", "organization-1", "manage")
+    assert acl.can("carol", "organization-1", "manage")
 
 
-def test_acl_cross_household_denial():
+def test_acl_cross_organization_denial():
     acl = ACL()
-    acl.grant("alice", "household-1", "owner")
-    # Owner of household-1 has NO access to household-2.
-    assert not acl.can("alice", "household-2", "read")
+    acl.grant("alice", "organization-1", "owner")
+    # Owner of organization-1 has NO access to organization-2.
+    assert not acl.can("alice", "organization-2", "read")
     with pytest.raises(AccessDenied):
-        acl.require("alice", "household-2", "read")
+        acl.require("alice", "organization-2", "read")
 
 
 def test_acl_bad_role():
     acl = ACL()
     with pytest.raises(ValueError):
-        acl.grant("alice", "household-1", "superuser")
+        acl.grant("alice", "organization-1", "superuser")
 
 
 def test_currency_convert_display_only():

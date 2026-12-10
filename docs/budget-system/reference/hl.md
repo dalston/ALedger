@@ -1,6 +1,6 @@
 # hl — Command Reference
 
-`hl` is the unified launcher for all household ledger tools. Run `hl` with no arguments to see the command menu.
+`hl` is the unified launcher for all organization ledger tools. Run `hl` with no arguments to see the command menu.
 
 ---
 

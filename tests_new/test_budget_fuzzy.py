@@ -174,7 +174,7 @@ def test_show_budget_missing_journal_raises():
 
 def test_budget_cmd_show_missing_journal_hint(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("ALEDGER_DATA", str(tmp_path))
-    rc = budget_main(["show", "--household", "nobody"])
+    rc = budget_main(["show", "--organization", "nobody"])
     assert rc == 1
     captured = capsys.readouterr()
     out = captured.out + captured.err
@@ -185,7 +185,7 @@ def test_budget_cmd_show_missing_journal_hint(monkeypatch, tmp_path, capsys):
 
 def test_budget_cmd_init_stdout_and_write(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("ALEDGER_DATA", str(tmp_path))
-    jdir = tmp_path / "households" / "household-1" / "journal"
+    jdir = tmp_path / "organizations" / "organization-1" / "journal"
     jdir.mkdir(parents=True)
     (jdir / "main.journal").write_text(
         (EXAMPLE / "2026.journal").read_text())
@@ -208,7 +208,7 @@ def test_budget_cmd_init_stdout_and_write(monkeypatch, tmp_path, capsys):
 
 def test_budget_cmd_show_table(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("ALEDGER_DATA", str(tmp_path))
-    jdir = tmp_path / "households" / "household-1" / "journal"
+    jdir = tmp_path / "organizations" / "organization-1" / "journal"
     jdir.mkdir(parents=True)
     (jdir / "main.journal").write_text(
         (EXAMPLE / "2026.journal").read_text())

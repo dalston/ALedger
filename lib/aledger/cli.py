@@ -1,7 +1,7 @@
 """cli — `aledger` entry point. Thin dispatch; logic lives in packages.
 
 Commands: status, doctor, check, init, quickstart, import,
-categorize, rules, budget, forecast, remote, web, households,
+categorize, rules, budget, forecast, remote, web, organizations,
 --install / --uninstall, --version. See `aledger --help` and
 docs/vibe-coding.md for the full list.
 Env: ALEDGER_DATA (default $HOME/.aledger), ALEDGER_WEB_TOKEN.
@@ -19,49 +19,14 @@ from pathlib import Path
 from .core.atomic import atomic_write
 
 
-def _report_missing_package(exc: Exception) -> None:
-    """Actionable error when an `aledger` subpackage cannot be imported.
-
-    Happens on a partial checkout (e.g. lib/aledger/rules/ was never
-    committed because .gitignore hid it). Prints where the `aledger`
-    package actually came from so the fix is obvious.
-    """
-    try:
-        import aledger as _pkg
-        pkg_file = getattr(_pkg, "__file__", None) or "not found"
-    except Exception:
-        pkg_file = "not found"
-    provider = "(none)"
-    if pkg_file != "not found":
-        target = Path(pkg_file).resolve()
-        for entry in sys.path:
-            if not entry:
-                continue
-            cand = Path(entry) / "aledger" / "__init__.py"
-            if cand.exists() and cand.resolve() == target:
-                provider = entry
-                break
-    print(f"aledger: cannot import subpackage: {exc}", file=sys.stderr)
-    print(f"aledger package: {pkg_file}", file=sys.stderr)
-    print(f"PYTHONPATH: {os.environ.get('PYTHONPATH', '(unset)')}",
-          file=sys.stderr)
-    print(f"sys.path entry that supplied it: {provider}", file=sys.stderr)
-    print("hint: this usually means the checkout is missing a package "
-          "directory (e.g. lib/aledger/rules/). Fix:", file=sys.stderr)
-    print("  git fetch origin && git checkout "
-          "overhaul/vibe-coding-architecture && git pull",
-          file=sys.stderr)
-    print("  ls lib/aledger/rules/", file=sys.stderr)
-    print("  git ls-files lib/aledger/rules/", file=sys.stderr)
-
-
 try:
+    from .core.doctor import report_missing_package as _report_missing_package
     from . import __version__
     from .ai import OllamaClient, OllamaError, OllamaUnreachable
     from .categorize import Categoriser
     from .core.config import load_config, web_token
-    from .core.paths import (data_root, ensure_household, ensure_layout,
-                             household_root, journal_file)
+    from .core.paths import (data_root, ensure_organization, ensure_layout,
+                             organization_root, journal_file)
     from .csv_import import import_csv
     from .journal import parse_file
     from .rules import parse_rules
@@ -76,16 +41,26 @@ _NO_JOURNAL_HINT = ("Get started with: aledger init --example\n"
                     "aledger quickstart FILE.csv")
 
 
-def _household(args) -> str:
-    cfg = load_config()
-    return args.household or cfg["households"]["default"]
+def _organization(args) -> str:
+    from .org import resolve_organization
+    return resolve_organization(args)
+
+
+def _migration_offer() -> None:
+    """Offer (never silently perform) the legacy households/ migration."""
+    from .org import legacy_layout_exists
+    if legacy_layout_exists(data_root()):
+        print("legacy layout: a pre-rename $ALEDGER_DATA/households/ "
+              "directory exists. Move it with:")
+        print("  aledger org migrate --yes")
 
 
 def _cmd_status(args) -> int:
     from .initcmd import status as _init_status
     cfg = load_config()
     print(f"aledger {__version__}")
-    _init_status(data_root(), _household(args))
+    _init_status(data_root(), _organization(args))
+    _migration_offer()
     print(f"ollama:    {cfg['ollama']['endpoint']} "
           f"model={cfg['ollama']['model']}")
     print(f"hledger:   {shutil.which('hledger') or '(not found)'}")
@@ -107,7 +82,7 @@ def _cmd_doctor(args) -> int:
     print(f"ollama:    {cfg['ollama']['endpoint']} "
           f"model={cfg['ollama']['model']} "
           f"(fallback {cfg['ollama']['fallback_model']})")
-    jpath = journal_file(_household(args))
+    jpath = journal_file(_organization(args))
     if jpath.is_file():
         try:
             print(f"journal:   {len(parse_file(jpath))} transactions "
@@ -117,11 +92,12 @@ def _cmd_doctor(args) -> int:
     else:
         print(f"journal:   missing ({jpath})")
         print(_NO_JOURNAL_HINT)
+    _migration_offer()
     return rc
 
 
 def _cmd_check(args) -> int:
-    path = journal_file(_household(args))
+    path = journal_file(_organization(args))
     if not path.is_file():
         print(f"no journal at {path}", file=sys.stderr)
         print(_NO_JOURNAL_HINT, file=sys.stderr)
@@ -132,12 +108,20 @@ def _cmd_check(args) -> int:
 
 
 def _cmd_import(args) -> int:
-    household = _household(args)
-    jpath = journal_file(household)
+    organization = _organization(args)
+    jpath = journal_file(organization)
     if not jpath.is_file():
         print(f"no journal at {jpath}", file=sys.stderr)
         print(_NO_JOURNAL_HINT, file=sys.stderr)
         return 1
+    if args.write:
+        # Archived organizations are excluded from writes.
+        from .org import require_writable
+        try:
+            require_writable(organization)
+        except ValueError as exc:
+            print(f"import: {exc}", file=sys.stderr)
+            return 1
     learn = args.learn_rules
     if args.write and not learn and sys.stdin.isatty():
         try:
@@ -146,7 +130,7 @@ def _cmd_import(args) -> int:
         except (EOFError, KeyboardInterrupt):
             answer = ""
         learn = answer in ("y", "yes")
-    rules_path = household_root(household) / "rules" / "prosperity.rules"
+    rules_path = organization_root(organization) / "rules" / "prosperity.rules"
     rules = parse_rules(rules_path.read_text(encoding="utf-8")) \
         if rules_path.is_file() else parse_rules("")
     try:
@@ -174,7 +158,7 @@ def _cmd_import(args) -> int:
         print("(preview only — nothing written; use --write to import)")
     if learn and result.get("learned_rules") \
             and "if " in result["learned_rules"]:
-        out = household_root(household) / "rules" / "learned.rules"
+        out = organization_root(organization) / "rules" / "learned.rules"
         atomic_write(out, result["learned_rules"])
         print(f"learned rules written to {out} "
               f"(edit it by hand — it is plain text)")
@@ -188,12 +172,11 @@ def _cmd_categorize(args) -> int:
     return 0
 
 
-def _cmd_households(args) -> int:
+def _cmd_organizations(args) -> int:
+    from .org import list_organizations
     ensure_layout()
-    base = data_root() / "households"
-    names = sorted(p.name for p in base.iterdir() if p.is_dir()) \
-        if base.is_dir() else []
-    print("\n".join(names) if names else "(no households yet)")
+    names = [m["id"] for m in list_organizations(data_root())]
+    print("\n".join(names) if names else "(no organizations yet)")
     return 0
 
 
@@ -201,13 +184,18 @@ def _cmd_web(args) -> int:
     from .web import run_server
     cfg = load_config()
     run_server(cfg["web"]["host"], args.port or cfg["web"]["port"],
-               token_required=not args.no_token)
+               token_required=not args.no_token,
+               verbose=getattr(args, "verbose", False))
     return 0
 
 
 def _build_parser() -> argparse.ArgumentParser:
+    from .org import add_organization_argument
     p = argparse.ArgumentParser(prog="aledger")
     p.add_argument("--version", action="store_true")
+    p.add_argument("--verbose", action="store_true",
+                   help="verbose output (incl. --household deprecation "
+                        "notes)")
     p.add_argument("--install", action="store_true",
                    help="install systemd unit (does NOT enable on boot)")
     p.add_argument("--uninstall", action="store_true",
@@ -215,10 +203,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--system", action="store_true",
                    help="system systemd unit (default: user)")
     sub = p.add_subparsers(dest="cmd")
-    for name in ("status", "doctor", "check", "households"):
+    for name in ("status", "doctor", "check", "organizations"):
         sp = sub.add_parser(name)
-        sp.add_argument("--household")
-    for name in ("init", "quickstart", "budget", "rules", "remote"):
+        add_organization_argument(sp)
+    # Deprecated alias for `organizations` (pre-rename command name).
+    sub.add_parser("households")
+    for name in ("init", "quickstart", "budget", "rules", "remote", "org"):
         # Listed for --help only. These commands are dispatched manually
         # in main() before argparse runs: argparse's REMAINDER cannot
         # capture leading "--" options after a subcommand name, so the
@@ -226,7 +216,7 @@ def _build_parser() -> argparse.ArgumentParser:
         sub.add_parser(name)
     imp = sub.add_parser("import")
     imp.add_argument("file")
-    imp.add_argument("--household")
+    add_organization_argument(imp)
     imp.add_argument("--write", action="store_true",
                      help="write to the journal (default: preview only)")
     imp.add_argument("--learn-rules", action="store_true",
@@ -234,10 +224,13 @@ def _build_parser() -> argparse.ArgumentParser:
                           "to rules/learned.rules (explicit permission)")
     cat = sub.add_parser("categorize")
     cat.add_argument("description", nargs="+")
-    sub.add_parser("forecast").add_argument("--household")
+    add_organization_argument(sub.add_parser("forecast"))
     web = sub.add_parser("web")
     web.add_argument("--port", type=int)
     web.add_argument("--no-token", action="store_true")
+    web.add_argument("--verbose", action="store_true",
+                     help="show deprecation notes for ?household= / "
+                          "X-Household")
     return p
 
 
@@ -249,6 +242,7 @@ def main(argv: list[str] | None = None) -> int:
     # argparse cannot capture "--" options after a subcommand name.
     from .budget_cmd import main as _budget_main
     from .initcmd import main as _init_main
+    from .org.cli import main as _org_main
     from .quickstart import main as _quickstart_main
     from .remote_cmd import main as _remote_main
     from .rules_cmd import main as _rules_main
@@ -264,6 +258,8 @@ def main(argv: list[str] | None = None) -> int:
             return _rules_main(rest)
         if head == "remote":
             return _remote_main(rest)
+        if head == "org":
+            return _org_main(rest)
     args = _build_parser().parse_args(argv)
     if args.version:
         print(f"aledger {__version__}")
@@ -277,10 +273,16 @@ def main(argv: list[str] | None = None) -> int:
             uninstall(mode)
         return 0
     cmd = args.cmd or "status"
+    if cmd == "households":
+        # Deprecated alias for `organizations` (pre-rename name).
+        if getattr(args, "verbose", False):
+            print("deprecated: `aledger households` is deprecated; "
+                  "use `aledger organizations` instead", file=sys.stderr)
+        return _cmd_organizations(args)
     dispatch = {"status": _cmd_status, "doctor": _cmd_doctor,
                 "check": _cmd_check, "import": _cmd_import,
                 "categorize": _cmd_categorize,
-                "households": _cmd_households, "web": _cmd_web}
+                "organizations": _cmd_organizations, "web": _cmd_web}
     if cmd == "forecast":
         print("forecast: see docs — use the journal + hledger for now; "
               "CLI report lands in the next slice.")

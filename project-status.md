@@ -1,4 +1,4 @@
-# Project Status — Architecture Review — Household Ledger
+# Project Status — Architecture Review — Organization Ledger
 > Updated: 2026-04-30T17:30:11 | Progress: 18/54 (33%)
 
 ## 20 — Project-Wide Improvements (Ten Features + Cleanup + Audit) (`20-improvements`)
@@ -319,7 +319,7 @@ flowchart TD
 
 ```mermaid
 gantt
-    title Architecture Review — Household Ledger Timeline
+    title Architecture Review — Organization Ledger Timeline
     dateFormat s
     axisFormat %H:%M
 

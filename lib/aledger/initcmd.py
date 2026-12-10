@@ -1,14 +1,14 @@
 """initcmd — `aledger init` / `aledger status` (first-run setup).
 
-Purpose: create the $ALEDGER_DATA household layout, seed it from
+Purpose: create the $ALEDGER_DATA organization layout, seed it from
   data-example/ (--example) or from commented templates (--empty),
   and report what is missing before first use.
-Inputs: data_root (Path), household id, flags example/empty/force.
-Outputs: dict {ok, household, root, journal, seeded, mode} or
+Inputs: data_root (Path), organization id, flags example/empty/force.
+Outputs: dict {ok, organization, root, journal, seeded, mode} or
   {ok: False, error, path}; status prints to stdout.
 Invariants:
   - Never overwrites an existing journal without force=True.
-  - Household ids are slug-safe (aledger.core.paths).
+  - Organization ids are slug-safe (aledger.core.paths).
   - Writes are atomic (aledger.core.atomic), mode 0600.
   - Seeded data is synthetic only (data-example/).
 """
@@ -20,13 +20,13 @@ from pathlib import Path
 
 from .core.atomic import atomic_write
 from .core.config import load_config
-from .core.paths import (HOUSEHOLD_DIRS, data_root, ensure_household,
-                         ensure_layout, household_root, is_valid_household_id,
+from .core.paths import (ORGANIZATION_DIRS, data_root, ensure_organization,
+                         ensure_layout, organization_root, is_valid_organization_id,
                          journal_file)
 from .journal import JournalError, parse_file
 
-__all__ = ["init_household", "detect_missing", "missing_hint",
-           "status", "main"]
+__all__ = ["init_organization", "init_household", "detect_missing",
+           "missing_hint", "status", "main"]
 
 EXAMPLE_JOURNAL = "2026.journal"
 EXAMPLE_RULES = "prosperity.rules"
@@ -80,17 +80,17 @@ def _example_dir() -> Path | None:
     return None
 
 
-def _default_household() -> str:
-    return str(load_config()["households"]["default"])
+def _default_organization() -> str:
+    return str(load_config()["organizations"]["default"])
 
 
-def init_household(data_root, household: str, example: bool = False,
+def init_organization(data_root, organization: str, example: bool = False,
                    empty: bool = False, force: bool = False) -> dict:
-    """Create the household layout; seed it (--example) or template it
+    """Create the organization layout; seed it (--example) or template it
     (--empty). Never overwrites an existing journal without force=True."""
     root = Path(data_root)
-    if not is_valid_household_id(household):
-        return {"ok": False, "error": f"invalid household id: {household!r}",
+    if not is_valid_organization_id(organization):
+        return {"ok": False, "error": f"invalid organization id: {organization!r}",
                 "path": None}
     if example and empty:
         return {"ok": False, "error": "pick one of --example or --empty",
@@ -98,14 +98,24 @@ def init_household(data_root, household: str, example: bool = False,
     if not example and not empty:
         return {"ok": False, "error": "pick one of --example or --empty",
                 "path": None}
-    jpath = journal_file(household, root)
+    jpath = journal_file(organization, root)
     if jpath.is_file() and not force:
         return {"ok": False,
                 "error": f"journal already exists: {jpath}",
                 "path": str(jpath)}
     mode = "example" if example else "empty"
     ensure_layout(root)
-    hroot = ensure_household(household, root)
+    hroot = ensure_organization(organization, root)
+    # An org created by init gets metadata too (unless it already has
+    # one, e.g. created by `aledger org create`).
+    from datetime import datetime, timezone
+    from .org import metadata_path, save_metadata
+    if not metadata_path(organization, root).is_file():
+        save_metadata(organization, {
+            "id": organization, "name": organization,
+            "created_at": datetime.now(timezone.utc).isoformat(
+                timespec="seconds"),
+            "archived_at": None, "notes": ""}, root)
     seeded: list[str] = []
     if example:
         ex = _example_dir()
@@ -134,51 +144,66 @@ def init_household(data_root, household: str, example: bool = False,
                 (hroot / "journal" / "budget.journal", EMPTY_BUDGET)]:
             atomic_write(dst, text)
             seeded.append(str(dst))
-    return {"ok": True, "household": household, "root": str(root),
+    return {"ok": True, "organization": organization, "root": str(root),
             "journal": str(jpath), "seeded": seeded, "mode": mode}
 
 
-def detect_missing(data_root, household: str) -> list[str]:
-    """Missing pieces of a household's layout (empty list = complete)."""
+# Deprecated alias (household -> organization rename).
+init_household = init_organization
+
+
+def detect_missing(data_root, organization: str) -> list[str]:
+    """Missing pieces of an organization's layout (empty list = complete)."""
     root = Path(data_root)
-    hroot = household_root(household, root)
+    hroot = organization_root(organization, root)
     missing: list[str] = []
-    if not journal_file(household, root).is_file():
-        missing.append(f"journal: {journal_file(household, root)}")
+    if not journal_file(organization, root).is_file():
+        missing.append(f"journal: {journal_file(organization, root)}")
     if not list((hroot / "rules").glob("*.rules")):
         missing.append(f"rules: no .rules file in {hroot / 'rules'}")
     budgets = [p for p in (hroot / "journal").glob("budget*.journal")
                if p.is_file()]
     if not budgets:
         missing.append(f"budget: no budget*.journal in {hroot / 'journal'}")
-    for sub in HOUSEHOLD_DIRS:
+    for sub in ORGANIZATION_DIRS:
         if not (hroot / sub).is_dir():
             missing.append(f"directory: {hroot / sub}")
     return missing
 
 
-def missing_hint(data_root, household: str) -> str:
+def missing_hint(data_root, organization: str) -> str:
     """Exact command(s) that create the missing layout."""
-    return (f"aledger init --example --household {household}\n"
-            f"aledger quickstart FILE.csv --household {household}")
+    return (f"aledger init --example --organization {organization}\n"
+            f"aledger quickstart FILE.csv --organization {organization}")
 
 
-def status(data_root, household: str | None = None) -> dict:
-    """Print households, journal existence + txn count. Never silent
-    about a missing journal: prints 'No journal found' + the fix."""
+def status(data_root, organization: str | None = None) -> dict:
+    """Print organizations, journal existence + txn count. Never silent
+    about a missing journal: prints 'No journal found' + the fix.
+    Archived orgs are listed separately, never as the active set; a
+    legacy households/ layout is offered for migration, never moved."""
+    from .org import (legacy_layout_exists, list_organizations)
     root = Path(data_root)
-    household = household or _default_household()
-    base = root / "households"
-    names = sorted(p.name for p in base.iterdir() if p.is_dir()) \
-        if base.is_dir() else []
+    organization = organization or _default_organization()
+    all_orgs = list_organizations(root, include_archived=True)
+    names = [m["id"] for m in all_orgs if not m.get("archived")]
+    archived = [m["id"] for m in all_orgs if m.get("archived")]
     print(f"data_root: {root}")
-    print(f"households: {', '.join(names) if names else '(none)'}")
-    print(f"household: {household}")
-    jpath = journal_file(household, root)
-    result: dict = {"households": names, "household": household,
+    print(f"organizations: {', '.join(names) if names else '(none)'}")
+    if archived:
+        print(f"archived: {', '.join(archived)} "
+              "(excluded from default lists and writes)")
+    print(f"organization: {organization}")
+    if legacy_layout_exists(root):
+        print("legacy layout: $ALEDGER_DATA/households/ exists — "
+              "run: aledger org migrate --yes")
+    jpath = journal_file(organization, root)
+    result: dict = {"organizations": names, "archived": archived,
+                    "organization": organization,
+                    "legacy_layout": legacy_layout_exists(root),
                     "journal": str(jpath), "journal_exists": jpath.is_file(),
                     "transactions": None,
-                    "missing": detect_missing(root, household)}
+                    "missing": detect_missing(root, organization)}
     if jpath.is_file():
         try:
             txns = parse_file(jpath)
@@ -190,7 +215,7 @@ def status(data_root, household: str | None = None) -> dict:
     else:
         print(f"No journal found at {jpath}")
         print("To create one, run one of:")
-        print(missing_hint(root, household))
+        print(missing_hint(root, organization))
     if result["missing"]:
         print("missing:")
         for item in result["missing"]:
@@ -199,23 +224,32 @@ def status(data_root, household: str | None = None) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`aledger init [--household H] (--example|--empty) [--force]`;
-    `aledger status [--household H]`."""
+    """`aledger init [--organization H] (--example|--empty) [--force]`;
+    `aledger status [--organization H]`."""
+    from .org import add_organization_argument, resolve_organization
     p = argparse.ArgumentParser(prog="aledger")
+    p.add_argument("--verbose", action="store_true",
+                   help="show deprecation notes for --household")
     sub = p.add_subparsers(dest="cmd", required=True)
     ini = sub.add_parser("init")
-    ini.add_argument("--household")
+    add_organization_argument(ini)
     ini.add_argument("--force", action="store_true")
     group = ini.add_mutually_exclusive_group(required=True)
     group.add_argument("--example", action="store_true")
     group.add_argument("--empty", action="store_true")
     sta = sub.add_parser("status")
-    sta.add_argument("--household")
+    add_organization_argument(sta)
     args = p.parse_args(argv)
     root = data_root()
     if args.cmd == "init":
-        household = args.household or _default_household()
-        result = init_household(root, household, example=args.example,
+        organization = resolve_organization(args)
+        from .org import is_archived
+        if is_archived(organization, root):
+            print(f"[ERROR] init: organization {organization!r} is "
+                  "archived; restore it first: "
+                  f"aledger org restore {organization}", file=sys.stderr)
+            return 1
+        result = init_organization(root, organization, example=args.example,
                                 empty=args.empty, force=args.force)
         if not result.get("ok"):
             print(f"[ERROR] init: {result['error']}", file=sys.stderr)
@@ -223,12 +257,12 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  existing path: {result['path']}",
                       file=sys.stderr)
             return 1
-        print(f"household {household!r} ready ({result['mode']}): "
+        print(f"organization {organization!r} ready ({result['mode']}): "
               f"{result['journal']}")
         for path in result["seeded"]:
             print(f"  seeded: {path}")
         return 0
-    status(root, args.household)
+    status(root, resolve_organization(args))
     return 0
 
 

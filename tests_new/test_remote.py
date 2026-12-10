@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from aledger.auth import ACL
-from aledger.core.paths import ensure_household, journal_file
+from aledger.core.paths import ensure_organization, journal_file
 from aledger.remote import (RemoteClient, RemoteError, mask_token,
                             resolve_base_url, resolve_token)
 from aledger.remote_cmd import main as remote_main
@@ -34,11 +34,11 @@ JOURNAL = (
 
 def _serve(tmp_path, monkeypatch):
     monkeypatch.setenv("ALEDGER_DATA", str(tmp_path))
-    ensure_household("household-1")
-    journal_file("household-1").write_text(JOURNAL)
+    ensure_organization("organization-1")
+    journal_file("organization-1").write_text(JOURNAL)
     acl = ACL()
-    acl.grant("local", "household-1", "owner")
-    acl.grant("local", "household-2", "viewer")
+    acl.grant("local", "organization-1", "owner")
+    acl.grant("local", "organization-2", "viewer")
     handler = make_handler(acl, TOKEN, True)
     srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -49,13 +49,13 @@ def _client(url):
     return RemoteClient(base_url=url, token=TOKEN)
 
 
-def test_health_balance_transactions_households(tmp_path, monkeypatch):
+def test_health_balance_transactions_organizations(tmp_path, monkeypatch):
     srv, url = _serve(tmp_path, monkeypatch)
     try:
         client = _client(url)
         health = client.health()
         assert health["status"] == "ok"
-        assert health["household"] == "household-1"
+        assert health["organization"] == "organization-1"
         assert health["transactions"] == 3
 
         bal = client.balance()
@@ -72,9 +72,11 @@ def test_health_balance_transactions_households(tmp_path, monkeypatch):
         assert all(isinstance(a, Decimal) for a in amounts)
         assert amounts[0] == Decimal("2000.00")
 
-        rows = client.households()
-        assert rows == [{"household": "household-1", "role": "owner"},
-                        {"household": "household-2", "role": "viewer"}]
+        rows = client.organizations()
+        assert rows == [{"organization": "organization-1", "role": "owner",
+                         "name": "organization-1", "archived": False},
+                        {"organization": "organization-2", "role": "viewer",
+                         "name": "organization-2", "archived": False}]
 
         chk = client.check()
         assert chk["status"] == "ok" and chk["transactions"] == 3
@@ -82,7 +84,7 @@ def test_health_balance_transactions_households(tmp_path, monkeypatch):
         srv.shutdown()
 
 
-def test_401_actionable_and_403_cross_household(tmp_path, monkeypatch):
+def test_401_actionable_and_403_cross_organization(tmp_path, monkeypatch):
     srv, url = _serve(tmp_path, monkeypatch)
     try:
         bad = RemoteClient(base_url=url, token="wrong-token")
@@ -95,13 +97,13 @@ def test_401_actionable_and_403_cross_household(tmp_path, monkeypatch):
         srv.shutdown()
 
 
-def test_403_denied_household(tmp_path, monkeypatch):
+def test_403_denied_organization(tmp_path, monkeypatch):
     srv, url = _serve(tmp_path, monkeypatch)
     try:
         with pytest.raises(RemoteError) as exc:
-            _client(url).balance("household-9")
+            _client(url).balance("organization-9")
         assert "403" in str(exc.value)
-        assert "cross-household" in str(exc.value)
+        assert "cross-organization" in str(exc.value)
     finally:
         srv.shutdown()
 
@@ -185,11 +187,11 @@ def test_import_csv_posts_multipart_with_token(tmp_path):
     try:
         csv_path = tmp_path / "in.csv"
         csv_path.write_text("date,description,amount\n01/02/2026,SHOP,-5\n")
-        result = _client(url).import_csv(csv_path, household="household-1")
+        result = _client(url).import_csv(csv_path, organization="organization-1")
         assert result["imported"] == 2
         assert _ImportHandler.seen_auth == f"Bearer {TOKEN}"
         assert b"SHOP" in _ImportHandler.seen_body
-        assert b"household-1" in _ImportHandler.seen_body
+        assert b"organization-1" in _ImportHandler.seen_body
     finally:
         srv.shutdown()
 
@@ -202,22 +204,22 @@ def test_import_csv_against_real_server(tmp_path, monkeypatch):
                / "prosperity-2026-01.csv")
         csv_path = tmp_path / "prosperity-2026-01.csv"
         csv_path.write_bytes(src.read_bytes())
-        result = _client(url).import_csv(csv_path, household="household-1")
+        result = _client(url).import_csv(csv_path, organization="organization-1")
         assert result["imported"] == 25
         assert result["skipped_duplicates"] == 0
         from aledger.journal import parse_file
-        assert len(parse_file(journal_file("household-1"))) == 3 + 25
+        assert len(parse_file(journal_file("organization-1"))) == 3 + 25
         # The client's local CSV stays put (the server archives its
         # own uploaded copy under imported/).
         assert csv_path.is_file()
-        assert list((tmp_path / "households" / "household-1"
+        assert list((tmp_path / "organizations" / "organization-1"
                      / "imported").glob("*.csv"))
         # Wrong token -> 401, no import.
         bad = RemoteClient(base_url=url, token="wrong-token")
         csv2 = tmp_path / "again.csv"
         csv2.write_bytes(src.read_bytes())
         with pytest.raises(RemoteError) as exc:
-            bad.import_csv(csv2, household="household-1")
+            bad.import_csv(csv2, organization="organization-1")
         assert "401" in str(exc.value)
     finally:
         srv.shutdown()
@@ -231,7 +233,7 @@ def test_remote_import_subcommand_imports(tmp_path, monkeypatch, capsys):
         csv_path = tmp_path / "prosperity-2026-01.csv"
         csv_path.write_bytes(src.read_bytes())
         rc = remote_main(["--url", url, "--token", TOKEN, "import",
-                          str(csv_path), "--household", "household-1"])
+                          str(csv_path), "--organization", "organization-1"])
         assert rc == 0
         out = capsys.readouterr().out
         assert "25 imported" in out

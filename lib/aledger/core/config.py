@@ -1,11 +1,11 @@
 """config — load aledger.yaml. Defaults win when no file exists.
 
-Purpose: resolve global + per-household config, with env overrides.
+Purpose: resolve global + per-organization config, with env overrides.
 Inputs: $ALEDGER_DATA/config/aledger.yaml (YAML, optional),
   env ALEDGER_* (see ENV_OVERRIDES).
 Outputs: dict with keys: data_root, web {host, port, token},
   ollama {endpoint, model, fallback_model, enabled, timeout},
-  currency {default, rates_source}, households {default}.
+  currency {default, rates_source}, organizations {default}.
 Invariants:
   - Missing config file is NOT an error; defaults apply.
   - Secrets (web token, API keys) come from env or file, never defaults
@@ -28,7 +28,57 @@ except ImportError:  # pragma: no cover
 
 from .paths import config_file, data_root
 
-__all__ = ["DEFAULTS", "load_config", "web_token"]
+__all__ = ["DEFAULTS", "load_config", "save_config", "web_token",
+           "default_organization"]
+
+
+def default_organization(root: Path | None = None) -> str:
+    """The configured default organization id."""
+    return str(load_config(root)["organizations"]["default"])
+
+
+def _normalize_legacy(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Fold a legacy `households: {default: ...}` config section into
+    `organizations`. The organizations value wins when both are set;
+    the legacy key is dropped so call sites see one spelling only."""
+    legacy = cfg.pop("households", None)
+    if isinstance(legacy, dict) and legacy.get("default"):
+        orgs = cfg.setdefault("organizations", {})
+        if orgs.get("default") in (None, DEFAULTS["organizations"]["default"]):
+            orgs["default"] = str(legacy["default"])
+    return cfg
+
+
+def save_config(cfg: dict[str, Any], root: Path | None = None) -> Path:
+    """Write the config mapping back to $ALEDGER_DATA/config/aledger.yaml
+    (mode 0600, atomic). Only the keys in `cfg` are written; callers
+    should start from load_config() so defaults are preserved. The
+    legacy `households` key is never written back."""
+    from .atomic import atomic_write
+
+    cfg = _normalize_legacy(dict(cfg))
+    cfg.pop("data_root", None)
+    cfg.pop("errors", None)
+    path = config_file(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if _HAS_YAML:
+        text = yaml.safe_dump(cfg, sort_keys=False)  # type: ignore[union-attr]
+    else:  # pragma: no cover — pyyaml is a declared dependency
+        lines = []
+        for key, val in cfg.items():
+            if isinstance(val, dict):
+                lines.append(f"{key}:")
+                for k2, v2 in val.items():
+                    lines.append(f"  {k2}: {v2}")
+            else:
+                lines.append(f"{key}: {val}")
+        text = "\n".join(lines) + "\n"
+    atomic_write(path, text)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return path
 
 DEFAULTS: dict[str, Any] = {
     "web": {"host": "127.0.0.1", "port": 8080, "token_required": True},
@@ -36,7 +86,7 @@ DEFAULTS: dict[str, Any] = {
                "model": "qwen3:8b", "fallback_model": "qwen2.5:3b",
                "enabled": True, "timeout": 120},
     "currency": {"default": "USD", "rates_source": "static"},
-    "households": {"default": "household-1"},
+    "organizations": {"default": "organization-1"},
 }
 
 ENV_OVERRIDES = {
@@ -50,7 +100,12 @@ ENV_OVERRIDES = {
 
 
 def _deep_merge(base: dict, over: dict) -> dict:
-    out = dict(base)
+    # Deep-copy the base: a shallow copy would share the nested
+    # dicts with DEFAULTS, so later writes (e.g. folding a legacy
+    # `households.default` into `organizations`) would mutate the
+    # module-level defaults for the rest of the process.
+    import copy
+    out = copy.deepcopy(base)
     for key, val in over.items():
         if isinstance(val, dict) and isinstance(out.get(key), dict):
             out[key] = _deep_merge(out[key], val)
@@ -71,6 +126,7 @@ def load_config(root: Path | None = None) -> dict[str, Any]:
             data = yaml.safe_load(raw) if _HAS_YAML else {}
             if isinstance(data, dict):
                 cfg = _deep_merge(cfg, data)
+                cfg = _normalize_legacy(cfg)
         except Exception as exc:  # noqa: BLE001 — config must not crash boot
             errors.append(f"{path}: {exc}")
     for env, (section, key) in ENV_OVERRIDES.items():

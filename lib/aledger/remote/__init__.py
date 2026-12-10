@@ -9,7 +9,7 @@ Outputs: plain dicts/lists; money as Decimal parsed from JSON strings,
 Invariants:
   - No token is ever printed/logged in full; masked to last 4 chars.
   - Errors are actionable: connection refused names `docker compose up`,
-    401 names the token sources, 403 names the cross-household denial.
+    401 names the token sources, 403 names the cross-organization denial.
   - import_csv() POSTs to the token-gated /api/import endpoint; the
     server runs the same import_csv pipeline as the CLI.
 """
@@ -121,7 +121,7 @@ class RemoteClient:
             if exc.code == 403:
                 raise RemoteError(
                     "forbidden (403): the token user may not access that "
-                    "household — cross-household access is denied by the "
+                    "organization — cross-organization access is denied by the "
                     "server ACL"
                     + (f": {detail}" if detail else "")) from exc
             if exc.code == 404:
@@ -156,51 +156,116 @@ class RemoteClient:
         """GET /api/health (public on the server, no token needed)."""
         return self._get("/api/health")
 
-    def balance(self, household: str | None = None) -> dict:
-        """GET /api/balance. Balances are Decimal, per account+commodity."""
+    def balance(self, organization: str | None = None,
+                household: str | None = None) -> dict:
+        """GET /api/balance. Balances are Decimal, per account+commodity.
+        `household` is a deprecated alias for `organization`."""
+        organization = organization or household
         path = "/api/balance"
-        if household:
-            path += f"?household={urllib.request.quote(household)}"
+        if organization:
+            path += f"?organization={urllib.request.quote(organization)}"
         return _money(self._get(path))
 
     def transactions(self, limit: int = 20,
+                     organization: str | None = None,
                      household: str | None = None) -> dict:
-        """GET /api/transactions, newest first. Amounts are Decimal."""
+        """GET /api/transactions, newest first. Amounts are Decimal.
+        `household` is a deprecated alias for `organization`."""
+        organization = organization or household
         qs = f"?limit={limit}"
-        if household:
-            qs += f"&household={urllib.request.quote(household)}"
+        if organization:
+            qs += f"&organization={urllib.request.quote(organization)}"
         return _money(self._get(f"/api/transactions{qs}"))
 
+    def organizations(self, include_archived: bool = False) -> list[dict]:
+        """GET /api/organizations — organizations this token may access."""
+        path = "/api/organizations" + ("?all=1" if include_archived else "")
+        return self._get(path)["organizations"]
+
     def households(self) -> list[dict]:
-        """GET /api/households — households this token may access."""
-        return self._get("/api/households")["households"]
+        """Deprecated alias for organizations(), in the pre-rename
+        response shape: [{"household": id, "role": ...}]."""
+        return [{"household": row["organization"], "role": row["role"]}
+                for row in self.organizations()]
+
+    def organization(self, organization_id: str) -> dict:
+        """GET /api/organizations/<id> — one org's metadata."""
+        return self._get(f"/api/organizations/{organization_id}")
+
+    def create_organization(self, organization_id: str,
+                            name: str | None = None,
+                            description: str | None = None) -> dict:
+        """POST /api/organizations (token + owner role required)."""
+        body = json.dumps({"id": organization_id, "name": name,
+                           "description": description}).encode()
+        result = self._request("POST", "/api/organizations", body=body,
+                               content_type="application/json")
+        assert isinstance(result, dict)
+        return result
+
+    def update_organization(self, organization_id: str,
+                            name: str | None = None,
+                            description: str | None = None) -> dict:
+        """PATCH /api/organizations/<id> (token + owner role)."""
+        body = json.dumps({"name": name,
+                           "description": description}).encode()
+        result = self._request(
+            "PATCH", f"/api/organizations/{organization_id}", body=body,
+            content_type="application/json")
+        assert isinstance(result, dict)
+        return result
+
+    def archive_organization(self, organization_id: str) -> dict:
+        """POST /api/organizations/<id>/archive (token + owner)."""
+        result = self._request(
+            "POST", f"/api/organizations/{organization_id}/archive")
+        assert isinstance(result, dict)
+        return result
+
+    def restore_organization(self, organization_id: str) -> dict:
+        """POST /api/organizations/<id>/restore (token + owner)."""
+        result = self._request(
+            "POST", f"/api/organizations/{organization_id}/restore")
+        assert isinstance(result, dict)
+        return result
+
+    def delete_organization(self, organization_id: str) -> dict:
+        """DELETE /api/organizations/<id> (token + owner). Moves the
+        org to the server's trash dir; see the returned recovery hint."""
+        result = self._request(
+            "DELETE", f"/api/organizations/{organization_id}")
+        assert isinstance(result, dict)
+        return result
 
     def check(self) -> dict:
         """Health + balance sanity in one call. Raises RemoteError if
-        the server is unreachable, the token is wrong, or the household
+        the server is unreachable, the token is wrong, or the organization
         is denied."""
         health = self.health()
-        bal = self.balance(health.get("household"))
+        bal = self.balance(health.get("organization"))
         return {"status": health.get("status", "ok"),
-                "household": health.get("household"),
+                "organization": health.get("organization"),
                 "transactions": health.get("transactions"),
                 "balances": bal.get("balances", {})}
 
     def import_csv(self, csv_path: str | Path,
+                   organization: str | None = None,
                    household: str | None = None) -> dict:
         """POST a CSV file (multipart) to the token-gated /api/import
         endpoint (editor/owner role). The server runs the same
-        import_csv pipeline as the CLI and returns its counts."""
+        import_csv pipeline as the CLI and returns its counts.
+        `household` is a deprecated alias for `organization`."""
+        organization = organization or household
         path = Path(csv_path)
         if not path.is_file():
             raise RemoteError(f"no such file: {path}")
         boundary = "----aledger-remote-boundary"
         fields = []
-        if household:
+        if organization:
             fields.append((b'--' + boundary.encode(),
                            b'Content-Disposition: form-data; '
-                           b'name="household"\r\n\r\n'
-                           + household.encode()))
+                           b'name="organization"\r\n\r\n'
+                           + organization.encode()))
         fields.append((b'--' + boundary.encode(),
                        b'Content-Disposition: form-data; name="file"; '
                        b'filename="' + path.name.encode() + b'"\r\n'

@@ -148,7 +148,7 @@ if EXAMPLEVILLE DENTAL|EXAMPLE FAMILY CLINIC
 if NETFLIX|SPOTIFY|AMAZON PRIME|DISNEY|ICLOUD|EXAMPLE GYM
  account2 expenses:subscriptions
 
-# --- giving / household / travel ---
+# --- giving / organization / travel ---
 if WOODCREEK CHURCH|EXAMPLE CHARITY
  account2 expenses:giving
 if HOME DEPOT|TARGET|AMAZON.COM
@@ -161,7 +161,7 @@ account2 expenses:household
 """
 
 HEADER = """; ALedger example data -- SYNTHETIC, no real people or accounts.
-; Household of 5, suburb of Exampleville, TX. Full-time income $175,000/yr.
+; Organization of 5, suburb of Exampleville, TX. Full-time income $175,000/yr.
 ; Period: 2026-01-01 to 2026-06-30. Van + car. Checking: Prosperity Bank x0000.
 ; Regenerate with: python3 generate_data_example.py --out <dir>
 commodity $1,000.00
@@ -401,7 +401,7 @@ def generate():
                 usd_posting("expenses:health:medical", Decimal("120.00")),
             ])
 
-        # Household (13th, 24th)
+        # Organization (13th, 24th)
         for day, merchant in [(13, "HOME DEPOT #6812"), (24, "TARGET #2290")]:
             amt = cents(rng, 7000, 15500)
             add(d(day), merchant, [

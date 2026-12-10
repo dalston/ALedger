@@ -896,7 +896,7 @@ required sections, confirm no Conductor invocation occurred.
 install via Add-to-Home-Screen); real-time bank API integration
 (Plaid/MX) — CSV remains the ingestion contract; LLM categorization
 (embeddings only; LLMs already covered by `hl ai`); cloud-hosted
-multi-user (household-scale single-trust-zone remains the model);
+multi-user (organization-scale single-trust-zone remains the model);
 alerting integrations beyond email/file/stderr (no Slack/SMS in v1);
 OCR via cloud API (local tesseract only); Schedule C / business taxes
 (Schedule A scope only in v1); TUI test snapshot regeneration tooling

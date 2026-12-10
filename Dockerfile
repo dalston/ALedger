@@ -31,5 +31,5 @@ ENV ALEDGER_DATA=/data
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
-  CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health?household=household-1', timeout=3)" || exit 1
+  CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health?organization=organization-1', timeout=3)" || exit 1
 CMD ["aledger", "web"]

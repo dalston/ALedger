@@ -44,8 +44,8 @@ Potential improvements sorted by criticality. Each item is tagged with estimated
 |---|---|---|---|
 | 17 | ✅ **`etc/ai.yaml` is undocumented** | `[S]` | `config-files.md` documents `import.yaml`, `hledger.conf`, `.crush.json` but completely omits `ai.yaml` — the config file for AI, web dashboard, expert system, and MCP. Add a dedicated section. |
 | 18 | ✅ **Six web API endpoints are undocumented** | `[S]` | `/api/budget`, `/api/export`, `/api/config` (GET+POST), `/api/parse-date`, `/api/agent` exist in code but are missing from `hl-web.md`. Document parameters and responses. |
-| 19 | ✅ **Web dashboard missing from household budget guide** | `[S]` | The comprehensive getting-started guide never mentions `hl web`. Add it as an alternative for budget checking, transaction review, and the end-of-month workflow. |
-| 20 | ✅ **Reconciliation doc references moved files** | `[S]` | Household guide step 3 tells users to reconcile `import/export_*.csv` but step 2 already archived it to `imported/`. Fix the path reference or reorder steps. |
+| 19 | ✅ **Web dashboard missing from organization budget guide** | `[S]` | The comprehensive getting-started guide never mentions `hl web`. Add it as an alternative for budget checking, transaction review, and the end-of-month workflow. |
+| 20 | ✅ **Reconciliation doc references moved files** | `[S]` | Organization guide step 3 tells users to reconcile `import/export_*.csv` but step 2 already archived it to `imported/`. Fix the path reference or reorder steps. |
 | 21 | ✅ **`.crush.json` vs `ai.yaml` MCP config overlap** | `[S]` | Both files configure MCP transport. No documentation explains which is authoritative or how they interact. Add a precedence note. |
 | 22 | ✅ **No web-based categorization documented** | `[S]` | The web dashboard supports recategorization via API (`POST /api/recategorize`, `/api/batch_update`) but the categorization guide only describes the CLI TUI. Show the web workflow as an option. |
 | 23 | ✅ **Record mode spec has leftover debug content** | `[S]` | `docs/buildme/18-record-mode.md` starts with what appears to be a pasted error log (lines 1–13). Clean it up. |

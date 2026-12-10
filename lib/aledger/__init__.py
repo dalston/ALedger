@@ -1,6 +1,6 @@
 """ALedger — plaintext home finance on hledger.
 
-Purpose: CLI/TUI/Web/API for household budgeting, import, categorise,
+Purpose: CLI/TUI/Web/API for organization budgeting, import, categorise,
 forecast, reconcile. Journal (.journal) is the source of truth.
 hledger must always be able to read the data.
 

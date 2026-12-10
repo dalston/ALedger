@@ -138,7 +138,7 @@ def import_csv(path: str | Path, journal_path: str | Path,
     Write (write=True): back up the journal first
     (<journal>.<YYYYMMDD-HHMMSS>.bak), append new balanced
     transactions atomically, dedupe on (date, description, amount),
-    and move the CSV to <household>/imported/ (or `archive_dir`).
+    and move the CSV to <organization>/imported/ (or `archive_dir`).
 
     learn_rules=True only learns from the newly imported transactions
     and returns the generated .rules text in the result — it never

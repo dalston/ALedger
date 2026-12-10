@@ -44,7 +44,7 @@
 | `aledger.budget` | `~ monthly` parse + compare vs actuals | ~90 |
 | `aledger.forecast` | Mean of last N full months per account | ~60 |
 | `aledger.ai` | Ollama client; distinct unreachable / missing-model errors | ~110 |
-| `aledger.auth` | Multi-household ACL (owner/editor/viewer, deny by default) | ~80 |
+| `aledger.auth` | Multi-organization ACL (owner/editor/viewer, deny by default) | ~80 |
 | `aledger.currency` | Display-only conversion; pluggable rates | ~70 |
 | `aledger.plugins` | In-code registry: importer / rates / reporter / categoriser | ~60 |
 | `aledger.systemd` | Render/install/uninstall unit; never enables on boot | ~110 |
@@ -61,27 +61,27 @@
 | Path | Contents |
 |---|---|
 | `$ALEDGER_DATA/` | Data root. Default `$HOME/.aledger/`. Override via `$ALEDGER_DATA` env var. |
-| `$ALEDGER_DATA/config/aledger.yaml` | Global config (web, Ollama, currency, default household) |
-| `$ALEDGER_DATA/config/users.yaml` | Users + per-household roles (owner/editor/viewer) |
+| `$ALEDGER_DATA/config/aledger.yaml` | Global config (web, Ollama, currency, default organization) |
+| `$ALEDGER_DATA/config/users.yaml` | Users + per-organization roles (owner/editor/viewer) |
 | `$ALEDGER_DATA/config/.web-token` | Per-install web token (0600, created once) |
-| `$ALEDGER_DATA/households/<id>/journal/main.journal` | Household entry point (includes only) |
-| `$ALEDGER_DATA/households/<id>/journal/*.journal` | Real transactions, chronological |
-| `$ALEDGER_DATA/households/<id>/rules/` | CSV parsing config + categorization rules |
-| `$ALEDGER_DATA/households/<id>/import/` | CSVs staged for import |
-| `$ALEDGER_DATA/households/<id>/imported/` | Archived CSVs after import |
-| `$ALEDGER_DATA/households/<id>/reports/` | Generated reports |
-| `$ALEDGER_DATA/households/<id>/config/` `logs/` `cache/` | Per-household config, logs, cache |
+| `$ALEDGER_DATA/organizations/<id>/journal/main.journal` | Organization entry point (includes only) |
+| `$ALEDGER_DATA/organizations/<id>/journal/*.journal` | Real transactions, chronological |
+| `$ALEDGER_DATA/organizations/<id>/rules/` | CSV parsing config + categorization rules |
+| `$ALEDGER_DATA/organizations/<id>/import/` | CSVs staged for import |
+| `$ALEDGER_DATA/organizations/<id>/imported/` | Archived CSVs after import |
+| `$ALEDGER_DATA/organizations/<id>/reports/` | Generated reports |
+| `$ALEDGER_DATA/organizations/<id>/config/` `logs/` `cache/` | Per-organization config, logs, cache |
 | `$ALEDGER_DATA/logs/` `metrics/` `cache/` | Global logs, metrics, cache |
 
 ```sh
 # Resolve the data root (copy/paste)
 export ALEDGER_DATA="${ALEDGER_DATA:-$HOME/.aledger}"
-ls "$ALEDGER_DATA/households"
+ls "$ALEDGER_DATA/organizations"
 ```
 
-## 4. Multi-household ACL model (implemented in `auth`)
+## 4. Multi-organization ACL model (implemented in `auth`)
 
-| Role | Read | Write | Manage members | Delete household |
+| Role | Read | Write | Manage members | Delete organization |
 |---|---|---|---|---|
 | `owner` | ✓ | ✓ | ✓ | ✓ |
 | `editor` | ✓ | ✓ | ✗ | ✗ |
@@ -90,21 +90,22 @@ ls "$ALEDGER_DATA/households"
 
 | Rule | Detail |
 |---|---|
-| Isolation | Each household has its own data root (§3). No cross-household reads. |
-| Enforcement | `ACL.require(user, household, action)` at every API/CLI entry — never client-side only. |
-| Default | New household: creator is `owner`; no other members. |
-| Storage | `$ALEDGER_DATA/config/users.yaml` (`users: {name: {households: {id: role}}}`) |
-| Single-user | No `users.yaml` → local user is owner of the default household only. |
+| Isolation | Each organization has its own data root (§3). No cross-organization reads. |
+| Enforcement | `ACL.require(user, organization, action)` at every API/CLI entry — never client-side only. |
+| Default | New organization: creator is `owner`; no other members. |
+| Storage | `$ALEDGER_DATA/config/users.yaml` (`users: {name: {organizations: {id: role}}}`) |
+| Single-user | No `users.yaml` → local user is owner of every organization on disk (including ones created later through the API). |
+| Lifecycle | `org archive` sets `archived_at` (excluded from default lists + import/web writes, data kept); `org delete` moves the dir to `$ALEDGER_DATA/trash/organizations/<id>-<ts>/` (never rm -rf); `org rename` moves the dir + metadata + ACL grants + config default. |
 
 ```yaml
 # $ALEDGER_DATA/config/users.yaml
 users:
   david:
-    households:
-      household-1: owner
+    organizations:
+      organization-1: owner
   ashley:
-    households:
-      household-1: editor
+    organizations:
+      organization-1: editor
 ```
 
 ## 5. Currency model (implemented in `currency` + `core.money`)

@@ -1,6 +1,6 @@
 # Accounting Concepts for Newcomers
 
-You don't need an accounting degree to manage household finances. Here are the only concepts that matter.
+You don't need an accounting degree to manage organization finances. Here are the only concepts that matter.
 
 ---
 

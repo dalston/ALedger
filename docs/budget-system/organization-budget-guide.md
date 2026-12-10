@@ -1,6 +1,6 @@
-# Household Budget Guide
+# Organization Budget Guide
 
-A practical, start-to-finish guide for managing a household budget with
+A practical, start-to-finish guide for managing a organization budget with
 hledger and the `hl` toolkit. Covers forecasting, budgeting, importing
 bank transactions, reconciling, and a repeatable end-of-month workflow.
 

@@ -8,7 +8,7 @@
 | # | Rule |
 |---|---|
 | 1 | Plaintext hledger journal is the source of truth. No database. |
-| 2 | All persistent household data/config/logs/metrics live under `$ALEDGER_DATA` (default `$HOME/.aledger/`). |
+| 2 | All persistent organization data/config/logs/metrics live under `$ALEDGER_DATA` (default `$HOME/.aledger/`). |
 | 3 | Work in a branch. Open a PR. Never commit to `main`. |
 | 4 | Never commit real financial data, credentials, tokens, or `$ALEDGER_DATA` contents. Synthetic fixtures only. |
 | 5 | Never break hledger compatibility. Journal must parse with stock `hledger`. Verify with `hledger check` where available. |
@@ -66,7 +66,7 @@ Invariants:
 
 | Concern | Reuse — do not duplicate |
 |---|---|
-| Data root / household paths | `aledger.core.paths` (`data_root`, `household_root`, `journal_file`) |
+| Data root / organization paths | `aledger.core.paths` (`data_root`, `organization_root`, `journal_file`) |
 | Config | `aledger.core.config` (`load_config`, `web_token`) |
 | Money | `aledger.core.money` (`Money`, `parse_money`) |
 | Atomic writes | `aledger.core.atomic` (`atomic_write`, `atomic_write_bytes`) |
@@ -139,7 +139,7 @@ def acquire(path):
 - [ ] 4. Amounts: `Decimal` from raw string, strip `$` `,` — never `float()`.
 - [ ] 5. Dedupe before append; never import twice.
 - [ ] 6. Unmatched rows → `expenses:uncategorized` (or rules default), never dropped silently.
-- [ ] 7. Archive source CSV to `$ALEDGER_DATA/<household>/imported/` after import.
+- [ ] 7. Archive source CSV to `$ALEDGER_DATA/<organization>/imported/` after import.
 - [ ] 8. Tests: fixture CSV in `tests_new/`, assert journal balances to zero.
 
 ### Canonical CSV fields (Prosperity Bank)
@@ -198,7 +198,7 @@ def acquire(path):
 | Silent config/schema upgrades | Additive schema; migrations with `--dry-run` + rollback |
 | Break existing CLI flags | New flags default off; old flags keep working |
 | Commit to `main` | Branch + PR |
-| Hardcode a household path | Resolve via `$ALEDGER_DATA` + household id |
+| Hardcode a organization path | Resolve via `$ALEDGER_DATA` + organization id |
 | Let AI bypass expert rules | Ollama output is advisory; rules engine decides |
 | Log secrets / keys / tokens | Never log credentials |
 | New web mutation without auth + ACL | Token + `ACL.require()` first, 403 otherwise |
@@ -254,7 +254,7 @@ balance. Dates accept hledger-style fuzzy references (`last 6 months`,
 # Preview a budget built from the last 6 months (auto period)
 aledger budget init --from "last 6 months" --to today --period auto
 
-# Write it to households/<id>/journal/budget-<period>.journal
+# Write it to organizations/<id>/journal/budget-<period>.journal
 # (backs up any existing file to .bak first)
 aledger budget init --from "last 6 months" --to today --period auto --write
 
@@ -277,17 +277,17 @@ commands: `lib/aledger/remote_cmd.py` (`main(argv) -> int`, wired into
 ```bash
 docker compose up
 aledger remote status                    # health + token (masked, last 4)
-aledger remote balance [--household H]   # balances, Decimal per account
+aledger remote balance [--organization H]   # balances, Decimal per account
 aledger remote transactions --limit 10   # newest first
-aledger remote households                # households this token may access
+aledger remote organizations                # organizations this token may access
 aledger remote check                     # health + balance sanity
-aledger remote import FILE.csv [--household H]  # token-gated POST /api/import
+aledger remote import FILE.csv [--organization H]  # token-gated POST /api/import
 ```
 
 Config: base URL from `ALEDGER_URL` (default `http://127.0.0.1:8080`);
 token from `ALEDGER_WEB_TOKEN`, else `$ALEDGER_DATA/config/.web-token`
 (0600). Errors are actionable: connection refused → `docker compose up`;
-401 → token sources; 403 → cross-household ACL denial. The full token
+401 → token sources; 403 → cross-organization ACL denial. The full token
 is never printed (masked to last 4 chars). Amounts are parsed as
 `Decimal` from JSON strings, never float.
 
@@ -300,10 +300,13 @@ dedupe, archive to `imported/`).
 
 | Command | Behaviour |
 |---|---|
-| `aledger init --example [--household H] [--force]` | Seed layout from `data-example/` (journal, rules, budget, Prosperity CSVs) |
-| `aledger init --empty [--household H] [--force]` | Empty journal + commented rules/budget templates (hledger-valid) |
-| `aledger quickstart FILE.csv [--household H] [--yes] [--learn-rules]` | Create layout if missing, then preview the CSV import (nothing written) |
-| `aledger status [--household H]` | Households, journal + txn count; `No journal found` + exact fix when missing |
+| `aledger init --example [--organization H] [--force]` | Seed layout from `data-example/` (journal, rules, budget, Prosperity CSVs) |
+| `aledger init --empty [--organization H] [--force]` | Empty journal + commented rules/budget templates (hledger-valid) |
+| `aledger quickstart FILE.csv [--organization H] [--yes] [--learn-rules]` | Create layout if missing, then preview the CSV import (nothing written) |
+| `aledger status [--organization H]` | Organizations, journal + txn count; `No journal found` + exact fix when missing |
+| `aledger org create <id> [--name N] [--description T]` | Create org dirs + `config/metadata.yaml` (no journal; use `init` for that) |
+| `aledger org list [--all]` \| `show <id>` \| `rename <id> <new-id>` \| `archive <id>` \| `restore <id>` \| `delete <id> [--force]` | CRUD + archive lifecycle; rename updates dir + metadata + ACL grants + config default; delete moves to `$ALEDGER_DATA/trash/organizations/<id>-<ts>/` (never rm -rf); archived orgs are excluded from default lists and from import/web writes |
+| `aledger org migrate [--yes] [--force]` | Move a legacy `households/` layout to `organizations/` (asks on a TTY, `--yes` when not); `status`/`doctor` only offer it, never move silently |
 
 | Rule | Detail |
 |---|---|
@@ -315,7 +318,7 @@ dedupe, archive to `imported/`).
 
 ```bash
 aledger quickstart ~/Downloads/prosperity.csv --yes
-aledger init --example --household household-1
+aledger init --example --organization organization-1
 aledger init --empty --force   # overwrite an existing journal
 ```
 
@@ -325,7 +328,7 @@ aledger init --empty --force   # overwrite an existing journal
 aledger import FILE --write --learn-rules
 aledger rules list
 aledger rules show [FILE]
-aledger rules generate --from-journal [--household H] [--write]
+aledger rules generate --from-journal [--organization H] [--write]
 aledger rules edit [FILE]
 ```
 
@@ -334,7 +337,7 @@ aledger rules edit [FILE]
 | Preview is the default | `import` without `--write` categorises and counts, writes nothing |
 | `--write` | Backs up the journal first (`<journal>.<YYYYMMDD-HHMMSS>.bak`), appends new balanced transactions atomically (`core.atomic`), dedupes on (date, description, amount), moves the CSV to `imported/` (move, not copy) |
 | `--learn-rules` | Explicit flag only (or interactive y/N on a TTY in the CLI when `--write`); never by default. The CLI writes the learned text to `rules/learned.rules` when the flag was given |
-| `rules generate --write` | Writes `<household>/rules/learned.rules`; without `--write` it prints to stdout |
+| `rules generate --write` | Writes `<organization>/rules/learned.rules`; without `--write` it prints to stdout |
 | Learned rules | Merchant → account from journal history, only merchants seen 2+ times (or explicitly confirmed); counts in comments; header says "edit this file by hand — rules are plain text" |
 | One parser only | `rules.parse_rules` / `match_account` — learned text re-parses with it; never write a second parser |
 | Wiring | `csv_import.import_csv`, `rules.learn_rules` / `rules_from_history` / `generate_rules_text`, `rules_cmd.main` — dispatch in `cli.py` |

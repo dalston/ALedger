@@ -7,7 +7,7 @@
 | Web bind | `127.0.0.1` only |
 | Web auth | Bearer token required; per-install token in `$ALEDGER_DATA/config/.web-token` (mode 0600), or `ALEDGER_WEB_TOKEN` |
 | Web writes | Read-only API in v0.2 (no mutating endpoints) |
-| ACL | Deny by default; per-household owner/editor/viewer; no cross-household reads |
+| ACL | Deny by default; per-organization owner/editor/viewer; no cross-organization reads |
 | Journal writes | Atomic only (`core.atomic`: temp + fsync + rename), mode 0600 |
 | Money | `Decimal` only; unparsable amounts raise, never silently become 0 |
 | AI | Local Ollama only, optional; no cloud, no API key in repo |

@@ -5,7 +5,7 @@ import urllib.request
 import urllib.error
 import json
 
-from aledger.core.paths import ensure_household, journal_file
+from aledger.core.paths import ensure_organization, journal_file
 from aledger.web import make_handler
 from aledger.auth import ACL
 from http.server import ThreadingHTTPServer
@@ -13,8 +13,8 @@ from http.server import ThreadingHTTPServer
 
 def _serve(tmp_path, token="test-token"):
     os.environ["ALEDGER_DATA"] = str(tmp_path)
-    ensure_household("household-1")
-    journal_file("household-1").write_text(
+    ensure_organization("organization-1")
+    journal_file("organization-1").write_text(
         "2026-01-01 Opening\n"
         "    assets:bank:checking  $100.00\n"
         "    assets:cash:ils  ₪1000.00\n"
@@ -23,7 +23,7 @@ def _serve(tmp_path, token="test-token"):
         "    equity:opening-balances  ₪-1000.00\n"
         "    equity:opening-balances  -0.02000000 BTC\n")
     acl = ACL()
-    acl.grant("local", "household-1", "owner")
+    acl.grant("local", "organization-1", "owner")
     handler = make_handler(acl, token, True)
     srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -46,7 +46,7 @@ def test_balances_never_sum_across_currencies(tmp_path):
     srv, token = _serve(tmp_path)
     try:
         code, body = _get(
-            srv, "/api/balance?household=household-1", token)
+            srv, "/api/balance?organization=organization-1", token)
         assert code == 200
         eq = body["balances"]["equity:opening-balances"]
         # Three separate balances — NOT one summed number.
@@ -59,9 +59,9 @@ def test_balances_never_sum_across_currencies(tmp_path):
 def test_balance_requires_token_and_acl(tmp_path):
     srv, token = _serve(tmp_path)
     try:
-        code, _ = _get(srv, "/api/balance?household=household-1")
+        code, _ = _get(srv, "/api/balance?organization=organization-1")
         assert code == 401
-        code, _ = _get(srv, "/api/balance?household=household-2", token)
+        code, _ = _get(srv, "/api/balance?organization=organization-2", token)
         assert code == 403
     finally:
         srv.shutdown()

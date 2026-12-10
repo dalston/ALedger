@@ -4,7 +4,7 @@
 |---|---|
 | What | Plaintext home finance on hledger. Journal is the source of truth. No database. |
 | Entry points | `bin/aledger` (new, `aledger` CLI) · `bin/hl` (legacy launcher, unchanged) |
-| Data | `$ALEDGER_DATA` (default `$HOME/.aledger/`). Household data never in the repo. |
+| Data | `$ALEDGER_DATA` (default `$HOME/.aledger/`). Organization data never in the repo. |
 | Money | `Decimal` only. Multi-currency, USD default. Display conversion never rewrites the journal. |
 | AI | Local Ollama, optional only. Rules/heuristics are the core. |
 | Branching | Branch + PR. Never commit to `main`. |
@@ -17,7 +17,7 @@
 | `lib/hl/` | Legacy prototype (104 modules). Working, untouched in the overhaul PR. See `MIGRATION.md`. |
 | `bin/aledger` | Wrapper: run locally, `--docker`, `--install` / `--uninstall` (systemd) |
 | `bin/hl` | Legacy launcher |
-| `data-example/` | Synthetic 6-month household data (164 txns) + Prosperity CSVs + rules + budget + generator |
+| `data-example/` | Synthetic 6-month organization data (164 txns) + Prosperity CSVs + rules + budget + generator |
 | `tests_new/` | Tests for new code (120 tests, no network) |
 | `tests/` | Legacy test suite (not run in the overhaul PR) |
 | `docs/` | `vibe-coding.md`, `architecture.md`, `llm-selection.md`, `audit-2026-12-10.md` |
@@ -37,12 +37,13 @@
 | `budget` | `~ monthly` parse + compare vs actuals | `budget/__init__.py` |
 | `forecast` | Mean of last N full months per account (deterministic) | `forecast/__init__.py` |
 | `ai` | Ollama client. Distinct errors: unreachable vs missing model (404). | `ai/__init__.py` |
-| `auth` | Multi-household ACL: owner/editor/viewer, deny by default | `auth/__init__.py` |
+| `auth` | Multi-organization ACL: owner/editor/viewer, deny by default | `auth/__init__.py` |
 | `currency` | Display-only conversion, pluggable rates, never rewrites journal | `currency/__init__.py` |
 | `plugins` | In-code registry: importer / rates / reporter / categoriser | `plugins/__init__.py` |
 | `systemd` | Render/install/uninstall unit. Never enables on boot. | `systemd/__init__.py` |
-| `web` | Web/API. Localhost, Bearer token required. POST /api/import is the only write (editor/owner). | `web/__init__.py` |
-| `cli` | `aledger` dispatch: status, doctor, check, init, quickstart, import, rules, budget, remote, web, households | `cli.py` |
+| `web` | Web/API. Localhost, Bearer token required. POST /api/import (editor/owner); org CRUD under /api/organizations* (token + owner). | `web/handlers.py`, `web/org_routes.py` |
+| `org` | Organization CRUD + archive lifecycle + legacy households/ migration. Metadata in `organizations/<id>/config/metadata.yaml`; delete moves to `trash/`. | `org/core.py`, `org/migrate.py`, `org/flags.py`, `org/cli.py` |
+| `cli` | `aledger` dispatch: status, doctor, check, init, quickstart, import, rules, budget, remote, web, org, organizations | `cli.py` |
 | `initcmd` / `quickstart` | First run: `init --example/--empty`, `status`, `quickstart FILE.csv` | `initcmd.py`, `quickstart.py` |
 | `budget_cmd` / `rules_cmd` / `remote_cmd` | Subcommand front ends for budget / rules / remote | `budget_cmd.py`, `rules_cmd.py`, `remote_cmd.py` |
 | `remote` | Workstation HTTP client for the container API (stdlib urllib) | `remote/__init__.py` |
@@ -53,24 +54,28 @@
 
 | Path | Contents |
 |---|---|
-| `config/aledger.yaml` | Global config (web, Ollama, currency, default household) |
-| `config/users.yaml` | Users + per-household roles |
+| `config/aledger.yaml` | Global config (web, Ollama, currency, default organization) |
+| `config/users.yaml` | Users + per-organization roles |
 | `config/.web-token` | Per-install web token (0600) |
-| `households/<id>/journal/main.journal` | Household entry point |
-| `households/<id>/journal/*.journal` | Transactions |
-| `households/<id>/rules/` `import/` `imported/` `reports/` `config/` `logs/` `cache/` | Per-household dirs |
+| `organizations/<id>/journal/main.journal` | Organization entry point |
+| `organizations/<id>/journal/*.journal` | Transactions |
+| `organizations/<id>/config/metadata.yaml` | Org metadata: id, name, created_at, archived_at, notes |
+| `organizations/<id>/rules/` `import/` `imported/` `reports/` `config/` `logs/` `cache/` | Per-organization dirs |
+| `trash/organizations/<id>-<timestamp>/` | Deleted orgs (moved, never erased; move back to recover) |
 
 ## Commands
 
 ```bash
 bin/aledger status                    # config, data root, journal, Ollama
 bin/aledger doctor                    # package self-check + hledger/Ollama/journal
-bin/aledger check [--household H]     # parse + balance-check journal
-bin/aledger import FILE [--household H] [--write] [--learn-rules]
-bin/aledger quickstart FILE.csv [--household H] [--yes] [--learn-rules]
+bin/aledger check [--organization H]     # parse + balance-check journal
+bin/aledger import FILE [--organization H] [--write] [--learn-rules]
+bin/aledger quickstart FILE.csv [--organization H] [--yes] [--learn-rules]
 bin/aledger rules list|show|generate|edit
 bin/aledger budget init|show          # generate / compare a budget
-bin/aledger remote status|balance|transactions|households|check|import
+bin/aledger remote status|balance|transactions|organizations|check|import
+bin/aledger remote organization <id> | org-create <id> | org-archive <id> | org-restore <id> | org-delete <id>
+bin/aledger org create <id> [--name N] [--description T] | list [--all] | show <id> | rename <id> <new-id> | archive <id> | restore <id> | delete <id> [--force] | migrate [--yes] [--force]
 bin/aledger categorize DESC           # rules/keyword account for a description
 bin/aledger web [--port N]            # web/API on 127.0.0.1:8080 (token required)
 bin/aledger --install                 # systemd user unit (NOT enabled on boot)
@@ -99,7 +104,7 @@ PYTHONPATH=lib python3 -m pytest tests_new/ -q   # new tests
 | `assets:cash:ils`, `assets:crypto:btc`, `assets:retirement:401k` | ILS cash, BTC, 401k |
 | `equity:opening-balances` | Opening balance (once) |
 | `income:salary` | Salary (gross; deductions are separate expense postings) |
-| `expenses:*` | food, housing, utilities, auto, insurance, health, kids, giving, subscriptions, travel, household, tax |
+| `expenses:*` | food, housing, utilities, auto, insurance, health, kids, giving, subscriptions, travel, organization, tax |
 | `assets:bank:savings` (transfer) | Internal moves, not expenses |
 
 ## Transaction format

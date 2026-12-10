@@ -20,8 +20,9 @@ from ..core.config import load_config
 from ..core.paths import journal_file
 from ..journal import parse_file
 from ..org import organization_exists
+from .login import LOGIN_HTML, cookie_name, handle_login
 from .org_routes import OrgRoutesMixin
-from .util import balances
+from .util import balances, token_ok
 
 __all__ = ["make_handler"]
 
@@ -77,20 +78,21 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                        for role in acl.grants.get(user, {}).values())
 
         def _auth(self) -> tuple[str, str] | None:
-            if token_required:
-                auth = self.headers.get("Authorization", "")
-                if auth != f"Bearer {token}":
-                    return None
+            if token_required and not token_ok(self.headers, token):
+                return None
             qs = parse_qs(urlparse(self.path).query)
             organization = _org_from(qs, self.headers)
             user = self.headers.get("X-User", "local")
             return user, organization
 
-        def _send(self, code: int, body: bytes, ctype: str):
+        def _send(self, code: int, body: bytes, ctype: str,
+                  headers: dict | None = None):
             try:
                 self.send_response(code)
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(body)))
+                for k, v in (headers or {}).items():
+                    self.send_header(k, v)
                 self.end_headers()
                 self.wfile.write(body)
             except (BrokenPipeError, ConnectionResetError):
@@ -116,12 +118,10 @@ def make_handler(acl: ACL, token: str, token_required: bool,
             return data, None
 
         def _check_token(self) -> bool:
-            if token_required:
-                auth = self.headers.get("Authorization", "")
-                if auth != f"Bearer {token}":
-                    self._json(401, {"error":
-                                     "unauthorized: Bearer token required"})
-                    return False
+            if token_required and not token_ok(self.headers, token):
+                self._json(401, {"error":
+                                 "unauthorized: Bearer token required"})
+                return False
             return True
 
         def _org_id_from_path(self, parsed) -> str | None:
@@ -149,6 +149,17 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                                  "transactions": n,
                                  "journal_ok": journal_ok})
                 return
+            if parsed.path in ("/", "/index.html", "/login") \
+                    and token_required \
+                    and not token_ok(self.headers, token):
+                # Browser, no token: a login page (200 HTML), not a
+                # 401 JSON body — browsers cannot send Bearer on
+                # navigation. API clients (Accept: application/json
+                # or curl) still get the 401 JSON below.
+                accept = self.headers.get("Accept", "")
+                if "text/html" in accept or parsed.path == "/login":
+                    self._send(200, LOGIN_HTML.encode(), "text/html")
+                    return
             auth = self._auth()
             if auth is None:
                 self._json(401, {"error": "unauthorized: Bearer token required"})
@@ -215,6 +226,15 @@ def make_handler(acl: ACL, token: str, token_required: bool,
 
         def _handle_post(self):
             parsed = urlparse(self.path)
+            if parsed.path == "/login":
+                handle_login(self, token)
+                return
+            if parsed.path == "/logout":
+                self._send(303, b"", "text/plain",
+                           {"Set-Cookie": f"{cookie_name}=; HttpOnly; "
+                            "SameSite=Strict; Path=/; Max-Age=0",
+                            "Location": "/login"})
+                return
             if parsed.path == "/api/organizations":
                 user = self.headers.get("X-User", "local")
                 self.handle_org_create(user)

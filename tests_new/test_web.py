@@ -134,6 +134,58 @@ def test_in_docker_defaults_web_host_to_all_interfaces(monkeypatch):
     assert load_config()["web"]["host"] == "0.0.0.0"
 
 
+def _raw(srv, path, headers=None, data=None, method="GET"):
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{srv.server_address[1]}{path}",
+        data=data, method=method)
+    for k, v in (headers or {}).items():
+        req.add_header(k, v)
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, r.headers, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, e.read()
+
+
+def test_browser_root_without_token_gets_login_page(tmp_path):
+    srv, token = _serve(tmp_path)
+    try:
+        code, _, body = _raw(srv, "/", {"Accept": "text/html"})
+        assert code == 200
+        assert b"Sign in" in body or b"web token" in body
+        assert b"unauthorized" not in body
+        # API clients still get the 401 JSON.
+        code, _, body = _raw(srv, "/")
+        assert code == 401
+        assert json.loads(body) == {
+            "error": "unauthorized: Bearer token required"}
+    finally:
+        srv.shutdown()
+
+
+def test_login_sets_cookie_then_dashboard_loads(tmp_path):
+    srv, token = _serve(tmp_path)
+    try:
+        code, _, _ = _raw(
+            srv, "/login", {"Content-Type": "application/json"},
+            json.dumps({"token": "wrong"}).encode(), "POST")
+        assert code == 401
+        code, headers, _ = _raw(
+            srv, "/login", {"Content-Type": "application/json"},
+            json.dumps({"token": token}).encode(), "POST")
+        assert code == 200
+        cookie = headers.get("Set-Cookie", "")
+        assert "aledger-token=" in cookie and "HttpOnly" in cookie
+        code, _, body = _raw(srv, "/", {"Cookie": cookie.split(";")[0]})
+        assert code == 200
+        assert b"ALedger" in body
+        code, body = _get(srv, "/api/balance?organization=organization-1",
+                          token=None)
+        assert code == 401
+    finally:
+        srv.shutdown()
+
+
 def test_explicit_web_host_wins_over_in_docker(monkeypatch):
     monkeypatch.setenv("ALEDGER_IN_DOCKER", "1")
     monkeypatch.setenv("ALEDGER_WEB_HOST", "127.0.0.1")

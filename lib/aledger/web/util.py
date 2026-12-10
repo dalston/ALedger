@@ -1,10 +1,28 @@
-"""web.util — shared helpers: balances + multipart parsing."""
+"""web.util — shared helpers: balances + multipart parsing + token check."""
 from __future__ import annotations
+
+import hmac
 
 from ..core.paths import journal_file
 from ..journal import parse_file
 
-__all__ = ["balances", "parse_multipart"]
+__all__ = ["balances", "parse_multipart", "token_ok"]
+
+
+def token_ok(headers, token: str) -> bool:
+    """Bearer header OR aledger-token cookie matches, timing-safe.
+    Cookie exists so a browser can log in once (POST /login) and
+    then navigate normally; API clients keep using Bearer."""
+    auth = headers.get("Authorization", "")
+    if auth.startswith("Bearer ") and hmac.compare_digest(
+            auth[7:], token):
+        return True
+    for part in headers.get("Cookie", "").split(";"):
+        part = part.strip()
+        if part.startswith("aledger-token=") and hmac.compare_digest(
+                part[len("aledger-token="):], token):
+            return True
+    return False
 
 
 def balances(organization: str, account_prefix: str = ""

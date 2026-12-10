@@ -25,6 +25,9 @@ bin/aledger status               # config, data root, journal, Ollama
 bin/aledger doctor               # hledger present? Ollama up? journal found?
 bin/aledger check                # parse + balance-check the journal
 bin/aledger web                  # web/API on http://127.0.0.1:8080 (token required)
+# Browser: open http://127.0.0.1:8080/ — a login page asks for the token
+# (from $ALEDGER_DATA/config/.web-token); API clients keep using
+# Authorization: Bearer <token> and still get 401 JSON without one.
 ```
 
 No journal yet? `aledger status` says so and prints the fix:

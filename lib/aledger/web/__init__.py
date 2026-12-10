@@ -3,25 +3,39 @@
 Purpose: serve a dashboard + JSON API for one household at a time.
 Routes:
   GET  /            dashboard (HTML, balances by account)
-  GET  /api/health {"status": "ok", "household": ..., "transactions": N}
+  GET  /api/health {"status": "ok", "household": ..., "transactions": N,
+                    "journal_ok": bool}
   GET  /api/balance?account=expenses:food  (totals, Decimal as string)
   GET  /api/transactions?limit=50&household=H  (newest first)
   GET  /api/households  (households the token user may access)
   POST /api/import  (multipart CSV, Bearer token + editor/owner role)
 Auth: Bearer token (ALEDGER_WEB_TOKEN or $ALEDGER_DATA/config/.web-token).
   Token required by default; --no-token only for local dev, prints a warning.
-Binding: 127.0.0.1 by default. Never 0.0.0.0 unless explicitly configured.
+Binding: 127.0.0.1 by default (native). Inside Docker the image defaults
+  to 0.0.0.0 (ALEDGER_WEB_HOST / ALEDGER_IN_DOCKER): Docker port-mapping
+  forwards to the container's eth0, not its loopback, so a 127.0.0.1 bind
+  inside the container resets proxied connections. Host exposure is still
+  limited by the -p mapping (127.0.0.1:8080:8080 in docker-compose.yml).
 ACL: every request needs ?household=<id> (or X-Household header) and
   the ACL must allow the user (user from X-User header; default 'local').
+Errors: any unexpected handler failure returns 500
+  {"error": "internal_error"} — never a stack trace, never journal
+  content, never a bare connection reset. In verbose mode
+  (ALEDGER_WEB_VERBOSE=1) only the exception class + route are logged
+  to stderr; exception messages are never logged because they can embed
+  raw journal lines (descriptions, amounts, accounts).
 Invariants:
   - The only write is POST /api/import, which requires a Bearer token
     and an editor/owner role, and goes through the same import_csv
     pipeline as the CLI (atomic write, backup, dedupe, archive).
   - Amounts are rendered as strings, never floats.
+  - /api/health never raises, even on a missing/corrupt journal.
 """
 from __future__ import annotations
 
 import json
+import os
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -31,70 +45,27 @@ from ..core.paths import data_root, household_root, journal_file
 from ..csv_import import import_csv
 from ..journal import parse_file
 from ..rules import parse_rules
+from .balances import balances
+from .multipart import parse_multipart
 
 __all__ = ["run_server"]
 
 
-def _balances(household: str, account_prefix: str = "") -> dict[str, dict[str, str]]:
-    """Balances per account AND commodity. Never sums across commodities
-    (a USD + BTC + ILS account has three separate balances)."""
-    path = journal_file(household)
-    if not path.is_file():
-        return {}
-    from decimal import Decimal
-    sums: dict[tuple[str, str], Decimal] = {}
-    for txn in parse_file(path):
-        for p in txn.postings:
-            if p.money is None:
-                continue
-            if account_prefix and not p.account.startswith(account_prefix):
-                continue
-            key = (p.account, p.money.commodity)
-            sums[key] = sums.get(key, Decimal(0)) + p.money.amount
-    out: dict[str, dict[str, str]] = {}
-    for (account, commodity), total in sorted(sums.items()):
-        out.setdefault(account, {})[commodity] = str(total)
-    return out
-
-
-def _parse_multipart(body: bytes, boundary: bytes
-                     ) -> tuple[dict[str, str], dict[str, tuple[str, bytes]]]:
-    """Minimal multipart/form-data parser (stdlib only).
-
-    Returns (fields, files): fields[name] = text value,
-    files[name] = (filename, content bytes)."""
-    fields: dict[str, str] = {}
-    files: dict[str, tuple[str, bytes]] = {}
-    sep = b"--" + boundary
-    for part in body.split(sep)[1:]:
-        part = part.strip(b"\r\n")
-        if not part or part == b"--":
-            continue
-        head, _, content = part.partition(b"\r\n\r\n")
-        headers: dict[str, str] = {}
-        for line in head.decode("utf-8", "replace").split("\r\n"):
-            if ":" in line:
-                k, v = line.split(":", 1)
-                headers[k.strip().lower()] = v.strip()
-        disp = headers.get("content-disposition", "")
-        attrs: dict[str, str] = {}
-        for chunk in disp.split(";"):
-            chunk = chunk.strip()
-            if "=" in chunk:
-                k, v = chunk.split("=", 1)
-                attrs[k.strip()] = v.strip().strip('"')
-        name = attrs.get("name", "")
-        if "filename" in attrs:
-            files[name] = (attrs["filename"], content)
-        elif name:
-            fields[name] = content.decode("utf-8", "replace")
-    return fields, files
-
-
-def make_handler(acl: ACL, token: str, token_required: bool):
+def make_handler(acl: ACL, token: str, token_required: bool,
+                 verbose: bool = False):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):  # keep stdout clean
-            pass
+            if not verbose:
+                return
+            # Request line only, query string stripped (it can carry
+            # account names); to stderr, never stdout.
+            msg = (args[0] % args[1:]) if len(args) > 1 else str(args[0])
+            try:
+                line = msg.split('"')[1]
+                sys.stderr.write(
+                    f"web: {line.split()[1].split('?')[0]}\n")
+            except (IndexError, ValueError):
+                pass
 
         def _auth(self) -> tuple[str, str] | None:
             if token_required:
@@ -108,25 +79,62 @@ def make_handler(acl: ACL, token: str, token_required: bool):
             return user, household
 
         def _send(self, code: int, body: bytes, ctype: str):
-            self.send_response(code)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.send_response(code)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # client went away; nothing to return to
 
         def _json(self, code: int, obj) -> None:
             self._send(code, json.dumps(obj).encode(), "application/json")
 
+        def _internal_error(self, method: str, exc: Exception) -> None:
+            # Log only the exception class + route in verbose mode.
+            # Never str(exc): journal errors embed raw journal lines.
+            if verbose:
+                route = urlparse(self.path).path
+                sys.stderr.write(
+                    f"web: {method} {route} -> 500 "
+                    f"({type(exc).__name__})\n")
+            try:
+                self._json(500, {"error": "internal_error"})
+            except Exception:
+                pass  # connection already dead
+
         def do_GET(self):
+            try:
+                self._do_GET()
+            except Exception as exc:  # noqa: BLE001 — wrapper: 500, not reset
+                self._internal_error("GET", exc)
+
+        def do_POST(self):
+            try:
+                self._do_POST()
+            except Exception as exc:  # noqa: BLE001 — wrapper: 500, not reset
+                self._internal_error("POST", exc)
+
+        def _do_GET(self):
             parsed = urlparse(self.path)
-            # /api/health is public (liveness only, no data).
+            # /api/health is public (liveness only, no data) and must
+            # never raise: a missing/corrupt journal reports
+            # journal_ok=false with 0 transactions, still HTTP 200.
             if parsed.path == "/api/health":
                 qs = parse_qs(parsed.query)
                 household = qs.get("household", ["household-1"])[0]
                 path = journal_file(household)
-                n = len(parse_file(path)) if path.is_file() else 0
+                if path.is_file():
+                    try:
+                        n = len(parse_file(path))
+                        ok = True
+                    except Exception:
+                        n, ok = 0, False
+                else:
+                    n, ok = 0, False
                 self._json(200, {"status": "ok", "household": household,
-                                 "transactions": n})
+                                 "transactions": n, "journal_ok": ok})
                 return
             auth = self._auth()
             if auth is None:
@@ -142,7 +150,7 @@ def make_handler(acl: ACL, token: str, token_required: bool):
             if parsed.path == "/api/balance":
                 prefix = qs.get("account", [""])[0]
                 self._json(200, {"household": household,
-                                 "balances": _balances(household, prefix)})
+                                 "balances": balances(household, prefix)})
                 return
             if parsed.path == "/api/households":
                 # Households the token user may access (ACL grants).
@@ -175,7 +183,7 @@ def make_handler(acl: ACL, token: str, token_required: bool):
                                  "transactions": out})
                 return
             if parsed.path in ("/", "/index.html"):
-                bals = _balances(household)
+                bals = balances(household)
                 rows = "".join(
                     f"<tr><td>{a}</td><td>{c}: {v}</td></tr>"
                     for a, by_cur in bals.items()
@@ -187,7 +195,7 @@ def make_handler(acl: ACL, token: str, token_required: bool):
                 return
             self._json(404, {"error": "not found"})
 
-        def do_POST(self):
+        def _do_POST(self):
             parsed = urlparse(self.path)
             if parsed.path != "/api/import":
                 self._json(501, {"error": "not implemented"})
@@ -211,7 +219,7 @@ def make_handler(acl: ACL, token: str, token_required: bool):
                                  "is required"})
                 return
             boundary = ctype.split("boundary=", 1)[1].strip().encode()
-            fields, files = _parse_multipart(body, boundary)
+            fields, files = parse_multipart(body, boundary)
             qs = parse_qs(parsed.query)
             household = (fields.get("household")
                          or qs.get("household", [None])[0]
@@ -257,14 +265,17 @@ def make_handler(acl: ACL, token: str, token_required: bool):
 
 
 def run_server(host: str = "127.0.0.1", port: int = 8080,
-               token_required: bool = True, user: str = "local") -> None:
+               token_required: bool = True, user: str = "local",
+               verbose: bool | None = None) -> None:
+    if verbose is None:
+        verbose = os.environ.get("ALEDGER_WEB_VERBOSE", "").strip().lower() \
+            in ("1", "true", "yes")
     cfg = load_config()
     token = web_token()
     acl = ACL.from_mapping({"users": {user: {"households": {}}}})
     # Default local user: full access to the default household only when
     # no users.yaml exists (single-user workstation). Multi-user setups
     # must provide $ALEDGER_DATA/config/users.yaml.
-    import os
     users_file = data_root() / "config" / "users.yaml"
     if users_file.is_file():
         import yaml
@@ -272,10 +283,15 @@ def run_server(host: str = "127.0.0.1", port: int = 8080,
             yaml.safe_load(users_file.read_text()) or {})
     else:
         acl.grant(user, cfg["households"]["default"], "owner")
-    handler = make_handler(acl, token, token_required)
+    handler = make_handler(acl, token, token_required, verbose=verbose)
     server = ThreadingHTTPServer((host, port), handler)
+    bound_host, bound_port = server.server_address
     print(f"ALedger web on http://{host}:{port} "
-          f"(token_required={token_required})")
+          f"(bound {bound_host}:{bound_port}, "
+          f"token_required={token_required})")
+    if host == "0.0.0.0":
+        print("ALedger web: listening on all interfaces (container mode); "
+              "host exposure is limited by the Docker -p mapping.")
     print("Token: $ALEDGER_WEB_TOKEN or "
           "$ALEDGER_DATA/config/.web-token")
     server.serve_forever()

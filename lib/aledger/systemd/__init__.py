@@ -39,6 +39,8 @@ RestartSec=10
 Environment=ALEDGER_DATA={data_root}
 ExecStart=/usr/bin/docker run --rm --name aledger \\
   -e ALEDGER_DATA=/data \\
+  -e ALEDGER_IN_DOCKER=1 \\
+  -e ALEDGER_WEB_HOST=0.0.0.0 \\
   -e ALEDGER_WEB_TOKEN_FILE=/run/secrets/aledger-web-token \\
   -v {data_root}:/data \\
   -v /run/user/%U:/run/user/%U \\
@@ -85,7 +87,17 @@ def install(mode: str = "user", data_root: str | None = None,
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / SERVICE_NAME
     path.write_text(render_unit(root, port, image), encoding="utf-8")
-    _systemctl(mode, "daemon-reload")
+    res = _systemctl(mode, "daemon-reload")
+    if res.returncode != 0:
+        # Never fail silently: a dead user systemd instance (e.g. no
+        # logind session) used to swallow this and the unit never loaded.
+        print(f"WARNING: systemctl daemon-reload failed "
+              f"(rc={res.returncode}): {res.stderr.strip() or res.stdout.strip()}",
+              file=sys.stderr)
+        print("WARNING: unit file was written, but systemd did not pick "
+              "it up. Start a user session and run "
+              f"'systemctl {'--user ' if mode == 'user' else ''}daemon-reload'.",
+              file=sys.stderr)
     enable = f"systemctl {'--user ' if mode == 'user' else ''}enable --now {SERVICE_NAME}"
     print(f"Installed {path}")
     print("NOT enabled on boot (by design). To enable and start:")

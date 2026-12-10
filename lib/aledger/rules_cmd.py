@@ -3,7 +3,7 @@ lives in rules/ and journal/.
 
   aledger rules list
   aledger rules show [FILE]
-  aledger rules generate --from-journal [--household H] [--write]
+  aledger rules generate --from-journal [--organization H] [--write]
   aledger rules edit [FILE]
 
 Permission: generate --write is the ONLY way this module writes a
@@ -22,10 +22,10 @@ import sys
 from pathlib import Path
 
 from .core.atomic import atomic_write
-from .core.config import load_config
-from .core.errors import AledgerError, guard, set_verbose, timed
+from .core.errors import (AledgerError, extract_verbose, guard,
+                          is_verbose, set_verbose)
 from .core.logging import redact
-from .core.paths import data_root, household_root, journal_file
+from .core.paths import data_root, organization_root, journal_file
 from .journal import parse_file
 from .rules import rules_from_history
 
@@ -35,42 +35,50 @@ LEARNED_RULES_NAME = "learned.rules"
 DEFAULT_RULES_NAME = "prosperity.rules"
 
 
-def _household(args) -> str:
-    return args.household or load_config()["households"]["default"]
+def _organization(args) -> str:
+    from .org import resolve_organization
+    return resolve_organization(args)
 
 
 def _rules_files() -> list[Path]:
-    base = data_root() / "households"
+    base = data_root() / "organizations"
     if not base.is_dir():
         return []
     return sorted(base.glob("*/rules/*.rules"))
 
 
-def _resolve_rules_file(name: str | None, household: str) -> Path | None:
-    """Resolve a rules file: explicit path, <household>/<name>, or a
-    bare name searched in the household's (then every household's)
-    rules dir. No name -> the household's default rules file."""
+def _resolve_rules_file(name: str | None, organization: str) -> Path | None:
+    """Resolve a rules file: explicit path, <organization>/<name>, or a
+    bare name searched in the organization's (then every organization's)
+    rules dir. No name -> the organization's default rules file."""
     if name:
         p = Path(name)
         if p.is_file():
             return p
-        cand = data_root() / "households" / name
+        cand = data_root() / "organizations" / name
         if cand.is_file():
             return cand
-        dirs = [household_root(household) / "rules"]
-        dirs += [d for d in (data_root() / "households").glob("*/rules")
+        dirs = [organization_root(organization) / "rules"]
+        dirs += [d for d in (data_root() / "organizations").glob("*/rules")
                  if d.is_dir() and d != dirs[0]]
         hits = [d / name for d in dirs if (d / name).is_file()]
         if len(hits) == 1:
             return hits[0]
         if len(hits) > 1:
-            raise AledgerError(
-                "ambiguous-rules",
-                f"ambiguous rules file {name!r}: "
-                + ", ".join(str(h) for h in hits))
+            print(f"ambiguous rules file {name!r}:", file=sys.stderr)
+            for h in hits:
+                print(f"  {h}", file=sys.stderr)
         return None
-    default = household_root(household) / "rules" / DEFAULT_RULES_NAME
+    default = organization_root(organization) / "rules" / DEFAULT_RULES_NAME
     return default if default.is_file() else None
+
+
+def _print_available() -> None:
+    files = _rules_files()
+    if files:
+        print("available rules files:", file=sys.stderr)
+        for f in files:
+            print(f"  {f.parent.parent.name}/{f.name}", file=sys.stderr)
 
 
 def _cmd_list(args) -> int:
@@ -84,19 +92,24 @@ def _cmd_list(args) -> int:
 
 
 def _cmd_show(args) -> int:
-    path = _resolve_rules_file(args.file, _household(args))
+    path = _resolve_rules_file(args.file, _organization(args))
     if path is None:
-        raise AledgerError(
-            "no-rules",
-            f"no rules file found for {args.file!r}" if args.file
-            else "no rules file found for this household")
+        _print_available()
+        raise AledgerError("no-rules",
+                           f"no rules file found for {args.file!r}")
     print(path.read_text(encoding="utf-8"), end="")
     return 0
 
 
 def _cmd_generate(args) -> int:
-    household = _household(args)
-    path = journal_file(household)
+    organization = _organization(args)
+    if args.write:
+        from .org import require_writable
+        try:
+            require_writable(organization)
+        except ValueError as exc:
+            raise AledgerError("archived", redact(str(exc))) from exc
+    path = journal_file(organization)
     if not path.is_file():
         raise AledgerError("no-journal", f"no journal at {path}")
     # Learns from main.journal only; included files are not followed.
@@ -104,7 +117,7 @@ def _cmd_generate(args) -> int:
     if not args.write:
         print(text, end="")
         return 0
-    out = household_root(household) / "rules" / LEARNED_RULES_NAME
+    out = organization_root(organization) / "rules" / LEARNED_RULES_NAME
     out.parent.mkdir(parents=True, exist_ok=True)
     atomic_write(out, text)
     print(f"wrote {out}")
@@ -112,12 +125,11 @@ def _cmd_generate(args) -> int:
 
 
 def _cmd_edit(args) -> int:
-    path = _resolve_rules_file(args.file, _household(args))
+    path = _resolve_rules_file(args.file, _organization(args))
     if path is None:
-        raise AledgerError(
-            "no-rules",
-            f"no rules file found for {args.file!r}" if args.file
-            else "no rules file found for this household")
+        _print_available()
+        raise AledgerError("no-rules",
+                           f"no rules file found for {args.file!r}")
     editor = os.environ.get("EDITOR", "").strip()
     if not editor:
         if not sys.stdin.isatty():
@@ -128,43 +140,48 @@ def _cmd_edit(args) -> int:
     try:
         return subprocess.run(shlex.split(editor) + [str(path)]).returncode
     except OSError as exc:
-        raise AledgerError("editor",
-                           f"cannot run editor {editor!r}: "
-                           f"{redact(str(exc))} (rules file: {path})"
-                           ) from exc
+        raise AledgerError(
+            "editor",
+            f"cannot run editor {editor!r}: {redact(str(exc))} "
+            f"(rules file: {path})") from exc
 
 
 def _build_parser() -> argparse.ArgumentParser:
+    from .org import add_organization_argument
     p = argparse.ArgumentParser(prog="aledger rules")
-    p.add_argument("-v", "--verbose", action="store_true",
-                   help="verbose output (also ALEDGER_VERBOSE=1)")
+    p.add_argument("--verbose", action="store_true",
+                   help="show deprecation notes for --household")
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("list", help="list rules files per household")
+    sub.add_parser("list", help="list rules files per organization")
     show = sub.add_parser("show", help="print a rules file")
     show.add_argument("file", nargs="?")
-    show.add_argument("--household")
+    add_organization_argument(show)
     gen = sub.add_parser(
         "generate", help="learn rules from journal history")
     gen.add_argument("--from-journal", action="store_true", required=True)
-    gen.add_argument("--household")
+    add_organization_argument(gen)
     gen.add_argument("--write", action="store_true",
                      help="write learned.rules (default: print to stdout)")
     edit = sub.add_parser("edit", help="open a rules file in $EDITOR")
     edit.add_argument("file", nargs="?")
-    edit.add_argument("--household")
+    add_organization_argument(edit)
     return p
 
 
 @guard
 def main(argv: list[str] | None = None) -> int:
     """Entry point for `aledger rules ...`. Returns a process exit code."""
-    args = _build_parser().parse_args(argv)
-    if args.verbose:
+    if argv is None:
+        argv = sys.argv[1:]
+    _v, argv = extract_verbose(list(argv))
+    if _v:
         set_verbose(True)
+    args = _build_parser().parse_args(argv)
+    if is_verbose():
+        args.verbose = True
     dispatch = {"list": _cmd_list, "show": _cmd_show,
                 "generate": _cmd_generate, "edit": _cmd_edit}
-    with timed(f"rules {args.cmd}"):
-        return dispatch[args.cmd](args)
+    return dispatch[args.cmd](args)
 
 
 if __name__ == "__main__":

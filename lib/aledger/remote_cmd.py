@@ -19,31 +19,29 @@ import argparse
 import sys
 from decimal import Decimal
 
-from .core.errors import guard, is_verbose, set_verbose, timed, vlog
+from .core.errors import guard
 from .core.logging import safe_url
-from .remote import RemoteClient, mask_token
+from .remote import RemoteClient, RemoteError, mask_token
 
 __all__ = ["main", "build_parser"]
 
-# RemoteError carries its own code (remote-auth / remote-forbidden /
-# remote-unreachable / remote-error); the @guard on main() reports it
-# as `aledger: <code>: <message> (hint: ...)` — no per-command prints.
+def _org(args) -> str | None:
+    from .org import resolve_organization
+    return resolve_organization(args) if (
+        getattr(args, "organization", None)
+        or getattr(args, "household", None)) else None
 
 
 def _cmd_import(args) -> int:
-    result = _client(args).import_csv(args.file, args.household)
+    result = _client(args).import_csv(args.file, _org(args))
     print(f"remote import: {result.get('imported')} imported "
-          f"into {result.get('household')}")
+          f"into {result.get('organization')}")
     print(f"  archived to: {result.get('archived_to')}")
     return 0
 
 
 def _client(args) -> RemoteClient:
-    client = RemoteClient(base_url=args.url, token=args.token)
-    if is_verbose():
-        vlog(f"remote: url={safe_url(client.base_url)} "
-             f"token: {mask_token(client.token)}")
-    return client
+    return RemoteClient(base_url=args.url, token=args.token)
 
 
 def _cmd_status(args) -> int:
@@ -51,15 +49,15 @@ def _cmd_status(args) -> int:
     health = client.health()
     print(f"remote: ok — {health.get('status', 'ok')}")
     print(f"  url:        {safe_url(client.base_url)}")
-    print(f"  household:  {health.get('household')}")
+    print(f"  organization:  {health.get('organization')}")
     print(f"  txns:       {health.get('transactions')}")
     print(f"  token:      {mask_token(client.token)}")
     return 0
 
 
 def _cmd_balance(args) -> int:
-    result = _client(args).balance(args.household)
-    print(f"balances ({result.get('household')}):")
+    result = _client(args).balance(_org(args))
+    print(f"balances ({result.get('organization')}):")
     for account, by_cur in sorted(result.get("balances", {}).items()):
         for commodity, total in sorted(by_cur.items()):
             assert isinstance(total, Decimal)
@@ -68,8 +66,8 @@ def _cmd_balance(args) -> int:
 
 
 def _cmd_transactions(args) -> int:
-    result = _client(args).transactions(args.limit, args.household)
-    print(f"transactions ({result.get('household')}), newest first:")
+    result = _client(args).transactions(args.limit, _org(args))
+    print(f"transactions ({result.get('organization')}), newest first:")
     for txn in result.get("transactions", []):
         for posting in txn["postings"]:
             amount = posting["amount"]
@@ -81,29 +79,80 @@ def _cmd_transactions(args) -> int:
     return 0
 
 
-def _cmd_households(args) -> int:
-    rows = _client(args).households()
+def _cmd_organizations(args) -> int:
+    rows = _client(args).organizations()
     if not rows:
-        print("(no households accessible with this token)")
+        print("(no organizations accessible with this token)")
         return 0
     for row in rows:
-        print(f"  {row['household']} ({row['role']})")
+        flag = " [archived]" if row.get("archived") else ""
+        print(f"  {row['organization']} ({row['role']}){flag}")
+    return 0
+
+
+def _cmd_organizations_alias(args) -> int:
+    # Deprecated alias for `remote organizations` (pre-rename name).
+    if getattr(args, "verbose", False):
+        print("deprecated: `aledger remote households` is deprecated; "
+              "use `aledger remote organizations` instead", file=sys.stderr)
+    return _cmd_organizations(args)
+
+
+def _cmd_org_show(args) -> int:
+    row = _client(args).organization(args.id)
+    print(f"{row['id']}  {row.get('name') or ''}  "
+          f"[{'archived' if row.get('archived') else 'active'}]")
+    print(f"  created: {row.get('created_at') or '(unknown)'}")
+    if row.get("archived_at"):
+        print(f"  archived: {row['archived_at']}")
+    if row.get("notes"):
+        print(f"  notes: {row['notes']}")
+    return 0
+
+
+def _cmd_org_create(args) -> int:
+    row = _client(args).create_organization(
+        args.id, name=args.name, description=args.description)
+    print(f"created organization {row['id']!r} ({row.get('name')})")
+    return 0
+
+
+def _cmd_org_archive(args) -> int:
+    return _cmd_org_action(args, "archive")
+
+
+def _cmd_org_restore(args) -> int:
+    return _cmd_org_action(args, "restore")
+
+
+def _cmd_org_action(args, action: str) -> int:
+    row = getattr(_client(args), f"{action}_organization")(args.id)
+    print(f"{action}d organization {row['id']!r}")
+    return 0
+
+
+def _cmd_org_delete(args) -> int:
+    row = _client(args).delete_organization(args.id)
+    print(f"deleted organization {row['id']!r}")
+    print(f"  trashed to: {row.get('trashed_to')}")
     return 0
 
 
 def _cmd_check(args) -> int:
     result = _client(args).check()
     n_accounts = len(result.get("balances", {}))
-    print(f"remote check: OK — {result['household']}: "
+    print(f"remote check: OK — {result['organization']}: "
           f"{result['transactions']} transactions, "
           f"{n_accounts} accounts with balances")
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
+    from .org import add_organization_argument
     p = argparse.ArgumentParser(prog="aledger remote")
-    p.add_argument("-v", "--verbose", action="store_true",
-                   help="verbose output (also ALEDGER_VERBOSE=1)")
+    p.add_argument("--verbose", action="store_true",
+                   help="show deprecation notes for --household / "
+                        "`remote households`")
     p.add_argument("--url", help="server base URL (default: ALEDGER_URL "
                    "or http://127.0.0.1:8080)")
     p.add_argument("--token", help="Bearer token (default: "
@@ -111,28 +160,51 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status").set_defaults(fn=_cmd_status)
     bal = sub.add_parser("balance")
-    bal.add_argument("--household")
+    add_organization_argument(bal)
     bal.set_defaults(fn=_cmd_balance)
     txn = sub.add_parser("transactions")
     txn.add_argument("--limit", type=int, default=20)
-    txn.add_argument("--household")
+    add_organization_argument(txn)
     txn.set_defaults(fn=_cmd_transactions)
-    sub.add_parser("households").set_defaults(fn=_cmd_households)
+    sub.add_parser("organizations").set_defaults(fn=_cmd_organizations)
+    sub.add_parser("households").set_defaults(fn=_cmd_organizations_alias)
+    org_show = sub.add_parser("organization")
+    org_show.add_argument("id")
+    org_show.set_defaults(fn=_cmd_org_show)
+    org_create = sub.add_parser("org-create")
+    org_create.add_argument("id")
+    org_create.add_argument("--name")
+    org_create.add_argument("--description")
+    org_create.set_defaults(fn=_cmd_org_create)
+    org_archive = sub.add_parser("org-archive")
+    org_archive.add_argument("id")
+    org_archive.set_defaults(fn=_cmd_org_archive)
+    org_restore = sub.add_parser("org-restore")
+    org_restore.add_argument("id")
+    org_restore.set_defaults(fn=_cmd_org_restore)
+    org_delete = sub.add_parser("org-delete")
+    org_delete.add_argument("id")
+    org_delete.set_defaults(fn=_cmd_org_delete)
     sub.add_parser("check").set_defaults(fn=_cmd_check)
     imp = sub.add_parser("import")
     imp.add_argument("file")
-    imp.add_argument("--household")
+    add_organization_argument(imp)
     imp.set_defaults(fn=_cmd_import)
     return p
 
 
 @guard
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-    if args.verbose:
+    from .core.errors import extract_verbose, is_verbose, set_verbose
+    if argv is None:
+        argv = sys.argv[1:]
+    _v, argv = extract_verbose(list(argv))
+    if _v:
         set_verbose(True)
-    with timed(f"remote {args.cmd}"):
-        return args.fn(args)
+    args = build_parser().parse_args(argv)
+    if is_verbose():
+        args.verbose = True
+    return args.fn(args)
 
 
 if __name__ == "__main__":

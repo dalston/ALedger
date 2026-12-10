@@ -6,7 +6,7 @@
 
 ## What This Project Is
 
-A **household accounting toolkit** built on [hledger](https://hledger.org) (plain-text double-entry bookkeeping). All financial data lives in human-readable `.journal` text files — there is no database. The Python toolkit `hl` extends hledger with:
+A **organization accounting toolkit** built on [hledger](https://hledger.org) (plain-text double-entry bookkeeping). All financial data lives in human-readable `.journal` text files — there is no database. The Python toolkit `hl` extends hledger with:
 
 - **3 interactive TUI tools** (curses-based)
 - **16 CLI processing tools**
@@ -203,7 +203,7 @@ expenses
   ├── gifts
   ├── education (courses)
   ├── legal
-  ├── household (postage)
+  ├── organization (postage)
   ├── allowance (ashley, david)
   ├── fees (bank)
   ├── cash

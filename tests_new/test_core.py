@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 
 from aledger.core.money import Money, parse_money
-from aledger.core.paths import (data_root, household_root,
-                                is_valid_household_id)
+from aledger.core.paths import (data_root, organization_root,
+                                is_valid_organization_id)
 
 
 def test_money_is_decimal_not_float():
@@ -32,17 +32,17 @@ def test_parse_money_variants():
         parse_money("not-money")
 
 
-def test_household_id_validation():
-    assert is_valid_household_id("household-1")
-    assert not is_valid_household_id("../etc")
-    assert not is_valid_household_id("/etc/passwd")
-    assert not is_valid_household_id("a b")
-    assert not is_valid_household_id("")
+def test_organization_id_validation():
+    assert is_valid_organization_id("organization-1")
+    assert not is_valid_organization_id("../etc")
+    assert not is_valid_organization_id("/etc/passwd")
+    assert not is_valid_organization_id("a b")
+    assert not is_valid_organization_id("")
 
 
-def test_household_root_blocks_traversal():
+def test_organization_root_blocks_traversal():
     with pytest.raises(ValueError):
-        household_root("../escape")
+        organization_root("../escape")
 
 
 def test_data_root_env(monkeypatch, tmp_path):

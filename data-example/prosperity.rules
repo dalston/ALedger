@@ -63,7 +63,7 @@ if EXAMPLEVILLE DENTAL|EXAMPLE FAMILY CLINIC
 if NETFLIX|SPOTIFY|AMAZON PRIME|DISNEY|ICLOUD|EXAMPLE GYM
  account2 expenses:subscriptions
 
-# --- giving / household / travel ---
+# --- giving / organization / travel ---
 if WOODCREEK CHURCH|EXAMPLE CHARITY
  account2 expenses:giving
 if HOME DEPOT|TARGET|AMAZON.COM

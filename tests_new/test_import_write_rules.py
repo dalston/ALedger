@@ -8,7 +8,7 @@ Synthetic data only.
 from pathlib import Path
 
 from aledger import rules_cmd
-from aledger.core.paths import ensure_household, journal_file
+from aledger.core.paths import ensure_organization, journal_file
 from aledger.csv_import import import_csv
 from aledger.journal import parse_file
 from aledger.rules import (generate_rules_text, learn_rules, parse_rules,
@@ -168,28 +168,28 @@ def test_generate_rules_text_header_and_counts():
         "expenses:food:grocery"
 
 
-def _household(tmp_path, monkeypatch):
+def _organization(tmp_path, monkeypatch):
     monkeypatch.setenv("ALEDGER_DATA", str(tmp_path))
-    ensure_household("household-1")
-    journal = journal_file("household-1")
+    ensure_organization("organization-1")
+    journal = journal_file("organization-1")
     journal.write_text(JOURNAL_TEXT, encoding="utf-8")
     return journal
 
 
 def test_rules_generate_prints_without_write(tmp_path, monkeypatch, capsys):
-    _household(tmp_path, monkeypatch)
+    _organization(tmp_path, monkeypatch)
     rc = rules_cmd.main(["generate", "--from-journal",
-                         "--household", "household-1"])
+                         "--organization", "organization-1"])
     assert rc == 0
     out = capsys.readouterr().out
     assert "if WALMART SUPERCENTER" in out
     assert "account2 expenses:food:grocery" in out
-    learned = tmp_path / "households" / "household-1" / "rules" \
+    learned = tmp_path / "organizations" / "organization-1" / "rules" \
         / "learned.rules"
     assert not learned.exists()  # no --write, no file
     # With --write, the file is written and re-parses.
     rc = rules_cmd.main(["generate", "--from-journal",
-                         "--household", "household-1", "--write"])
+                         "--organization", "organization-1", "--write"])
     assert rc == 0
     assert learned.is_file()
     assert parse_rules(learned.read_text()).match("SHELL #77412") == \
@@ -197,23 +197,23 @@ def test_rules_generate_prints_without_write(tmp_path, monkeypatch, capsys):
 
 
 def test_rules_list_and_show(tmp_path, monkeypatch, capsys):
-    _household(tmp_path, monkeypatch)
+    _organization(tmp_path, monkeypatch)
     rules_cmd.main(["generate", "--from-journal",
-                    "--household", "household-1", "--write"])
+                    "--organization", "organization-1", "--write"])
     assert rules_cmd.main(["list"]) == 0
-    assert "household-1/learned.rules" in capsys.readouterr().out
+    assert "organization-1/learned.rules" in capsys.readouterr().out
     assert rules_cmd.main(["show", "learned.rules",
-                           "--household", "household-1"]) == 0
+                           "--organization", "organization-1"]) == 0
     assert "if WALMART SUPERCENTER" in capsys.readouterr().out
 
 
 def test_rules_edit_without_editor_non_tty(tmp_path, monkeypatch, capsys):
-    _household(tmp_path, monkeypatch)
+    _organization(tmp_path, monkeypatch)
     rules_cmd.main(["generate", "--from-journal",
-                    "--household", "household-1", "--write"])
+                    "--organization", "organization-1", "--write"])
     monkeypatch.delenv("EDITOR", raising=False)
     # pytest stdin is not a TTY: edit must print the path, not hang.
     rc = rules_cmd.main(["edit", "learned.rules",
-                         "--household", "household-1"])
+                         "--organization", "organization-1"])
     assert rc == 0
     assert "learned.rules" in capsys.readouterr().out

@@ -1,12 +1,38 @@
-"""multipart — minimal multipart/form-data parser (stdlib only)."""
+"""web.util — shared helpers: balances + multipart parsing."""
 from __future__ import annotations
 
-__all__ = ["parse_multipart"]
+from ..core.paths import journal_file
+from ..journal import parse_file
+
+__all__ = ["balances", "parse_multipart"]
+
+
+def balances(organization: str, account_prefix: str = ""
+             ) -> dict[str, dict[str, str]]:
+    """Balances per account AND commodity. Never sums across commodities
+    (a USD + BTC + ILS account has three separate balances)."""
+    path = journal_file(organization)
+    if not path.is_file():
+        return {}
+    from decimal import Decimal
+    sums: dict[tuple[str, str], Decimal] = {}
+    for txn in parse_file(path):
+        for p in txn.postings:
+            if p.money is None:
+                continue
+            if account_prefix and not p.account.startswith(account_prefix):
+                continue
+            key = (p.account, p.money.commodity)
+            sums[key] = sums.get(key, Decimal(0)) + p.money.amount
+    out: dict[str, dict[str, str]] = {}
+    for (account, commodity), total in sorted(sums.items()):
+        out.setdefault(account, {})[commodity] = str(total)
+    return out
 
 
 def parse_multipart(body: bytes, boundary: bytes
                     ) -> tuple[dict[str, str], dict[str, tuple[str, bytes]]]:
-    """Parse multipart/form-data.
+    """Minimal multipart/form-data parser (stdlib only).
 
     Returns (fields, files): fields[name] = text value,
     files[name] = (filename, content bytes)."""

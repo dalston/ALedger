@@ -34,7 +34,7 @@ Record Mode reduces it to a single 5-minute guided walkthrough with zero
 CSS knowledge required.
 
 It also enables **per-institution config files** — each bank/account pair
-gets its own YAML file under `etc/{institution}/`, supporting households
+gets its own YAML file under `etc/{institution}/`, supporting organizations
 with accounts at multiple banks without selector collisions in a single
 monolithic config block.
 
@@ -404,7 +404,7 @@ This requires a small extension to `load_bank_config()`: if the
 `download:` block contains a `config:` key, delegate to loading that
 file instead. This is the only change to the existing config loader.
 
-Alternatively, for single-bank households, Record Mode can write directly
+Alternatively, for single-bank organizations, Record Mode can write directly
 to the `download:` block in `etc/import.yaml` (if `--output-config` is
 not specified and `--institution`/`--account` are not provided). The user
 is prompted to choose:
@@ -793,7 +793,7 @@ These should be resolved during implementation:
 **Medium.** Record Mode is a usability enhancement — the current manual
 selector discovery works but is painful. It does not block any other
 feature. However, it significantly lowers the barrier for multi-bank
-households and new users.
+organizations and new users.
 
 ### Prerequisites
 

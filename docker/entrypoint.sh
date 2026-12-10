@@ -35,7 +35,7 @@ if [ "$(id -u)" = "0" ] && [ -d "$DATA" ]; then
     groupmod -g "$GID_WANT" aledger 2>/dev/null || true
   fi
   mkdir -p "$DATA/config" "$DATA/logs" "$DATA/metrics" "$DATA/cache" \
-    "$DATA/households"
+    "$DATA/organizations"
   # chown only if needed — cheap check, avoids touching every file
   # on every restart when ownership is already right.
   OWNER="$(stat -c '%u:%g' "$DATA" 2>/dev/null || echo "?")"

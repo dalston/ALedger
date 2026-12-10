@@ -44,13 +44,13 @@ def test_quickstart_and_import_write_via_cli(tmp_path, monkeypatch, capsys):
     shutil.copy(EXAMPLE_CSV, csv)
     assert cli_main(["quickstart", str(csv), "--yes"]) == 0
     # Preview only: journal still empty.
-    assert parse_file(tmp_path / "households" / "household-1"
+    assert parse_file(tmp_path / "organizations" / "organization-1"
                       / "journal" / "main.journal") == []
     assert cli_main(["import", str(csv), "--write"]) == 0
-    assert len(parse_file(tmp_path / "households" / "household-1"
+    assert len(parse_file(tmp_path / "organizations" / "organization-1"
                          / "journal" / "main.journal")) == 25
     assert not csv.exists()  # archived to imported/
-    assert list((tmp_path / "households" / "household-1"
+    assert list((tmp_path / "organizations" / "organization-1"
                  / "imported").glob("*.csv"))
 
 
@@ -62,22 +62,22 @@ def test_import_preview_and_learn_rules_via_cli(tmp_path, monkeypatch,
     shutil.copy(REPO / "data-example" / "prosperity-2026-02.csv", csv)
     # Preview: nothing written.
     assert cli_main(["import", str(csv)]) == 0
-    assert len(parse_file(tmp_path / "households" / "household-1"
+    assert len(parse_file(tmp_path / "organizations" / "organization-1"
                          / "journal" / "main.journal")) == 164
     # --learn-rules on the Feb file alone learns nothing new: only 3
     # rows are not duplicates, so no merchant is seen 2+ times.
     assert cli_main(["import", str(csv), "--write"]) == 0
-    learned = (tmp_path / "households" / "household-1" / "rules"
+    learned = (tmp_path / "organizations" / "organization-1" / "rules"
                / "learned.rules")
     assert not learned.is_file()
-    # On a fresh household the Jan file has repeated merchants, so
+    # On a fresh organization the Jan file has repeated merchants, so
     # --learn-rules writes learned.rules.
-    assert cli_main(["init", "--empty", "--household", "household-2"]) == 0
+    assert cli_main(["init", "--empty", "--organization", "organization-2"]) == 0
     jan = tmp_path / "jan.csv"
     shutil.copy(EXAMPLE_CSV, jan)
-    assert cli_main(["import", str(jan), "--household", "household-2",
+    assert cli_main(["import", str(jan), "--organization", "organization-2",
                      "--write", "--learn-rules"]) == 0
-    learned2 = (tmp_path / "households" / "household-2" / "rules"
+    learned2 = (tmp_path / "organizations" / "organization-2" / "rules"
                 / "learned.rules")
     assert learned2.is_file()
     assert "if " in learned2.read_text()

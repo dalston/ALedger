@@ -54,6 +54,8 @@ ERROR_CODES: dict[str, tuple[str, int]] = {
                  "`2026-01-01`", 2),
     "bad-config": ("check $ALEDGER_DATA/config/aledger.yaml", 1),
     "bad-household": ("use a slug id: letters, digits, `-`, `_`", 2),
+    "bad-organization": ("use a slug id: letters, digits, `-`, `_`", 2),
+    "archived": ("restore it first: `aledger org restore <id>`", 1),
     "bad-input": ("check the reported value and retry", 1),
     "not-found": ("check the path exists", 1),
     "init-exists": ("re-run with `--force` to overwrite", 1),
@@ -66,7 +68,7 @@ ERROR_CODES: dict[str, tuple[str, int]] = {
     "remote-unreachable": ("start the server: `docker compose up`", 1),
     "remote-auth": ("check ALEDGER_WEB_TOKEN or "
                     "$ALEDGER_DATA/config/.web-token", 1),
-    "remote-forbidden": ("the token user may not access that household", 1),
+    "remote-forbidden": ("the token user may not access that organization", 1),
     "remote-error": ("check the server log and retry", 1),
     "ollama": ("start Ollama: `ollama serve`", 1),
     "ollama-model": ("pull the model: `ollama pull <model>`", 1),

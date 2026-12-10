@@ -23,11 +23,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-__all__ = ["SUBPACKAGES", "doctor_report", "main"]
+__all__ = ["SUBPACKAGES", "doctor_report", "main",
+           "report_missing_package"]
 
 SUBPACKAGES = ("core", "journal", "csv_import", "rules", "categorize",
                "budget", "forecast", "ai", "auth", "currency",
-               "plugins", "systemd", "web")
+               "plugins", "systemd", "web", "org")
 
 
 def _spec_origin(name: str) -> str | None:
@@ -142,3 +143,39 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def report_missing_package(exc: Exception) -> None:
+    """Actionable error when an `aledger` subpackage cannot be imported.
+
+    Happens on a partial checkout (e.g. lib/aledger/rules/ was never
+    committed because .gitignore hid it). Prints where the `aledger`
+    package actually came from so the fix is obvious.
+    """
+    try:
+        import aledger as _pkg
+        pkg_file = getattr(_pkg, "__file__", None) or "not found"
+    except Exception:
+        pkg_file = "not found"
+    provider = "(none)"
+    if pkg_file != "not found":
+        target = Path(pkg_file).resolve()
+        for entry in sys.path:
+            if not entry:
+                continue
+            cand = Path(entry) / "aledger" / "__init__.py"
+            if cand.exists() and cand.resolve() == target:
+                provider = entry
+                break
+    print(f"aledger: cannot import subpackage: {exc}", file=sys.stderr)
+    print(f"aledger package: {pkg_file}", file=sys.stderr)
+    print(f"PYTHONPATH: {os.environ.get('PYTHONPATH', '(unset)')}",
+          file=sys.stderr)
+    print(f"sys.path entry that supplied it: {provider}", file=sys.stderr)
+    print("hint: this usually means the checkout is missing a package "
+          "directory (e.g. lib/aledger/rules/). Fix:", file=sys.stderr)
+    print("  git fetch origin && git checkout "
+          "overhaul/vibe-coding-architecture && git pull",
+          file=sys.stderr)
+    print("  ls lib/aledger/rules/", file=sys.stderr)
+    print("  git ls-files lib/aledger/rules/", file=sys.stderr)

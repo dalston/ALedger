@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "aledger"
 version = "0.2.0"
-description = "Household accounting system built on hledger (plaintext journals)"
+description = "Organization accounting system built on hledger (plaintext journals)"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 dependencies = [

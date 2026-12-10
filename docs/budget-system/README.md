@@ -1,6 +1,6 @@
-# Household Budget System
+# Organization Budget System
 
-A plain-text household accounting system built on [hledger](https://hledger.org) and the `hl` command-line toolkit. Every dollar is tracked in human-readable text files — no database, no cloud service, no vendor lock-in.
+A plain-text organization accounting system built on [hledger](https://hledger.org) and the `hl` command-line toolkit. Every dollar is tracked in human-readable text files — no database, no cloud service, no vendor lock-in.
 
 ---
 

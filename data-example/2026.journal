@@ -1,5 +1,5 @@
 ; ALedger example data -- SYNTHETIC, no real people or accounts.
-; Household of 5, suburb of Exampleville, TX. Full-time income $175,000/yr.
+; Organization of 5, suburb of Exampleville, TX. Full-time income $175,000/yr.
 ; Period: 2026-01-01 to 2026-06-30. Van + car. Checking: Prosperity Bank x0000.
 ; Regenerate with: python3 generate_data_example.py --out <dir>
 commodity $1,000.00

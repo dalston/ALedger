@@ -2,7 +2,7 @@
 # aledger — wrapper: run locally, or install/uninstall the systemd service.
 # Usage:
 #   bin/aledger                    # run web server (local, foreground)
-#   bin/aledger status|doctor|check|import FILE|categorize DESC|web|households
+#   bin/aledger status|doctor|check|import FILE|categorize DESC|web|organizations
 #   bin/aledger --install          # systemd user unit (NOT enabled on boot)
 #   bin/aledger --install --system # systemd system unit (needs root)
 #   bin/aledger --uninstall

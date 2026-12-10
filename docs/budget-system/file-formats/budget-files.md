@@ -133,7 +133,7 @@ While `~ monthly` is the most common, hledger supports:
 | `~ yearly` | Every year |
 | `~ every 2 months` | Custom interval |
 
-For household budgeting, `~ monthly` is almost always what you want.
+For organization budgeting, `~ monthly` is almost always what you want.
 
 ---
 

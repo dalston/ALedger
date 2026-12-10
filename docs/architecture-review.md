@@ -1,4 +1,4 @@
-# Architecture Review — Household Ledger
+# Architecture Review — Organization Ledger
 
 **Date:** 2026-04-28
 **Scope:** All of `lib/hl/` (84 modules, ~60k LOC), `bin/hl`, `tests/` (88 files, 3,741 passing tests), `docs/`, config files.
@@ -32,7 +32,7 @@
 | **Categorization rules grow unbounded.** ~200 rules in one file, no review/expiry workflow. | `rules/prosperity-checking-x0697.rules`. | Medium — rules drift, conflicts, dead rules. |
 | **No "savings goals" / sinking funds** — only current-month budgets. | Budget files are flat monthly. | Medium — common home-accounting need. |
 | **No net-worth / balance-sheet view** in web UI beyond raw `hledger bal`. | `hl_web_templates.py` lacks NW dashboard. | Low. |
-| **Workflow scheduler exists but is undocumented in user guide.** | `hl_workflow_scheduler.py` 349 lines, no entry in `household-budget-guide.md`. | Low — discoverability. |
+| **Workflow scheduler exists but is undocumented in user guide.** | `hl_workflow_scheduler.py` 349 lines, no entry in `organization-budget-guide.md`. | Low — discoverability. |
 | **No mobile capture.** PWA-style web is responsive (Improvement 47) but no quick-add UI for cash receipts. | No `/quick-add` route. | Medium — manual cash entry friction. |
 | **Backups are local-only.** `hl backup` rotates locally; no cloud sync hook. | `hl_backup.py`. | Medium — single-disk failure loses everything. |
 | **No anomaly / fraud surfacing.** Imports succeed silently even on 10× normal grocery charge. | No anomaly detector. | Medium — fraud detection is a primary home-accounting use case. |

@@ -2,15 +2,15 @@
 coordinator; this module owns the subcommand, not the top dispatch.
 
 Purpose: generate a budget from actuals, and show budgeted vs actual.
-Inputs: household journal under $ALEDGER_DATA, fuzzy date references.
+Inputs: organization journal under $ALEDGER_DATA, fuzzy date references.
 Outputs: budget text on stdout (or a file with --write); a table.
 Invariants:
   - Never edits the main journal; --write only touches
-    households/<id>/journal/budget-<period>.journal (with a .bak
+    organizations/<id>/journal/budget-<period>.journal (with a .bak
     backup of any existing file).
   - Money is Decimal; no float.
-  - Missing journal -> `aledger: no-journal: ...` + the init/quickstart
-    hint, exit code 1. Bad dates -> `aledger: bad-date: ...`, exit 2.
+  - Missing journal -> "No journal data found" + the init/quickstart
+    hint, exit code 1.
 """
 from __future__ import annotations
 
@@ -21,26 +21,37 @@ from datetime import date
 
 from .budget import (PERIODS, budget_from_actuals, recommend_period,
                      show_budget, write_budget_file)
-from .core.config import load_config
-from .core.errors import AledgerError, guard, set_verbose, timed
+from .core.errors import (AledgerError, guard, is_verbose,
+                              set_verbose, timed)
 from .core.fuzzy_dates import parse_fuzzy_range
 from .core.logging import redact
-from .core.paths import household_root, journal_file
+from .core.paths import organization_root, journal_file
 from .journal import parse_file
 
 __all__ = ["main"]
 
-def _household(args) -> str:
-    cfg = load_config()
-    return args.household or cfg["households"]["default"]
+_NO_JOURNAL_HINT = ("No journal data found\n"
+                    "Get started with: aledger init --example\n"
+                    "  or import a bank CSV: aledger quickstart FILE.csv")
+
+
+def _organization(args) -> str:
+    from .org import resolve_organization
+    return resolve_organization(args)
 
 
 def _cmd_init(args) -> int:
+    if args.write:
+        from .org import require_writable
+        try:
+            require_writable(_organization(args))
+        except ValueError as exc:
+            raise AledgerError("archived", redact(str(exc))) from exc
     try:
         start, end = parse_fuzzy_range(args.from_date, args.to_date)
     except ValueError as exc:
         raise AledgerError("bad-date", redact(str(exc))) from exc
-    path = journal_file(_household(args))
+    path = journal_file(_organization(args))
     if not path.is_file():
         raise AledgerError("no-journal", f"no journal at {path}")
     txns = parse_file(path)
@@ -51,7 +62,7 @@ def _cmd_init(args) -> int:
     if not args.write:
         print(text, end="")
         return 0
-    out = household_root(_household(args)) / "journal" \
+    out = organization_root(_organization(args)) / "journal" \
         / f"budget-{period}.journal"
     if out.is_file():
         shutil.copy2(out, out.with_suffix(out.suffix + ".bak"))
@@ -62,7 +73,7 @@ def _cmd_init(args) -> int:
 
 
 def _cmd_show(args) -> int:
-    path = journal_file(_household(args))
+    path = journal_file(_organization(args))
     if not path.is_file():
         raise AledgerError("no-journal", f"no journal at {path}")
     month = args.month
@@ -74,7 +85,7 @@ def _cmd_show(args) -> int:
     except ValueError as exc:
         raise AledgerError("bad-date", redact(str(exc))) from exc
     if result["budget_path"] is None:
-        print(f"No budget file found for household {_household(args)}.")
+        print(f"No budget file found for organization {_organization(args)}.")
         print("Generate one with:")
         print("  aledger budget init --from \"last 6 months\" "
               "--to today --period auto --write")
@@ -92,9 +103,10 @@ def _cmd_show(args) -> int:
 
 
 def _build_parser() -> argparse.ArgumentParser:
+    from .org import add_organization_argument
     p = argparse.ArgumentParser(prog="aledger budget")
-    p.add_argument("-v", "--verbose", action="store_true",
-                   help="verbose output (also ALEDGER_VERBOSE=1)")
+    p.add_argument("--verbose", action="store_true",
+                   help="show deprecation notes for --household")
     sub = p.add_subparsers(dest="cmd", required=True)
     init = sub.add_parser("init", help="generate a budget from actuals")
     init.add_argument("--from", dest="from_date", required=True,
@@ -103,27 +115,31 @@ def _build_parser() -> argparse.ArgumentParser:
                       help="fuzzy end date, e.g. 'today'")
     init.add_argument("--period", default="auto",
                       choices=[*PERIODS, "auto"])
-    init.add_argument("--household")
+    add_organization_argument(init)
     init.add_argument("--write", action="store_true",
-                      help="write households/<id>/journal/"
+                      help="write organizations/<id>/journal/"
                            "budget-<period>.journal (default: stdout)")
     show = sub.add_parser("show", help="budgeted vs actual for a month")
     show.add_argument("--month", help="YYYY-MM (default: current month)")
-    show.add_argument("--household")
+    add_organization_argument(show)
     return p
 
 
 @guard
 def main(argv: list[str] | None = None) -> int:
     """Entry point for `aledger budget ...`. Returns an exit code."""
-    args = _build_parser().parse_args(argv)
-    if args.verbose:
+    from .core.errors import extract_verbose
+    if argv is None:
+        argv = sys.argv[1:]
+    _v, argv = extract_verbose(list(argv))
+    if _v:
         set_verbose(True)
+    args = _build_parser().parse_args(argv)
+    if is_verbose():
+        args.verbose = True
     if args.cmd == "init":
-        with timed("budget init"):
-            return _cmd_init(args)
-    with timed("budget show"):
-        return _cmd_show(args)
+        return _cmd_init(args)
+    return _cmd_show(args)
 
 
 if __name__ == "__main__":

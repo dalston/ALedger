@@ -1,11 +1,11 @@
-# ALedger Example Data — Synthetic Household, Jan–Jun 2026
+# ALedger Example Data — Synthetic Organization, Jan–Jun 2026
 
 **All data in this folder is synthetic.** No real people, employers,
 merchants, accounts, or transactions. Names like "Example Corp",
 "Exampleville", and "Prosperity Bank Checking x0000" are invented for
 testing. Do not use any of it as real financial data.
 
-The household: 5 people in a suburb of Exampleville, TX, with a van and
+The organization: 5 people in a suburb of Exampleville, TX, with a van and
 a car. Full-time income $175,000/yr ($14,583.33/mo gross). Mortgage
 $2,000/mo. Period: 2026-01-01 to 2026-06-30.
 
@@ -13,7 +13,7 @@ $2,000/mo. Period: 2026-01-01 to 2026-06-30.
 
 | File | What it is |
 |---|---|
-| `2026.journal` | Main hledger journal, 164 transactions, 732 lines. Salary (gross + separate tax / Social Security / Medicare / 401k / health-premium postings), mortgage, groceries, utilities, fuel + maintenance for van and car, insurance, kids activities/education, health, dining, subscriptions, giving, household, one family trip (March), and a $2,000/mo transfer to savings. Opening balances via `equity:opening-balances`. |
+| `2026.journal` | Main hledger journal, 164 transactions, 732 lines. Salary (gross + separate tax / Social Security / Medicare / 401k / health-premium postings), mortgage, groceries, utilities, fuel + maintenance for van and car, insurance, kids activities/education, health, dining, subscriptions, giving, organization, one family trip (March), and a $2,000/mo transfer to savings. Opening balances via `equity:opening-balances`. |
 | `prosperity-2026-01.csv` … `prosperity-2026-06.csv` | Prosperity Bank checking exports, one per month. Fields exactly: `date,description,check_number,amount,balance,order,category`; dates `%m/%d/%Y`. Every row matches a checking posting in `2026.journal` (same date, description, and amount). The `balance` column is a running balance starting from the $8,500 opening checking balance and continuing across months. The opening-balances transaction itself is not a CSV row. |
 | `prosperity.rules` | hledger CSV rules for the Prosperity exports: column mapping, date format, and merchant → account rules (Walmart/Costco/Kroger → `expenses:food:grocery`, Shell/Chevron → `expenses:auto:fuel`, payroll → `income:salary`, etc.). Note: the rules cannot tell van fuel from car fuel by merchant alone, so fuel imports to the parent `expenses:auto:fuel`. The CSV `category` column is informational; the account is derived from the description. |
 | `budget-2026.journal` | Monthly periodic budget (`~ monthly`) for the main expense categories plus 401k, deductions, and the $2,000 savings transfer. Budgeted monthly expenses $6,229.43, vs. actual checking expenses averaging ~$6,001/mo (March is higher because of the trip). |

@@ -75,6 +75,8 @@ ERROR_CODES: dict[str, tuple[str, int]] = {
     "web-token": ("fix ownership: `sudo chown -R $(id -u):$(id -g) "
                   "$ALEDGER_DATA`, or set ALEDGER_WEB_TOKEN", 1),
     "io-error": ("check the path exists and is writable", 1),
+    "no-tty": ("use the headless flag (--list / --print / --dry-run)", 1),
+    "no-curses": ("use the headless flag (--list / --print / --dry-run)", 1),
     "broken-install": ("run `git fetch origin && git checkout "
                        "overhaul/vibe-coding-architecture && git pull`", 1),
     "internal": ("re-run with `--verbose` and report the traceback", 1),

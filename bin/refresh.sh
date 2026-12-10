@@ -10,12 +10,21 @@
 #   bin/refresh.sh --down          # `docker compose down` first
 #   bin/refresh.sh --no-cache      # docker build --no-cache
 #   bin/refresh.sh --logs          # with -d: follow logs after up
+#   bin/refresh.sh --diagnose      # docker/web status only, no rebuild
 # Env: PYTHON (default python3), ALEDGER_DATA (default $HOME/.aledger).
 # systemd unit is installed, NOT enabled on boot. Data is never touched.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+echo "refresh.sh: starting (args: $*)"
+cd "$(dirname "$0")/.." || { echo "refresh.sh: FAILED: cannot cd to repo root" >&2; exit 1; }
+echo "refresh.sh: repo: $PWD"
+
+# Every early exit prints WHERE it failed — a silent exit must be
+# impossible. (The ERR trap does not fire for commands guarded by
+# `if`/`||`, which print their own failure line instead.)
+trap 'echo "refresh.sh: FAILED at line $LINENO while running: $BASH_COMMAND" >&2' ERR
 
 RUN_TESTS=1 RUN_INSTALL=1 RUN_DOCKER=1 DETACH=0 DOWN=0 NO_CACHE=0 LOGS=0
+DIAGNOSE=0
 for arg in "$@"; do case "$arg" in
   -d|--detach) DETACH=1 ;;
   --tests-only) RUN_INSTALL=0; RUN_DOCKER=0 ;;
@@ -26,12 +35,59 @@ for arg in "$@"; do case "$arg" in
   --down) DOWN=1 ;;
   --no-cache) NO_CACHE=1 ;;
   --logs) LOGS=1 ;;
+  --diagnose) DIAGNOSE=1 ;;
   -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
   *) echo "refresh.sh: unknown option '$arg' (try --help)" >&2; exit 2 ;;
 esac; done
 
 step() { echo; echo "==> $*"; }
 need() { command -v "$1" >/dev/null 2>&1 || { echo "refresh.sh: missing '$1'" >&2; exit 1; }; }
+
+diagnose() {
+  step "diagnose: docker + web status (no rebuild)"
+  need docker
+  echo "--- docker compose ps ---"
+  docker compose ps || echo "refresh.sh: 'docker compose ps' failed (see above)"
+  echo "--- docker ps (aledger container) ---"
+  docker ps --filter name=aledger \
+    --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}' \
+    || echo "refresh.sh: 'docker ps' failed"
+  echo "--- container logs (last 50) ---"
+  docker compose logs --tail 50 aledger 2>&1 \
+    || docker logs --tail 50 aledger 2>&1 \
+    || echo "refresh.sh: no container logs available (is the container running?)"
+  echo "--- listener on host :8080 ---"
+  if command -v ss >/dev/null 2>&1; then
+    ss -ltnp '( sport = :8080 )' || echo "refresh.sh: nothing listening on :8080"
+  elif command -v lsof >/dev/null 2>&1; then
+    lsof -i :8080 || echo "refresh.sh: nothing listening on :8080"
+  else
+    echo "refresh.sh: no ss/lsof available to check :8080"
+  fi
+  echo "--- curl -v http://127.0.0.1:8080/api/health ---"
+  curl -sv --max-time 5 \
+    "http://127.0.0.1:8080/api/health?household=household-1" \
+    || echo "refresh.sh: health curl failed (see above)"
+  echo "--- curl / with token (token itself is never printed) ---"
+  TOKEN="${ALEDGER_WEB_TOKEN:-}"
+  if [ -z "$TOKEN" ]; then
+    TOKEN_FILE="${ALEDGER_DATA:-$HOME/.aledger}/config/.web-token"
+    [ -f "$TOKEN_FILE" ] && TOKEN="$(cat "$TOKEN_FILE")"
+  fi
+  if [ -n "$TOKEN" ]; then
+    curl -s -o /dev/null -w "GET / -> HTTP %{http_code}\n" --max-time 5 \
+      -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:8080/" \
+      || echo "refresh.sh: token curl to / failed (see above)"
+  else
+    echo "refresh.sh: no token found (ALEDGER_WEB_TOKEN unset and no .web-token file); skipping token curl"
+  fi
+  echo "refresh.sh: diagnose done."
+}
+
+if [ "$DIAGNOSE" = 1 ]; then
+  diagnose
+  exit 0
+fi
 
 if [ "$RUN_TESTS" = 1 ]; then
   need "${PYTHON:-python3}"
@@ -57,6 +113,25 @@ if [ "$RUN_DOCKER" = 1 ]; then
     step "4/4 up: docker compose up --build -d"
     docker compose up --build -d
     echo "web: http://127.0.0.1:8080"
+    step "status: docker compose ps + last 20 log lines"
+    docker compose ps || echo "refresh.sh: 'docker compose ps' failed (see above)"
+    docker compose logs --tail 20 aledger \
+      || echo "refresh.sh: could not read container logs (see above)"
+    step "health check: polling /api/health (up to 15s)"
+    HEALTH_OK=0
+    for _ in $(seq 1 15); do
+      if curl -fsS --max-time 2 \
+          "http://127.0.0.1:8080/api/health?household=household-1" >/dev/null 2>&1; then
+        HEALTH_OK=1
+        break
+      fi
+      sleep 1
+    done
+    if [ "$HEALTH_OK" = 1 ]; then
+      echo "refresh.sh: /api/health OK"
+    else
+      echo "refresh.sh: WARNING: /api/health did not answer within 15s — run: bin/refresh.sh --diagnose" >&2
+    fi
     [ "$LOGS" = 1 ] && docker compose logs -f
   else
     step "4/4 up: docker compose up --build (foreground, Ctrl-C to stop)"

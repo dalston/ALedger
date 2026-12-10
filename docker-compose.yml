@@ -14,6 +14,10 @@ services:
     container_name: aledger
     environment:
       ALEDGER_DATA: /data
+      # Bind all interfaces INSIDE the container (see Dockerfile):
+      # the host mapping below still restricts exposure to localhost.
+      ALEDGER_IN_DOCKER: "1"
+      ALEDGER_WEB_HOST: 0.0.0.0
       # Host uid/gid, so the entrypoint can chown /data to match the
       # host user. Without this a root-owned or non-1000 $ALEDGER_DATA
       # crashes the container with PermissionError on /data/config.

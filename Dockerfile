@@ -28,8 +28,17 @@ RUN pip install --no-cache-dir -e . \
 # that was the /data/config PermissionError crash on first boot.)
 ENTRYPOINT ["/app/entrypoint.sh"]
 ENV ALEDGER_DATA=/data
+# Bind all interfaces INSIDE the container: Docker port-mapping forwards
+# to the container's eth0, not its loopback, so the 127.0.0.1 default
+# resets proxied connections (curl (56) Recv failure). Host exposure is
+# still limited by the -p mapping (127.0.0.1:8080:8080 in compose).
+ENV ALEDGER_IN_DOCKER=1
+ENV ALEDGER_WEB_HOST=0.0.0.0
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8080
+# NOTE: ?household=... is the current param. A parallel slice is
+# renaming household -> organization; update this to ?organization=...
+# when that lands (health itself never depends on the journal existing).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health?household=household-1', timeout=3)" || exit 1
 CMD ["aledger", "web"]

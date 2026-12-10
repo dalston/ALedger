@@ -16,6 +16,14 @@ DATA="${ALEDGER_DATA:-/data}"
 UID_WANT="${ALEDGER_UID:-1000}"
 GID_WANT="${ALEDGER_GID:-1000}"
 
+# Container web bind: listen on all interfaces so Docker port-mapping
+# (which forwards to the container eth0, not loopback) can reach the
+# server. Host exposure is still limited by the -p mapping
+# (127.0.0.1:8080:8080). An explicit ALEDGER_WEB_HOST wins.
+export ALEDGER_IN_DOCKER=1
+: "${ALEDGER_WEB_HOST:=0.0.0.0}"
+export ALEDGER_WEB_HOST
+
 # Only fix ownership when we are root and /data exists and is a directory.
 if [ "$(id -u)" = "0" ] && [ -d "$DATA" ]; then
   # Match the container user's uid/gid to the host user's, so volume

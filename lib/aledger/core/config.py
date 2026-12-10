@@ -3,6 +3,11 @@
 Purpose: resolve global + per-household config, with env overrides.
 Inputs: $ALEDGER_DATA/config/aledger.yaml (YAML, optional),
   env ALEDGER_* (see ENV_OVERRIDES).
+  ALEDGER_IN_DOCKER=1 (set by docker/entrypoint.sh) defaults the web
+  host to 0.0.0.0 — Docker port-mapping forwards to the container's
+  eth0, not its loopback, so a 127.0.0.1 bind inside the container
+  resets proxied connections. A config-file web.host or an explicit
+  ALEDGER_WEB_HOST still wins over the container default.
 Outputs: dict with keys: data_root, web {host, port, token},
   ollama {endpoint, model, fallback_model, enabled, timeout},
   currency {default, rates_source}, households {default}.
@@ -64,6 +69,11 @@ def load_config(root: Path | None = None) -> dict[str, Any]:
     on a missing/unreadable file — logs via return value 'errors'."""
     cfg: dict[str, Any] = _deep_merge(DEFAULTS, {})
     errors: list[str] = []
+    # Container default (before the config file, so the file still
+    # wins): bind all interfaces when running inside Docker.
+    if os.environ.get("ALEDGER_IN_DOCKER", "").strip().lower() \
+            in ("1", "true", "yes"):
+        cfg["web"]["host"] = "0.0.0.0"
     path = config_file(root)
     if path.is_file():
         try:

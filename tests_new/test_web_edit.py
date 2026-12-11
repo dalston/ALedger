@@ -291,38 +291,61 @@ def _dashboard(srv):
     return raw.decode("utf-8")
 
 
+def _page(srv, path):
+    code, _, raw = _req(srv, "GET", path, user="owner",
+                        headers={"Accept": "text/html"})
+    assert code == 200
+    return raw.decode("utf-8")
+
+
 def test_dashboard_has_edit_forms_actions_and_calendar(tmp_path):
+    """Parity shell: Quick Entry panel, rename, recategorize on
+    Transactions, calendar page, static assets (no CDN)."""
     srv = _serve(tmp_path)
     try:
         html = _dashboard(srv)
-        # Add-entry form: date/description/account/amount/tag.
-        assert 'id="add-entry-form"' in html
-        for field in ("date", "description", "account", "amount",
-                      "tag"):
-            assert f'name="{field}"' in html
-        # Rename + recategorize preview/confirm.
+        # Quick Entry slide-over (original POC workflow).
+        assert 'id="entry-panel"' in html
+        assert 'id="entry-form"' in html
+        for field in ("entry-date", "entry-desc", "entry-amount",
+                      "entry-category", "entry-from", "entry-note"):
+            assert f'id="{field}"' in html
+        assert "Save &amp; Continue" in html
+        # Rename category + undo in the detail pane.
         assert 'id="rename-category-form"' in html
-        assert 'id="recategorize-preview"' in html
-        assert 'id="recategorize-confirm"' in html
+        assert 'id="undo-btn"' in html
         assert 'id="edit-status"' in html
-        # Per-transaction edit/tag/undo, addressed by journal index.
-        for action in ("edit", "tag", "undo"):
+        # Per-transaction edit/tag/delete, addressed by journal index.
+        for action in ("edit", "tag", "delete"):
             assert f'data-action="{action}"' in html
         assert 'data-index="5"' in html
         assert "household" in html  # tag shown in the table
-        # Calendar grid for the latest month, with prev/next.
-        assert 'id="calendar"' in html
-        assert 'data-month="2026-02"' in html
-        assert "February 2026" in html
-        assert 'id="calendar-prev"' in html
-        assert 'id="calendar-next"' in html
-        # JS calls the APIs; no CDN / external script or stylesheet.
+        # Recategorize preview/confirm lives on Transactions.
+        txns = _page(srv, "/transactions")
+        assert 'id="recategorize-preview"' in txns
+        assert 'id="recategorize-confirm"' in txns
+        # Calendar is its own page, latest month, prev/next.
+        cal = _page(srv, "/calendar")
+        assert 'id="calendar-grid"' in cal
+        assert 'data-month="2026-02"' in cal
+        assert "February 2026" in cal
+        assert 'id="calendar-prev"' in cal
+        assert 'id="calendar-next"' in cal
+        # JS/CSS are local static assets; APIs referenced there.
+        assert '<link rel="stylesheet" href="/static/themes.css' in html
+        assert '<script src="/static/app.js' in html
+        assert "http://" not in html.replace(
+            "http://www.w3.org", "")
+        js = ""
+        for asset in ("/static/app.js", "/static/interact.js",
+                      "/static/entry.js"):
+            code, _, raw = _req(srv, "GET", asset)
+            assert code == 200
+            js += raw.decode("utf-8")
         for path in ("/api/entry", "/api/recategorize",
-                     "/api/categories/rename", "/api/calendar"):
-            assert path in html
-        assert "<script src" not in html and "<link" not in html
-        # Current org first in the switcher (JS reads its value as
-        # the org id even though the display name differs).
+                     "/api/categories/rename"):
+            assert path in js
+        # Current org first in the switcher.
         assert html.index('value="organization-1"') < \
             html.index('value="organization-2"')
     finally:
@@ -337,7 +360,13 @@ def test_dashboard_escapes_xss_everywhere(tmp_path):
         assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
         # JS never injects data via innerHTML.
         assert "innerHTML" not in html
-        assert "textContent" in html
+        for asset in ("/static/app.js", "/static/interact.js",
+                      "/static/entry.js"):
+            code, _, raw = _req(srv, "GET", asset)
+            assert code == 200
+            js = raw.decode("utf-8")
+            assert "innerHTML" not in js
+        assert "textContent" in js
     finally:
         srv.shutdown()
 

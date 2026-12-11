@@ -1,0 +1,36 @@
+/* Original POC themes (hl_themes.WEB_THEMES), reimplemented.
+   dark = default :root; light/slate via :root.light / :root.slate.
+   Aliases at the end keep older component var names working. */
+:root{
+  --bg:#1e1e2e;--bg-surface:#252536;--bg-raised:#2d2d44;
+  --fg:#cdd6f4;--fg-dim:#6c7086;--fg-muted:#9399b2;
+  --border:#45475a;--status-bg:#cdd6f4;--status-fg:#1e1e2e;
+  --cursor-bg:#f9e2af;--cursor-fg:#1e1e2e;
+  --green:#a6e3a1;--red:#f38ba8;--cyan:#89dceb;--blue:#89b4fa;
+  --yellow:#f9e2af;--magenta:#cba6f7;--orange:#fab387;--teal:#94e2d5;
+  --font-mono:'JetBrains Mono','Fira Code','Cascadia Code','SF Mono',
+    'Consolas',monospace;
+  --font-sans:'Inter',-apple-system,'Segoe UI',system-ui,sans-serif;
+  --radius:6px;--radius-lg:10px;--transition:150ms ease;
+}
+:root.light{
+  --bg:#f5f5f5;--bg-surface:#ffffff;--bg-raised:#e8e8ef;
+  --fg:#1e1e2e;--fg-dim:#6c7086;--fg-muted:#585b70;
+  --border:#ccd0da;--status-bg:#1e1e2e;--status-fg:#cdd6f4;
+  --cursor-bg:#df8e1d;--cursor-fg:#ffffff;
+  --green:#40a02b;--red:#d20f39;--cyan:#179299;--blue:#1e66f5;
+  --yellow:#df8e1d;--magenta:#8839ef;--orange:#fe640b;--teal:#179299;
+}
+:root.slate{
+  --bg:#282c34;--bg-surface:#2e3340;--bg-raised:#353b48;
+  --fg:#abb2bf;--fg-dim:#636d83;--fg-muted:#848b98;
+  --border:#3e4452;--status-bg:#abb2bf;--status-fg:#282c34;
+  --cursor-bg:#e5c07b;--cursor-fg:#282c34;
+  --green:#98c379;--red:#e06c75;--cyan:#56b6c2;--blue:#61afef;
+  --yellow:#e5c07b;--magenta:#c678dd;--orange:#d19a66;--teal:#56b6c2;
+}
+:root,:root.light,:root.slate{
+  --accent:var(--blue);--accent-fg:var(--bg);--muted:var(--fg-muted);
+  --card:var(--bg-surface);--bar:var(--bg-raised);
+  --bg-hover:var(--bg-raised);--bg-selected:var(--bg-raised);
+}

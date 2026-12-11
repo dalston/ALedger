@@ -1,0 +1,140 @@
+"""web.handler_base — shared handler surface (split from handlers).
+
+Auth/ACL/send/json helpers as a mixin; make_handler sets the
+class attributes (acl, token, token_required, verbose,
+single_user, default_org). Route modules duck-type exactly
+these names — do not rename. Token is never logged.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from urllib.parse import parse_qs, urlparse
+
+from ..org import organization_exists
+from .util import token_ok
+
+__all__ = ["HandlerBase"]
+
+
+class HandlerBase:
+    acl = None
+    token = ""
+    token_required = True
+    verbose = False
+    single_user = False
+    default_org = "organization-1"
+
+    def log_message(self, *args):  # suppressed by default
+        if not self.verbose:
+            return
+        # Request line only, query stripped (it can carry account
+        # names); to stderr, never stdout.
+        try:
+            print(f"{args[0].split('?')[0]}", file=sys.stderr)
+        except Exception:
+            pass
+
+    def _org_from(self, qs: dict, headers,
+                  fields: dict | None = None) -> str:
+        """?organization=/X-Organization, else deprecated
+        ?household=/X-Household (note in --verbose only)."""
+        fields = fields or {}
+        org = (fields.get("organization")
+               or qs.get("organization", [None])[0]
+               or headers.get("X-Organization"))
+        if org:
+            return org
+        legacy = (fields.get("household")
+                  or qs.get("household", [None])[0]
+                  or headers.get("X-Household"))
+        if legacy:
+            if self.verbose:
+                print("deprecated: ?household= / X-Household is "
+                      "deprecated; use ?organization= / "
+                      "X-Organization", file=sys.stderr)
+            return legacy
+        return self.default_org
+
+    def _require(self, user: str, organization: str,
+                 action: str) -> None:
+        """ACL check; single-user: local owns every org on disk."""
+        if self.single_user and user == "local" \
+                and organization_exists(organization):
+            return
+        self.acl.require(user, organization, action)
+
+    def _can_create(self, user: str) -> bool:
+        if self.single_user and user == "local":
+            return True
+        return any(role == "owner"
+                   for role in self.acl.grants.get(user, {}).values())
+
+    def _auth(self) -> tuple[str, str] | None:
+        if self.token_required and not token_ok(self.headers,
+                                                 self.token):
+            return None
+        qs = parse_qs(urlparse(self.path).query)
+        organization = self._org_from(qs, self.headers)
+        user = self.headers.get("X-User", "local")
+        return user, organization
+
+    def _send(self, code: int, body: bytes, ctype: str,
+              headers: dict | None = None):
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            for k, v in (headers or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            if body:
+                self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _json(self, code: int, obj) -> None:
+        self._send(code, json.dumps(obj).encode(), "application/json")
+
+    def _read_json(self):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return None, "bad Content-Length"
+        body = self.rfile.read(length) if length else b""
+        if not body:
+            return {}, None
+        try:
+            data = json.loads(body)
+        except (ValueError, TypeError):
+            return None, "body must be JSON"
+        if not isinstance(data, dict):
+            return None, "body must be a JSON object"
+        return data, None
+
+    def _check_token(self) -> bool:
+        if self.token_required and not token_ok(self.headers,
+                                                 self.token):
+            self._json(401, {"error":
+                             "unauthorized: Bearer token required"})
+            return False
+        return True
+
+    def _org_id_from_path(self, parsed) -> list | None:
+        rest = parsed.path[len("/api/organizations/"):]
+        parts = [p for p in rest.split("/") if p]
+        return parts if parts else None
+
+    def _safe(self, verb, fn):
+        try:
+            fn()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as exc:  # never a bare connection reset
+            if self.verbose:
+                print(f"{verb} {self.path.split('?')[0]} -> 500 "
+                      f"({type(exc).__name__})", file=sys.stderr)
+            try:
+                self._json(500, {"error": "internal_error"})
+            except (BrokenPipeError, ConnectionResetError):
+                pass

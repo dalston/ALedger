@@ -69,15 +69,15 @@ def svg_monthly_bars(months: list[dict]) -> str:
         f'font-size="11">{html.escape(str(top))}</text>',
         f'<text x="52" y="{baseline + 4}" text-anchor="end" '
         'font-size="11">0</text>',
-        '<rect x="60" y="8" width="12" height="12" fill="#2563eb"/>'
+        '<rect x="60" y="8" width="12" height="12" fill="var(--green)"/>'
         '<text x="76" y="18" font-size="11">Income</text>',
-        '<rect x="140" y="8" width="12" height="12" fill="#dc2626"/>'
+        '<rect x="140" y="8" width="12" height="12" fill="var(--red)"/>'
         '<text x="156" y="18" font-size="11">Expenses</text>',
     ]
     for i, (label, income, expenses) in enumerate(rows):
         x = 64 + i * 72
         for j, (value, color) in enumerate(
-                ((income, "#2563eb"), (expenses, "#dc2626"))):
+                ((income, "var(--green)"), (expenses, "var(--red)"))):
             bar_h = int(value / scale * plot_h) if value > 0 else 0
             bx = x + j * (bar_w + 4)
             by = baseline - bar_h
@@ -107,7 +107,7 @@ def progress_bar(pct: float) -> str:
     return (
         f'<div class="progress" role="progressbar" '
         f'aria-valuenow="{width_pct:.1f}" aria-valuemin="0" '
-        f'aria-valuemax="100"><div class="progress-fill" '
+        f'aria-valuemax="100"><div class="progress-fill{" over" if float(pct or 0)>1 else ""}" '
         f'style="width:{width_pct:.1f}%"></div></div>'
-        f'<span class="progress-pct">{width_pct:.1f}%</span>'
+        f'<span class="progress-pct">{float(pct or 0)*100:.1f}%</span>'
     )

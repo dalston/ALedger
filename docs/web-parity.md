@@ -1,0 +1,142 @@
+# Web parity — original POC (`main` / `lib/hl/`) vs new `aledger web`
+
+Goal (David, 2026-12-11): adopt all usability + appearance of the
+original proof of concept. Parity first; net-new features and
+usability enhancements come later. Legacy code was read in
+≤50-line slices only — never run, never copied wholesale.
+
+Sources inventoried:
+
+| File | Lines | Role |
+|---|---:|---|
+| `lib/hl/hl_web_templates.py` | 7,355 | SPA HTML/CSS/JS |
+| `lib/hl/hl_web.py` | 1,601 | server + routes |
+| `lib/hl/hl_web_api.py` | 1,292 | API data builders |
+| `lib/hl/hl_themes.py` (web part) | ~110 | `WEB_THEMES` palettes |
+
+## Look and feel (matched)
+
+| Original | New |
+|---|---|
+| Monospace UI, 13px/1.5, JetBrains Mono → Fira Code → Cascadia → SF Mono → Consolas | Same stack (`static/themes.css`) |
+| Dark theme default: bg `#1e1e2e`, surface `#252536`, raised `#2d2d44`, fg `#cdd6f4`, muted `#9399b2`, dim `#6c7086`, border `#45475a` | Exact |
+| Light theme: bg `#f5f5f5`, surface `#fff`, fg `#1e1e2e`, blue `#1e66f5`, green `#40a02b`, red `#d20f39` | Exact |
+| Slate theme: bg `#282c34`, surface `#2e3340`, fg `#abb2bf`, blue `#61afef`, green `#98c379`, red `#e06c75` | Exact |
+| Accents green/red/cyan/blue/yellow/magenta/orange/teal per theme | Exact |
+| Radius 6px / 10px, transition 150ms | Exact |
+| Inverted status header (status-bg/fg), `hl` logo, 6px 16px | Exact, logo `hl ALedger` |
+| Nav order: Dashboards, Budget, Burn-down, Transactions, Calendar, Workflows | Exact, same labels/order, real URLs |
+| Print 🖶 + theme-cycle ☾/☽/◑ buttons in header | Exact |
+| Time-period bar: ◀ period-label range date-inputs ▶, zoom | Yes; period day/week/month/quarter/year/all, offset, explicit begin/end |
+| 3-column shell: Accounts sidebar `clamp(180px,18vw,260px)`, content, detail `clamp(220px,20vw,300px)`, 100vh grid | Exact |
+| Accounts sidebar: header + 🔒/➕/➖, `Filter accounts…`, tree with balances | Yes; click filters by account, expand/collapse, lock toggle |
+| Right detail pane tabs: Details / Statistics / Settings / Agent | Yes, same order |
+| Footer shortcut bar: j/k, /, Enter, g/G, Esc, ?, ⇧arrows, 1–5 views | Yes, 1–6 views (Burn-down added to numbering) |
+| Help overlay `?` with grouped shortcuts | Yes |
+| Toast notifications | Yes (`#toast`, errors red) |
+| Quick Entry slide-over, 420px, receipt drop zone, preview, Save (Ctrl+Enter), Save & Continue | Yes; receipt upload is shell-only (below) |
+| Edit-mode toggle: Read-Only ↔ Editing | Yes; viewer role forced read-only server-side |
+| Global search `Search… (/)` + reset ↺ + filter pills | Yes, on every view |
+| Responsive: detail hides ≤1100px, sidebar hides ≤720px, mobile-open overlays | Yes |
+| Print stylesheet: chrome hidden, tables paginate | Yes |
+| Scrollbar styling, tabular numbers, pos green / neg red | Yes |
+
+## Views and features
+
+Status: ✅ parity · 🟡 partial · ⬜ shell-only (page/section exists,
+clearly marked “Not yet migrated”, never silently omitted).
+
+| Original feature | Status | New location / notes |
+|---|---|---|
+| Dashboards: Overview page, widget grid | ✅ | `/` |
+| Widgets: Bank Account Balances, Summary, Latest Month, Monthly Spending, Top Categories, Top Payees | ✅ | Same default set/order |
+| Multiple dashboard pages, add/delete/rename page | ⬜ | Disabled `+ Dashboard` tab, marked |
+| Widget add/remove/move/configure, chart-type switch, group mode | ⬜ | Marked in Dashboards tab bar |
+| Widget expand/fullscreen, prev/next, export CSV/PNG | 🟡 | Expand (wide) ✅; fullscreen/export ⬜ |
+| Budget vs Actual table + progress | ✅ | `/budget` |
+| Budget forecast toggle, forecast scenarios new/save/delete | ⬜ | Disabled buttons, marked; CLI `aledger forecast` |
+| Budget in-web editing | ⬜ | Disabled, marked; CLI `aledger budget` |
+| Export CSV / Journal | 🟡 | CSV ✅ `GET /api/report`; journal export ⬜ |
+| Burn-down view | ✅ | `/burndown`, per-commodity, pace + remaining |
+| Transactions table, pagination Prev/Next, page info | ✅ | `/transactions`, 50/page |
+| Sort by column | 🟡 | `?sort=date\|description`; header click-sort ⬜ |
+| Search + account filter + filter pills + reset | ✅ | Server-side, in URL (deep-linkable) |
+| Row select, multi-select, bulk edit panel | ✅ | Checkboxes + Bulk Edit in detail pane |
+| Transaction detail panel (read-only + editable) | 🟡 | Details tab ✅; inline field editing via Edit prompts 🟡 |
+| Inline edit in table, category autocomplete | 🟡 | Edit/tag/delete buttons; datalist autocomplete in Quick Entry + rename; table inline edit ⬜ |
+| Recategorize / batch update | ✅ | Preview (dry-run) + explicit confirm |
+| Category rename from sidebar | 🟡 | Rename Category panel in detail pane (journal + rules rewritten) |
+| Tags | ✅ | Shown as pills; add/remove via Tag button |
+| Chart dropdown: bar/pie/line/scatter/heatmap (`cb/cp/cl/cs/ch`) | 🟡 | Bar (Top Categories) ✅; pie/line/scatter/heatmap ⬜ marked |
+| Chart click → selection detail, chart transactions list | ⬜ | — |
+| Calendar month grid, per-day totals, Prev/Today/Next, day select | ✅ | `/calendar`; day → Transactions for that day |
+| Calendar forecast overlay | ⬜ | Disabled button, marked |
+| Statistics detail tab | ✅ | Per-commodity income/expenses/net for period |
+| Settings detail tab: theme select | ✅ | dark/light/slate, persisted `hl-theme` |
+| Settings: AI endpoint/model/timeout, web port, date format, default period, Save/Reset | ⬜ | Marked; edit `$ALEDGER_DATA/config/aledger.yaml` |
+| Agent chat tab: ask, cancel, messages | 🟡 | Ask ✅ `POST /api/agent` (aggregate context, local Ollama); cancel/streaming ⬜ |
+| Workflows list, run, run output | 🟡 | List + Run ✅ (allowlisted, editor/owner, by name only) |
+| Workflow create/edit/delete/toggle/import/export/schedule in web | ⬜ | Disabled buttons, marked; CLI `aledger workflow` |
+| Quick Entry: date/desc/amount/category/from/note, autocomplete, confidence, preview | 🟡 | All fields + datalists + live preview ✅; category confidence ⬜ |
+| Quick Entry receipt drop/browse + OCR | ⬜ | Drop zone shell, marked; CLI `aledger receipt` |
+| Entry undo toast | 🟡 | Undo last entry button ✅; toast-embedded undo ⬜ |
+| Status info in header | ✅ | Org · txn count · journal ok/error |
+| Org switcher | ✅ | Header select (new-code feature, kept) |
+| Keyboard: j/k/↑/↓, g/G, Enter, PgUp/PgDn | 🟡 | j/k/arrows/g/G ✅; PgUp/PgDn ⬜ |
+| Keyboard: `/` search, Esc clear/close, `?` help | ✅ | |
+| Keyboard: 1–5 views | ✅ | 1–6 (Burn-down inserted, original order kept) |
+| Keyboard: h/l month, t today | ✅ | Calendar |
+| Keyboard: ⇧←/→ period, ⇧↑/↓ zoom, K/J zoom | 🟡 | Shift-arrows ✅; K/J ⬜ |
+| Keyboard: chart chords `cb/cp/cl/cs/ch` | ⬜ | Listed in Chart menu only |
+| Browser history / view state restore | 🟡 | Real URLs + query state ✅ (better); SPA history stack n/a |
+| Loading / empty / error states | 🟡 | Empty states ✅; loading spinner ⬜ (server-rendered) |
+| Confirm dialogs (delete, bulk, rename, workflow run) | ✅ | |
+| Tooltips (`title=`) on icon buttons | ✅ | |
+
+## Deliberately NOT resurrected (legacy security flaws)
+
+| Legacy flaw | New behaviour |
+|---|---|
+| Optional web auth, default bind `0.0.0.0:8787` | Token/cookie required, bind `127.0.0.1` (container: host mapping restricts) |
+| Ungated mutating endpoints; edit mode = spoofable header | Token + ACL on every mutation; edit mode is UX only |
+| Web-creatable workflows with `shell=True` | Allowlisted steps only, created via CLI, run by name, editor/owner |
+| Arbitrary filesystem paths in import/config APIs | No path parameters; org-scoped data only |
+| Guessable undo token `basename:line` | Server-side undo stack, write ACL |
+| Sessions never expire, unbounded | Stateless token cookie, HttpOnly + SameSite=Strict |
+| Float money in JS chart totals | Decimal server-side; JS never sums money |
+| Cross-currency balance sums | Per-commodity everywhere, never summed |
+
+## Architecture (new)
+
+```text
+lib/aledger/web/
+  shell.py          page shell (header/period/sidebar/detail/footer)
+  shell_panels.py   help overlay + Quick Entry panel
+  views.py          Dashboards/Budget/Burn-down/Transactions
+  views_extra.py    Calendar/Workflows
+  parity_data.py    data from dashboard_data/tui.logic/reports
+  parity_routes.py  page dispatch + /api/agent|workflows/run|report
+  static_routes.py  whitelist asset serving, ETag + cache headers
+  handler_base.py   auth/ACL/send/json mixin (handlers.py < 300)
+  static/           themes.css layout.css components.css
+                    theme.js app.js interact.js entry.js login.js
+```
+
+- No CDN/framework; works offline. Assets are public (login page
+  needs them) and contain no data; everything else needs
+  token/cookie + ACL. Viewer = read-only, enforced server-side.
+- `--single-user` testing bypass unchanged.
+- Corrupt journal → 500 JSON, never a connection reset.
+- No financial data in logs; all output escaped; JS builds DOM
+  with `textContent`, never markup injection.
+
+## Future work (after parity — do not build in this pass)
+
+1. Dashboard pages + widget editing/config/export/fullscreen.
+2. Quick charts pie/line/scatter/heatmap + chart-click drill-down.
+3. Budget forecast scenarios + in-web budget editing.
+4. Settings save (AI endpoint/model/date format) with owner ACL.
+5. Receipt upload + OCR in Quick Entry; category confidence.
+6. Workflow create/edit/import/export in web (allowlisted steps).
+7. Inline table editing, header click-sort, PgUp/PgDn, K/J zoom.
+8. Agent cancel/streaming; toast-embedded undo.

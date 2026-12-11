@@ -1,0 +1,249 @@
+"""web.shell — original-POC page shell (header/period/sidebar/
+detail/footer/help/entry/toast) shared by every parity page.
+
+Appearance parity with legacy hl_web_templates: inverted status
+header with `hl` logo + Dashboards/Budget/Burn-down/Transactions/
+Calendar/Workflows nav (that order), time-period bar, Accounts
+sidebar tree, right detail pane (Details/Statistics/Settings/
+Agent), shortcut footer, help overlay, Quick Entry slide-over.
+All strings escaped; assets are local /static/* (no CDN).
+"""
+from __future__ import annotations
+
+import html
+from urllib.parse import urlencode
+
+from .shell_panels import HELP_HTML, entry_panel
+
+__all__ = ["esc", "render_page", "NAV", "STATIC_VERSION"]
+
+STATIC_VERSION = "parity1"
+NAV = (("dashboards", "Dashboards", "/"),
+       ("budget", "Budget", "/budget"),
+       ("burndown", "Burn-down", "/burndown"),
+       ("transactions", "Transactions", "/transactions"),
+       ("calendar", "Calendar", "/calendar"),
+       ("workflows", "Workflows", "/workflows"))
+
+
+def esc(value) -> str:
+    return html.escape("" if value is None else str(value), quote=True)
+
+
+def _qs(data: dict, **over) -> str:
+    q = {"organization": data["organization"],
+         "period": data["period"]}
+    if data.get("offset"):
+        q["offset"] = data["offset"]
+    q.update({k: v for k, v in over.items() if v not in ("", None)})
+    return "?" + urlencode(q)
+
+
+def _header(data: dict, active: str) -> str:
+    nav = "".join(
+        f'<a class="nav-btn{" active" if key == active else ""}" '
+        f'data-view="{key}" href="{path}{_qs(data)}">{label}</a>'
+        for key, label, path in NAV)
+    options = "".join(
+        f'<option value="{esc(o)}"'
+        f'{" selected" if o == data["organization"] else ""}>'
+        f'{esc(o)}</option>' for o in data["organizations"])
+    status = (f'{esc(data["org_display"])} · '
+              f'{data["txn_count"]} transactions · journal: '
+              f'{"ok" if data["journal_ok"] else "error"}')
+    return f"""<header id="header">
+<span class="logo">hl <small>ALedger</small></span>
+<nav class="nav">{nav}</nav>
+<span class="status-info" id="status-info">{status}</span>
+<select id="org-switcher" aria-label="Organization">{options}</select>
+<button class="nav-btn print-hide" id="print-btn" type="button"
+ title="Print / Save as PDF">🖶</button>
+<button class="nav-btn" id="theme-toggle" type="button"
+ title="Cycle color theme">☾</button>
+</header>"""
+
+
+def _period_bar(data: dict, active: str, can_write: bool) -> str:
+    path = dict((k, p) for k, _l, p in NAV)[active]
+    periods = "".join(
+        f'<button type="button" data-period="{p}">{p}</button>'
+        for p in ("day", "week", "month", "quarter", "year", "all"))
+    edit = ('<button class="edit-mode-btn" id="edit-mode-btn" '
+            'type="button" title="Toggle edit mode">Read-Only</button>'
+            if can_write else
+            '<span class="badge" title="Viewer role">Read-Only</span>')
+    return f"""<div id="time-period-bar" class="time-period-bar">
+<span class="tp-nav"><a class="tp-btn" title="Previous period (Shift+←)"
+ href="{path}{_qs(data, offset=data['offset'] - 1)}">◀</a></span>
+<span class="tp-period-wrap">
+<button class="tp-label" id="tp-label" type="button"
+ title="Click to change period">{esc(data['period'])}</button>
+<span class="tp-period-select" id="tp-period-select">{periods}</span>
+</span>
+<span class="tp-range" id="tp-range">{esc(data['period_label'])}</span>
+<form class="tp-date-group" method="get" action="{path}">
+<input type="hidden" name="organization"
+ value="{esc(data['organization'])}">
+<input class="tp-date-input" type="text" name="begin"
+ placeholder="YYYY-MM-DD" title="Begin date" autocomplete="off"
+ value="{esc(data['begin'])}">
+<span>–</span>
+<input class="tp-date-input" type="text" name="end"
+ placeholder="YYYY-MM-DD" title="End date" autocomplete="off"
+ value="{esc(data['end'])}">
+<button class="tp-btn" type="submit">Go</button></form>
+<span class="tp-nav">
+<a class="tp-btn" title="Next period (Shift+→)"
+ href="{path}{_qs(data, offset=data['offset'] + 1)}">▶</a></span>
+<button class="tp-btn" id="entry-open" type="button"
+ title="Quick Entry (n)">+ Entry</button>
+{edit}</div>"""
+
+
+def _sidebar(data: dict, active: str) -> str:
+    path = dict((k, p) for k, _l, p in NAV)[active]
+    rows = []
+    for row in data["account_rows"]:
+        selected = " selected" if \
+            row["name"] == data["account_filter"] else ""
+        top = " top" if row["depth"] == 0 else ""
+        toggle = "▾" if row["has_children"] else "·"
+        href = f"{path}{_qs(data, account=row['name'])}"
+        rows.append(
+            f'<a class="acct-row{top}{selected}" '
+            f'data-account="{esc(row["name"])}" '
+            f'style="padding-left:{6 + row["depth"] * 14}px" '
+            f'href="{href}" title="{esc(row["name"])}">'
+            f'<span class="toggle">{toggle}</span>'
+            f'<span class="name">{esc(row["label"])}</span>'
+            f'<span class="bal">{esc(row["balances"])}</span></a>')
+    return f"""<aside id="sidebar">
+<div class="sidebar-header"><span>Accounts</span>
+<span class="sidebar-ctrl-icons">
+<button id="btn-tree-lock" type="button"
+ title="Lock/unlock category tree">🔒</button>
+<button id="btn-expand-all" type="button"
+ title="Expand all categories">➕</button>
+<button id="btn-collapse-one" type="button"
+ title="Collapse one level">➖</button></span></div>
+<div class="sidebar-search">
+<input type="text" id="acct-search" placeholder="Filter accounts…"
+ aria-label="Filter accounts"></div>
+<div id="account-list">{''.join(rows) or
+ '<div class="empty">No accounts yet</div>'}</div></aside>"""
+
+
+def _detail(data: dict, can_write: bool) -> str:
+    stats = "".join(
+        f'<div class="detail-panel"><div class="detail-panel-header">'
+        f'{esc(s["commodity"])}</div><div class="detail-panel-body">'
+        f'<dl class="kv"><dt>Income</dt><dd class="amount-pos">'
+        f'{esc(s["income"])}</dd><dt>Expenses</dt>'
+        f'<dd class="amount-neg">{esc(s["expenses"])}</dd>'
+        f'<dt>Net</dt><dd>{esc(s["net"])}</dd>'
+        f'<dt>Transactions</dt><dd>{s["transactions"]}</dd></dl>'
+        f'</div></div>' for s in data["stats"]) or \
+        '<div class="empty">No statistics for this period</div>'
+    return f"""<aside id="detail">
+<div class="detail-tabs" role="tablist">
+<button class="detail-tab active" data-detail-tab="details"
+ type="button"><span class="tab-label">Details</span></button>
+<button class="detail-tab" data-detail-tab="stats"
+ type="button"><span class="tab-label">Statistics</span></button>
+<button class="detail-tab" data-detail-tab="settings"
+ type="button"><span class="tab-label">Settings</span></button>
+<button class="detail-tab" data-detail-tab="agent"
+ type="button"><span class="tab-label">Agent</span></button>
+</div>
+<div class="detail-body">
+<section data-detail-panel="details">
+<div class="detail-panel"><div class="detail-panel-header">
+Transaction Details</div><div class="detail-panel-body"
+ id="panel-txn-details-body">
+<p class="empty">Select a transaction</p></div></div>
+<div class="detail-panel"><div class="detail-panel-header">
+Bulk Edit</div><div class="detail-panel-body">
+<p>Select transactions, then recategorize:</p>
+<label class="field"><span>Account</span>
+<input id="bulk-account" list="entry-cat-list" autocomplete="off">
+</label>
+<button id="bulk-apply" type="button"
+ {"disabled" if not can_write else ""}>Apply to selected</button>
+</div></div>
+<div class="detail-panel"><div class="detail-panel-header">
+Rename Category</div><div class="detail-panel-body">
+<form id="rename-category-form">
+<label class="field"><span>Old account</span>
+<input name="old" list="entry-cat-list" autocomplete="off"
+ required></label>
+<label class="field"><span>New account</span>
+<input name="new" autocomplete="off" required></label>
+<button type="submit" {"disabled" if not can_write else ""}>
+Rename</button></form>
+<button id="undo-btn" type="button"
+ {"disabled" if not can_write else ""}>Undo last entry</button>
+</div></div></section>
+<section data-detail-panel="stats" hidden>{stats}</section>
+<section data-detail-panel="settings" hidden>
+<label class="field"><span>Color Theme</span>
+<select id="cfg-theme"><option value="dark">dark</option>
+<option value="light">light</option>
+<option value="slate">slate</option></select></label>
+<p>Switch between dark, light, and slate color themes.</p>
+<p class="not-migrated">Not yet migrated: saving AI endpoint /
+model / date-format settings from the web (edit
+$ALEDGER_DATA/config/aledger.yaml).</p>
+<form method="post" action="/logout">
+<button type="submit">Log out</button></form></section>
+<section data-detail-panel="agent" hidden>
+<div id="agent-messages"></div>
+<label class="field"><span>Ask the AI agent</span>
+<textarea id="agent-input" rows="3"
+ placeholder="Ask the AI agent..."></textarea></label>
+<button id="agent-submit" class="btn-primary" type="button">
+Ask</button>
+<p>Aggregate context only; local Ollama; optional.</p>
+</section></div></aside>"""
+
+
+def render_page(data: dict, active: str, title: str, content: str,
+                can_write: bool = False) -> str:
+    """Full parity page: shell + view content."""
+    v = STATIC_VERSION
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hl — {esc(title)} · {esc(data['org_display'])}</title>
+<link rel="stylesheet" href="/static/themes.css?v={v}">
+<link rel="stylesheet" href="/static/layout.css?v={v}">
+<link rel="stylesheet" href="/static/components.css?v={v}">
+<script src="/static/theme.js?v={v}"></script></head>
+<body data-view="{esc(active)}"
+ data-organization="{esc(data['organization'])}"
+ data-can-write="{'1' if can_write else '0'}">
+<div id="app">
+{_header(data, active)}
+{_period_bar(data, active, can_write)}
+<div id="main">
+{_sidebar(data, active)}
+<section id="content">{content}</section>
+{_detail(data, can_write)}
+</div>
+<footer id="footer">
+<span><kbd>j</kbd><kbd>k</kbd> navigate</span>
+<span><kbd>/</kbd> search</span>
+<span><kbd>Enter</kbd> select</span>
+<span><kbd>g</kbd><kbd>G</kbd> top/bottom</span>
+<span><kbd>Esc</kbd> clear</span>
+<span><kbd>?</kbd> help</span>
+<span><kbd>⇧</kbd><kbd>↑↓←→</kbd> period</span>
+<span><kbd>1</kbd>–<kbd>6</kbd> views</span>
+<span id="edit-status" role="status"></span>
+</footer></div>
+{HELP_HTML}
+{entry_panel(data)}
+<div id="toast" role="status"></div>
+<script src="/static/app.js?v={v}" defer></script>
+<script src="/static/interact.js?v={v}" defer></script>
+<script src="/static/entry.js?v={v}" defer></script>
+</body></html>"""

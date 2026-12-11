@@ -1,0 +1,59 @@
+"""web.static_routes — whitelist static asset serving.
+
+Assets contain no data/secrets, so they are served before auth
+(the login page needs its CSS/JS). User input is never joined
+to a filesystem path: only the fixed whitelist below resolves.
+ETag + Cache-Control; If-None-Match -> 304.
+"""
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+__all__ = ["handle_static", "STATIC_FILES"]
+
+_DIR = Path(__file__).parent / "static"
+STATIC_FILES = {
+    "/static/themes.css": ("themes.css", "text/css; charset=utf-8"),
+    "/static/layout.css": ("layout.css", "text/css; charset=utf-8"),
+    "/static/components.css": (
+        "components.css", "text/css; charset=utf-8"),
+    "/static/theme.js": ("theme.js",
+                         "text/javascript; charset=utf-8"),
+    "/static/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/static/entry.js": ("entry.js",
+                         "text/javascript; charset=utf-8"),
+    "/static/interact.js": ("interact.js",
+                            "text/javascript; charset=utf-8"),
+    "/static/login.js": ("login.js",
+                         "text/javascript; charset=utf-8"),
+}
+_cache: dict[str, tuple[bytes, str]] = {}
+
+
+def _load(name: str) -> tuple[bytes, str]:
+    if name not in _cache:
+        body = (_DIR / name).read_bytes()
+        etag = '"' + hashlib.sha256(body).hexdigest()[:16] + '"'
+        _cache[name] = (body, etag)
+    return _cache[name]
+
+
+def handle_static(handler, parsed) -> bool:
+    """True when the path was a static-asset request."""
+    entry = STATIC_FILES.get(parsed.path)
+    if entry is None:
+        if parsed.path.startswith("/static/"):
+            handler._json(404, {"error": "not found"})
+            return True
+        return False
+    name, ctype = entry
+    body, etag = _load(name)
+    headers = {"ETag": etag,
+               "Cache-Control": "public, max-age=86400",
+               "X-Content-Type-Options": "nosniff"}
+    if handler.headers.get("If-None-Match") == etag:
+        handler._send(304, b"", ctype, headers)
+        return True
+    handler._send(200, body, ctype, headers)
+    return True

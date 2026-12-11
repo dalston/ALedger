@@ -30,20 +30,30 @@ bin/aledger web                  # web/API on http://127.0.0.1:8080 (token requi
 # Authorization: Bearer <token> and still get 401 JSON without one.
 ```
 
-## Dashboard
+## Web interface (original POC parity)
 
-`GET /` (localhost, Bearer token or login cookie) shows:
+`aledger web` (localhost, Bearer token or login cookie) adopts the
+usability and appearance of the original proof of concept: monospace
+dark/light/slate themes, inverted `hl` header, time-period bar,
+Accounts sidebar tree, detail pane (Details/Statistics/Settings/
+Agent), shortcut footer, help overlay (`?`), Quick Entry slide-over
+(`n`), edit-mode toggle, toasts. Full inventory:
+[docs/web-parity.md](docs/web-parity.md).
 
-- Summary cards: checking, savings, income / expenses / net (latest month in the journal)
-- Balances per account and commodity, collapsible tree (never summed across currencies)
-- Monthly income/expense bar chart (inline SVG)
-- Budget vs actual for the latest month, progress bar per account
-- Recent transactions table (newest first, filterable) and an organization switcher
+Pages (nav order as in the original):
 
-Routes: `GET /` dashboard · `GET /login` sign-in page · `POST /login`
+- `/` Dashboards — Overview widgets: Bank Account Balances, Summary,
+  Latest Month, Monthly Spending, Top Categories, Top Payees
+- `/budget` Budget vs Actual · `/burndown` Burn-down
+- `/transactions` search/account filter, pagination, recategorize
+- `/calendar` month grid · `/workflows` list + run (allowlisted)
+
+Routes: pages above · `GET /login` sign-in page · `POST /login`
 (JSON `{"token": ...}`, sets an HttpOnly cookie) · `POST /logout` ·
-`GET /api/health` (`journal_ok`, transaction count, never raises).
-Theme: light/dark toggle, saved in the browser (`data-theme`).
+`GET /static/*` (whitelist assets) · `GET /api/health`
+(`journal_ok`, transaction count, never raises).
+Theme: dark/light/slate cycle in the header, saved as `hl-theme`.
+Viewer role is read-only, enforced server-side.
 
 No journal yet? `aledger status` says so and prints the fix:
 

@@ -28,6 +28,9 @@ hl = "hl.cli:main"
 [tool.setuptools.packages.find]
 where = ["lib"]
 
+[tool.setuptools.package-data]
+"aledger.web" = ["static/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests", "tests_new"]
 pythonpath = ["lib"]

@@ -1,15 +1,18 @@
-"""web — minimal stdlib web/API server. Localhost + token by default.
+"""web — stdlib web/API server, original-POC-parity interface.
 
-Purpose: serve a dashboard + JSON API for one organization at a time.
-Routes: GET / (dashboard), /api/health, /api/balance,
-  /api/transactions, /api/organizations[/<id>] (GET/POST/PATCH/DELETE,
-  POST .../archive|restore), POST /api/import, /api/entry*,
+Pages: GET / (Dashboards), /budget, /burndown, /transactions,
+  /calendar, /workflows — shell in web.shell, bodies in
+  web.views, data in web.parity_data, assets in web/static/
+  (served whitelist-only by web.static_routes). See
+  docs/web-parity.md for the original-vs-new inventory.
+API: /api/health, /api/balance, /api/transactions,
+  /api/organizations[/<id>], POST /api/import, /api/entry*,
   POST /api/recategorize, POST /api/categories/rename,
-  GET /api/calendar (dashboard edit features, web.edit_routes).
-Deprecated aliases: GET /api/households, ?household= / X-Household.
-Auth: Bearer token; writes need a token + the owner role. Archived
-organizations are excluded from import/web writes. See
-web/handlers.py and web/org_routes.py for the routes.
+  GET /api/calendar, POST /api/agent, POST /api/workflows/run,
+  GET /api/report.
+Auth: Bearer token or login cookie; ACL viewer=read,
+  editor=write, owner=manage; --single-user bypasses for
+  testing. Deprecated aliases: /api/households, ?household=.
 """
 from __future__ import annotations
 

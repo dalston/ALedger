@@ -1,0 +1,247 @@
+"""web.views — parity page bodies (Dashboards/Budget/Burn-down/
+Transactions/Calendar/Workflows) inside web.shell.
+
+Data: web.parity_data.build_page_data. Escaped everywhere;
+per-commodity amounts as supplied; viewer read-only is
+server-enforced (buttons hidden/disabled here is only UX).
+"""
+from __future__ import annotations
+
+from urllib.parse import urlencode
+
+from .charts import progress_bar, svg_monthly_bars
+from .shell import esc, render_page
+from .views_extra import calendar_view, workflows_view
+
+__all__ = ["render_view", "VIEWS"]
+
+VIEWS = ("dashboards", "budget", "burndown", "transactions",
+         "calendar", "workflows")
+_PATHS = {"dashboards": "/", "budget": "/budget",
+          "burndown": "/burndown", "transactions": "/transactions",
+          "calendar": "/calendar", "workflows": "/workflows"}
+
+
+def _link(data, view, **over):
+    q = {"organization": data["organization"],
+         "period": data["period"]}
+    if data.get("offset"):
+        q["offset"] = data["offset"]
+    if data.get("account_filter"):
+        q["account"] = data["account_filter"]
+    q.update({k: v for k, v in over.items() if v not in ("", None)})
+    return f"{_PATHS[view]}?{urlencode(q)}"
+
+
+def _search_bar(data, view):
+    pill = ""
+    if data["account_filter"]:
+        pill = (f'<span class="filter-pill">'
+                f'{esc(data["account_filter"])}'
+                f'<a href="{_link(data, view, account="")}" '
+                f'title="Clear account filter">×</a></span>')
+    return f"""<form class="global-search-bar" method="get"
+ action="{_PATHS[view]}">
+<a class="reset-filters-btn" href="{_PATHS[view]}?organization=
+{esc(data['organization'])}" title="Reset all filters">↺</a>
+<input type="hidden" name="organization"
+ value="{esc(data['organization'])}">
+<input type="hidden" name="period" value="{esc(data['period'])}">
+<input id="search-box" type="search" name="search"
+ placeholder="Search… (/)" value="{esc(data['search'])}"
+ aria-label="Search transactions">
+<span class="filter-tags">{pill}</span>
+<button type="submit">Search</button></form>"""
+
+
+def _widget(title, body, wide=False):
+    return (f'<section class="widget{" wide" if wide else ""}">'
+            f'<div class="widget-head"><h3>{esc(title)}</h3>'
+            f'<button type="button" data-widget-expand '
+            f'title="Expand">⛶</button></div>{body}</section>')
+
+
+def _bars(rows):
+    if not rows:
+        return '<div class="empty">No expenses in this period</div>'
+    return "".join(
+        f'<div class="bar-row"><span>{esc(r["label"])} '
+        f'<span class="badge">{r["count"]}</span></span>'
+        f'<span class="num">{esc(r["amount"])}</span>'
+        f'<span class="bar-track"><span class="bar-fill" '
+        f'style="width:{r["pct"]:.1f}%;display:block;height:100%">'
+        f'</span></span></div>' for r in rows)
+
+
+def _txn_rows(txns, can_write):
+    rows = []
+    for t in txns:
+        postings = "<br>".join(
+            f'{esc(p["account"])} '
+            f'<span class="num">{esc(p["display"])}</span>'
+            for p in t["postings"])
+        tags = "".join(f'<span class="tag">{esc(x)}</span>'
+                       for x in t["tags"])
+        actions = ""
+        if can_write:
+            actions = (
+                f'<span class="txn-actions" data-index="{t["index"]}" '
+                f'data-description="{esc(t["description"])}" '
+                f'data-account="{esc(t["category"])}" '
+                f'data-date="{esc(t["date"])}">'
+                f'<button type="button" data-action="edit">Edit</button>'
+                f'<button type="button" data-action="tag">Tag</button>'
+                f'<button type="button" data-action="delete">'
+                f'Delete</button></span>')
+        rows.append(
+            f'<tr tabindex="0" data-index="{t["index"]}" '
+            f'data-date="{esc(t["date"])}" '
+            f'data-description="{esc(t["description"])}" '
+            f'data-category="{esc(t["category"])}" '
+            f'data-amount="{esc(t["amount"])}">'
+            f'<td><input type="checkbox" class="txn-select" '
+            f'value="{t["index"]}" aria-label="Select transaction">'
+            f'</td><td>{esc(t["date"])}</td>'
+            f'<td>{esc(t["description"])} {tags}</td>'
+            f'<td>{postings}</td><td>{actions}</td></tr>')
+    return "".join(rows)
+
+
+def _txn_table(data, txns, can_write):
+    if not txns:
+        return '<div class="empty">No transactions</div>'
+    return ('<div class="table-wrap"><table id="txn-table"><thead><tr>'
+            '<th></th><th>Date</th><th>Description</th>'
+            '<th>Postings</th><th>Actions</th></tr></thead><tbody>'
+            + _txn_rows(txns, can_write) + "</tbody></table></div>")
+
+
+def _dashboards(data, can_write):
+    s = data["summary"]
+    cards = "".join(
+        f'<div class="card"><div class="label">{label}</div>'
+        f'<div class="amount">{esc(s.get(key) or "—")}</div></div>'
+        for key, label in (("checking", "Checking"),
+                           ("savings", "Savings"),
+                           ("income_month", "Income"),
+                           ("expenses_month", "Expenses"),
+                           ("net_month", "Net")))
+    balances = "".join(
+        f'<div class="bar-row"><span>{esc(acct)}</span>'
+        f'<span class="num">'
+        + "<br>".join(f"{esc(v)} {esc(c)}"
+                      for c, v in sorted(comms.items()))
+        + "</span></div>"
+        for acct, comms in sorted(data["balances"].items())
+        if acct.startswith(("assets:", "liabilities:")))
+    widgets = (
+        _widget("Bank Account Balances",
+                balances or '<div class="empty">No balances</div>')
+        + _widget("Summary", f'<div class="cards">{cards}</div>', True)
+        + _widget("Latest Month",
+                  f'<p>Income <span class="amount-pos">'
+                  f'{esc(s["income_month"])}</span> · Expenses '
+                  f'<span class="amount-neg">'
+                  f'{esc(s["expenses_month"])}</span> · Net '
+                  f'{esc(s["net_month"])}</p>')
+        + _widget("Monthly Spending",
+                  svg_monthly_bars(data["monthly"]), True)
+        + _widget("Top Categories", _bars(data["top_categories"]))
+        + _widget("Top Payees", _bars(data["top_payees"])))
+    return f"""{_search_bar(data, 'dashboards')}
+<div class="dash-tabs"><button class="dash-tab active"
+ type="button">Overview</button>
+<button class="dash-tab" type="button" disabled
+ title="Not yet migrated: multiple dashboard pages / widget editing">
++ Dashboard</button>
+<span class="not-migrated">Widget editing / extra dashboard pages:
+not yet migrated</span></div>
+<div class="widget-grid">{widgets}</div>
+<h2>Recent Transactions</h2>
+{_txn_table(data, data['all_transactions'][:15], can_write)}"""
+
+
+def _budget(data, can_write):
+    rows = "".join(
+        f'<tr><td>{esc(l["account"])}</td><td>{esc(l["period"])}</td>'
+        f'<td class="num">{esc(l["budgeted"])}</td>'
+        f'<td class="num">{esc(l["actual"])}</td>'
+        f'<td class="num">{esc(l["diff"])}</td>'
+        f'<td>{progress_bar(l["pct"])}</td></tr>'
+        for l in data["budget_lines"])
+    body = (f'<div class="table-wrap"><table><thead><tr>'
+            f'<th>Account</th><th>Period</th><th class="num">'
+            f'Budgeted</th><th class="num">Actual</th>'
+            f'<th class="num">Difference</th><th>Progress</th></tr>'
+            f'</thead><tbody>{rows}</tbody></table></div>'
+            if rows else
+            '<div class="empty">No budget for this month. '
+            'Generate one: <kbd>aledger budget init</kbd></div>')
+    return f"""{_search_bar(data, 'budget')}
+<div class="toolbar"><h2>Budget vs Actual — {esc(data['month'])}</h2>
+<a href="/api/report?organization={esc(data['organization'])}
+&format=csv"><button type="button">Export CSV</button></a>
+<button type="button" disabled title="Not yet migrated">
+Forecast</button>
+<button type="button" disabled title="Not yet migrated">
+Edit budget</button></div>
+<p class="not-migrated">Not yet migrated: forecast scenarios and
+in-web budget editing (CLI: <kbd>aledger budget</kbd> /
+<kbd>aledger forecast</kbd>).</p>{body}"""
+
+
+def _burndown(data, can_write):
+    rows = "".join(
+        f'<tr><td>{r["day"]}</td><td>{esc(r["commodity"])}</td>'
+        f'<td class="num">{esc(r["spent"])}</td>'
+        f'<td class="num">{esc(r["pace"])}</td>'
+        f'<td class="num">{esc(r["remaining"])}</td></tr>'
+        for r in data["burndown"])
+    return f"""{_search_bar(data, 'burndown')}
+<div class="toolbar"><h2>Burn-down — {esc(data['month'])}</h2></div>
+<p>Cumulative expense spend vs linear budget pace, per commodity.</p>
+<div class="table-wrap"><table><thead><tr><th>Day</th>
+<th>Commodity</th><th class="num">Spent</th><th class="num">Pace</th>
+<th class="num">Remaining</th></tr></thead>
+<tbody>{rows}</tbody></table></div>"""
+
+
+def _transactions(data, can_write):
+    page, pages = data["page"], data["pages"]
+    prev_link = (f'<a href="{_link(data, "transactions", page=page-1, search=data["search"])}">'
+                 '← Prev</a>' if page > 1 else "<span>← Prev</span>")
+    next_link = (f'<a href="{_link(data, "transactions", page=page+1, search=data["search"])}">'
+                 'Next →</a>' if page < pages else "<span>Next →</span>")
+    return f"""{_search_bar(data, 'transactions')}
+<div class="toolbar"><h2>Transactions</h2>
+<details><summary>Chart ▾</summary>
+<p><kbd>cb</kbd> Bar Chart — Top Categories on Dashboards.</p>
+<p class="not-migrated">Not yet migrated: pie / line / scatter /
+heatmap quick charts.</p></details>
+<button id="recategorize-preview" type="button">
+Recategorize preview</button>
+<button id="recategorize-confirm" type="button" disabled>
+Confirm recategorize</button>
+<label><input type="checkbox" id="recategorize-all"> all</label>
+</div>
+<div id="recategorize-result"></div>
+{_txn_table(data, data['page_transactions'], can_write)}
+<div class="pagination">{prev_link}
+<span id="page-info">Page {page} of {pages} ·
+{data['txn_total']} transactions</span>{next_link}</div>"""
+
+
+_RENDERERS = {"dashboards": _dashboards, "budget": _budget,
+              "burndown": _burndown, "transactions": _transactions,
+              "calendar": lambda d, w: calendar_view(d, w, _search_bar),
+              "workflows": lambda d, w: workflows_view(d, w, _search_bar)}
+_TITLES = {"dashboards": "Dashboards", "budget": "Budget",
+           "burndown": "Burn-down", "transactions": "Transactions",
+           "calendar": "Calendar", "workflows": "Workflows"}
+
+
+def render_view(data: dict, view: str, can_write: bool = False) -> str:
+    if view not in _RENDERERS:
+        view = "dashboards"
+    content = _RENDERERS[view](data, can_write)
+    return render_page(data, view, _TITLES[view], content, can_write)

@@ -17,7 +17,7 @@ from .shell_panels import HELP_HTML, entry_panel
 
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION"]
 
-STATIC_VERSION = "parity1"
+STATIC_VERSION = "responsive1"
 NAV = (("dashboards", "Dashboards", "/"),
        ("budget", "Budget", "/budget"),
        ("burndown", "Burn-down", "/burndown"),
@@ -53,13 +53,20 @@ def _header(data: dict, active: str) -> str:
               f'{"ok" if data["journal_ok"] else "error"}')
     return f"""<header id="header">
 <span class="logo">hl <small>ALedger</small></span>
-<nav class="nav">{nav}</nav>
+<button id="nav-toggle" class="menu-toggle" type="button"
+ aria-expanded="false" aria-controls="primary-nav"
+ aria-label="Open navigation">☰ Menu</button>
+<nav class="nav" id="primary-nav" aria-label="Primary">{nav}</nav>
 <span class="status-info" id="status-info">{status}</span>
 <select id="org-switcher" aria-label="Organization">{options}</select>
 <button class="nav-btn print-hide" id="print-btn" type="button"
  title="Print / Save as PDF">🖶</button>
 <button class="nav-btn" id="theme-toggle" type="button"
  title="Cycle color theme">☾</button>
+<button class="nav-btn" id="help-open" type="button"
+ aria-haspopup="dialog" aria-controls="help-overlay"
+ aria-expanded="false" aria-label="Keyboard shortcuts help"
+ title="Keyboard shortcuts (?)">?</button>
 </header>"""
 
 
@@ -73,6 +80,11 @@ def _period_bar(data: dict, active: str, can_write: bool) -> str:
             if can_write else
             '<span class="badge" title="Viewer role">Read-Only</span>')
     return f"""<div id="time-period-bar" class="time-period-bar">
+<span class="panel-toggles">
+<button id="accounts-toggle" type="button" aria-expanded="false"
+ aria-controls="sidebar">Accounts</button>
+<button id="detail-toggle" type="button" aria-expanded="false"
+ aria-controls="detail">Details</button></span>
 <span class="tp-nav"><a class="tp-btn" title="Previous period (Shift+←)"
  href="{path}{_qs(data, offset=data['offset'] - 1)}">◀</a></span>
 <span class="tp-period-wrap">
@@ -117,8 +129,10 @@ def _sidebar(data: dict, active: str) -> str:
             f'<span class="toggle">{toggle}</span>'
             f'<span class="name">{esc(row["label"])}</span>'
             f'<span class="bal">{esc(row["balances"])}</span></a>')
-    return f"""<aside id="sidebar">
+    return f"""<aside id="sidebar" aria-label="Accounts">
 <div class="sidebar-header"><span>Accounts</span>
+<button class="drawer-close" type="button"
+ aria-label="Close accounts panel">×</button>
 <span class="sidebar-ctrl-icons">
 <button id="btn-tree-lock" type="button"
  title="Lock/unlock category tree">🔒</button>
@@ -149,7 +163,9 @@ def _detail(data: dict, can_write: bool) -> str:
         f'<dt>Transactions</dt><dd>{s["transactions"]}</dd></dl>'
         f'</div></div>' for s in data["stats"]) or \
         '<div class="empty">No statistics for this period</div>'
-    return f"""<aside id="detail">
+    return f"""<aside id="detail" aria-label="Details panel">
+<button class="drawer-close" type="button"
+ aria-label="Close details panel">×</button>
 <div class="detail-tabs" role="tablist">
 <button class="detail-tab active" data-detail-tab="details"
  type="button"><span class="tab-label">Details</span></button>
@@ -233,16 +249,18 @@ def render_page(data: dict, active: str, title: str, content: str,
 <link rel="stylesheet" href="/static/themes.css?v={v}">
 <link rel="stylesheet" href="/static/layout.css?v={v}">
 <link rel="stylesheet" href="/static/components.css?v={v}">
+<link rel="stylesheet" href="/static/responsive.css?v={v}">
 <script src="/static/theme.js?v={v}"></script></head>
 <body data-view="{esc(active)}"
  data-organization="{esc(data['organization'])}"
  data-can-write="{'1' if can_write else '0'}">
+<a class="skip-link" href="#content">Skip to content</a>
 <div id="app">
 {_header(data, active)}
 {_period_bar(data, active, can_write)}
 <div id="main">
 {_sidebar(data, active)}
-<section id="content">{content}</section>
+<section id="content" tabindex="-1">{content}</section>
 {_detail(data, can_write)}
 </div>
 <footer id="footer">
@@ -256,6 +274,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <span><kbd>1</kbd>–<kbd>6</kbd> views</span>
 <span id="edit-status" role="status"></span>
 </footer></div>
+<div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
 {HELP_HTML}
 {entry_panel(data)}
 <div id="toast" role="status"></div>

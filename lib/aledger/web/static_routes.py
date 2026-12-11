@@ -18,6 +18,8 @@ STATIC_FILES = {
     "/static/layout.css": ("layout.css", "text/css; charset=utf-8"),
     "/static/components.css": (
         "components.css", "text/css; charset=utf-8"),
+    "/static/responsive.css": (
+        "responsive.css", "text/css; charset=utf-8"),
     "/static/theme.js": ("theme.js",
                          "text/javascript; charset=utf-8"),
     "/static/app.js": ("app.js", "text/javascript; charset=utf-8"),

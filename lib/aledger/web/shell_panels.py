@@ -10,8 +10,9 @@ def esc(value) -> str:
     return html.escape("" if value is None else str(value), quote=True)
 
 
-HELP_HTML = """<div id="help-overlay"><div class="help-box">
-<h2>Keyboard Shortcuts</h2>
+HELP_HTML = """<div id="help-overlay" role="dialog"
+ aria-modal="true" aria-labelledby="help-title"><div class="help-box">
+<h2 id="help-title">Keyboard Shortcuts</h2>
 <div class="help-section"><h4>Navigation</h4>
 <div class="help-row"><span class="help-key"><kbd>j</kbd>/<kbd>↓</kbd>
 </span><span>Move down</span></div>

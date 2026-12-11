@@ -26,10 +26,11 @@ LOGIN_HTML = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>hl — ALedger sign in</title>
-<link rel="stylesheet" href="/static/themes.css?v=parity1">
-<link rel="stylesheet" href="/static/layout.css?v=parity1">
-<link rel="stylesheet" href="/static/components.css?v=parity1">
-<script src="/static/theme.js?v=parity1"></script></head>
+<link rel="stylesheet" href="/static/themes.css?v=responsive1">
+<link rel="stylesheet" href="/static/layout.css?v=responsive1">
+<link rel="stylesheet" href="/static/components.css?v=responsive1">
+<link rel="stylesheet" href="/static/responsive.css?v=responsive1">
+<script src="/static/theme.js?v=responsive1"></script></head>
 <body><main class="login-wrap"><section class="login-card">
 <div class="logo">hl <small>ALedger</small></div>
 <h1>ALedger</h1>
@@ -42,7 +43,7 @@ LOGIN_HTML = """<!doctype html>
 <button>Sign in</button></form>
 <p id="err" class="err" role="alert"></p>
 </section></main>
-<script src="/static/login.js?v=parity1" defer></script>
+<script src="/static/login.js?v=responsive1" defer></script>
 </body></html>"""
 
 

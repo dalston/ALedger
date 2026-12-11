@@ -119,7 +119,8 @@ lib/aledger/web/
   static_routes.py  whitelist asset serving, ETag + cache headers
   handler_base.py   auth/ACL/send/json mixin (handlers.py < 300)
   static/           themes.css layout.css components.css
-                    theme.js app.js interact.js entry.js login.js
+                    responsive.css theme.js app.js
+                    interact.js entry.js login.js
 ```
 
 - No CDN/framework; works offline. Assets are public (login page
@@ -156,3 +157,39 @@ lib/aledger/web/
   rendering escapes everything.
 - Live reload via SSE (`/api/events`) and drag-resizable
   detail pane: not yet migrated (future work).
+
+## Responsive + aesthetic refinement (2026-12-11, after parity)
+
+David: scale large monitor → phone (target Moto G5, 360×640,
+also 320px), portrait and landscape; content/numbers first.
+
+| Size / orientation | Layout |
+|---|---|
+| >1600px | Larger type, wider sidebar/detail, roomier grids |
+| Desktop/laptop | Original 3-column shell, shortcut footer |
+| ≤1100px (tablet landscape) | Detail pane = floating drawer (`Details` toggle) |
+| ≤900px | Accounts also a drawer (`Accounts` toggle) |
+| ≤900px portrait / ≤720px | Nav = `☰ Menu` dropdown; shortcut footer hidden (`?` help button stays) |
+| ≤720px phone | 1-column grids, tables scroll in their wrap, floating Accounts/Details thumb buttons, print button hidden |
+| ≤480 / ≤380 / ≤340px | Compact header/period/calendar down to 320px, no page x-scroll |
+| Landscape, height ≤520px | Compact header/period, footer hidden, drawers use width |
+
+- **Time range always visible:** period bar is sticky and its
+  own row above the only scrolling region; on phones it wraps
+  in priority order (◀ label range ▶ first line, explicit
+  dates + Entry/Edit below) — never in a menu, never scrolled
+  away. Panel toggles float at the thumb edge on phones so
+  they never compete with the range.
+- **Drawers:** backdrop tap / Esc / × closes, focus returns to
+  the toggle, `aria-expanded`/`aria-controls` throughout,
+  skip-to-content link, ≥44px touch targets on coarse
+  pointers, `prefers-reduced-motion` honoured.
+- **Aesthetic:** no border lines anywhere (background steps +
+  spacing + zebra tint separate panes/cards/tables/rows);
+  underlines only on link hover/focus; subtle panel shadows,
+  focused pane (`:focus-within`) gets a subtly stronger
+  shadow — box-shadow only, so emphasis never shifts layout;
+  tabular right-aligned money, muted labels, larger key
+  figures. Original palette/themes/monospace unchanged.
+- Verified by CSS-contract tests (`tests_new/
+  test_web_responsive.py`), not on real hardware.

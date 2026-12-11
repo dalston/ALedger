@@ -22,7 +22,7 @@
 | 3b | Import pipeline + reports | Done: reconcile/dedupe/overlap/merge/preprocess/latest/journal-diff/rules-diff/OFX-QFX; report/chart/tax-export/burndown |
 | 4 | Web/API extraction | New read-only `aledger.web` done; split `hl_web_templates.py` (7,356 lines) into `web/static/` + small handlers |
 | 5 | TUI splits | `hl_ai_tui.py` (2,253), `hl_calendar.py` (2,218), `hl_categories_ui.py` (1,878), `hl_classify_ui.py` (1,448) |
-| 6 | `hl_report.py` (2,431), `hl_mcp_tools.py` (1,263), `hl_forecast.py` (1,179) | Split or re-implement on new core |
+| 6 | `hl_report.py`, `hl_mcp_tools.py`, `hl_forecast.py` | Done: reports/, sandboxed mcp/, forecast CLI; entry/tags + ai_surface also done |
 | 7 | Fix legacy security issues (SECURITY.md S1–S15) or delete legacy web/workflows/MCP file tools | Before any network exposure |
 | 8 | Delete `lib/hl/` shims once every `hl` command is backed by `aledger.*` | One command per PR, with tests |
 

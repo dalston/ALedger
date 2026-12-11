@@ -153,3 +153,10 @@ PYTHONPATH=lib python3 -m pytest tests_new/ -q   # new tests
 - Web auth optional, default bind `0.0.0.0`; workflows run `shell=True`; MCP file tools unsandboxed. See `SECURITY.md` + `docs/audit-2026-12-10.md`.
 - Do not expose legacy web to a network. New `aledger web` is the deployed path: localhost + token (+ token-gated POST /api/import).
 - `hl` commands still work via `bin/hl`. Migrate per `MIGRATION.md`, one slice per PR.
+
+bin/aledger entry add --description DESC --account ACCT --amount 12.34 --yes
+bin/aledger entry list|edit N|delete N|undo|tag N TAG|untag N TAG [--json]
+bin/aledger ai --ask "top category?"   # optional Ollama; expert/anomaly need no AI
+bin/aledger ai expert subscriptions|top-expenses|unusual|cashflow [--json]
+bin/aledger anomaly [--json] [--strict]
+bin/aledger mcp-server                 # sandboxed stdio MCP (SECURITY.md)

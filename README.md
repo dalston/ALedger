@@ -78,6 +78,9 @@ aledger quickstart FILE.csv --organization organization-1
 | `chart [--months N] [--format terminal\|svg] [--out FILE]` | Monthly income vs expenses |
 | `tax-export --year YYYY [--format csv\|json]` | Yearly totals by category (not tax advice) |
 | `burndown [--month YYYY-MM] [--format table\|json\|csv]` | Daily cumulative spend vs budget pace |
+| `entry add\|list\|edit\|delete\|undo\|tag\|untag` | Manual entries + tags (`; tag:foo`); mutations need `--yes`; web: `POST/PATCH/DELETE /api/entry[/<n>]`, undo, tags (owner/editor only) |
+| `ai [--ask Q] \| ai expert NAME \| ai anomaly \| ai similar DESC --embeddings` | Optional Ollama chat (aggregate context only); expert/anomaly are deterministic heuristics; embeddings off by default |
+| `mcp-server` | Sandboxed MCP stdio server: file tools confined to `$ALEDGER_DATA`, hledger allowlist, write confirm gate (SECURITY.md) |
 | `organizations` | List organizations under `$ALEDGER_DATA` |
 | `web [--port N] [--no-token] [--single-user]` | Web/API server (localhost, token required by default; `--single-user` is testing only: bypasses user management + token auth, local owns every org) |
 | `--install [--system]` | Install systemd unit — NOT enabled on boot |

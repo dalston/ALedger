@@ -248,6 +248,9 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                     return
                 self._json(404, {"error": "not found"})
                 return
+            from .entry_routes import handle_entry
+            if handle_entry(self, parsed, _org_from):
+                return
             from .import_routes import handle_import
             handle_import(self, parsed, _org_from)
             return
@@ -260,6 +263,9 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                     user = self.headers.get("X-User", "local")
                     self.handle_org_patch(user, parts[0])
                     return
+            from .entry_routes import handle_entry
+            if handle_entry(self, parsed, _org_from):
+                return
             self._json(501, {"error": "not implemented"})
 
         def _handle_delete(self):
@@ -270,6 +276,9 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                     user = self.headers.get("X-User", "local")
                     self.handle_org_delete(user, parts[0])
                     return
+            from .entry_routes import handle_entry
+            if handle_entry(self, parsed, _org_from):
+                return
             self._json(501, {"error": "not implemented"})
 
         def _safe(self, verb, fn):

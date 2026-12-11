@@ -217,7 +217,8 @@ def _build_parser() -> argparse.ArgumentParser:
                "recategorize", "pipeline", "reconcile", "dedupe",
                "overlap", "merge", "preprocess", "latest",
                "journal-diff", "rules-diff", "ofx", "report", "chart",
-               "tax-export", "burndown"):
+               "tax-export", "burndown", "entry", "ai",
+               "anomaly", "mcp-server"):
         # Listed for --help only. These commands are dispatched manually
         # in main() before argparse runs: argparse's REMAINDER cannot
         # capture leading "--" options after a subcommand name, so the
@@ -271,6 +272,9 @@ def main(argv: list[str] | None = None) -> int:
     from .recategorize_cmd import main as _recategorize_main
     from .pipeline.cli import main as _pipeline_main
     from .reports.cli import main as _reports_main
+    from .entry.cli import main as _entry_main
+    from .ai_surface.cli import main as _ai_main
+    from .mcp.server import main as _mcp_main
     if argv:
         head, rest = argv[0], argv[1:]
         if head == "init":
@@ -303,6 +307,14 @@ def main(argv: list[str] | None = None) -> int:
             return _pipeline_main([head] + rest)
         if head in ("report", "chart", "tax-export", "burndown"):
             return _reports_main([head] + rest)
+        if head == "entry":
+            return _entry_main(rest)
+        if head == "ai":
+            return _ai_main(rest)
+        if head == "anomaly":
+            return _ai_main(["anomaly"] + rest)
+        if head == "mcp-server":
+            return _mcp_main(rest)
     args = _build_parser().parse_args(argv)
     if is_verbose():
         args.verbose = True

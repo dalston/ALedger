@@ -30,7 +30,7 @@ Sources inventoried:
 | Time-period bar: ◀ period-label range date-inputs ▶, zoom | Yes; period day/week/month/quarter/year/all, offset, explicit begin/end |
 | 3-column shell: Accounts sidebar `clamp(180px,18vw,260px)`, content, detail `clamp(220px,20vw,300px)`, 100vh grid | Exact |
 | Accounts sidebar: header + 🔒/➕/➖, `Filter accounts…`, tree with balances | Yes; click filters by account, expand/collapse, lock toggle |
-| Right detail pane tabs: Details / Statistics / Settings / Agent | Yes, same order |
+| Right detail pane tabs: Details / Statistics / Settings / Transactions / Agent | Yes, same order (Transactions tab was Dashboards-only in original) |
 | Footer shortcut bar: j/k, /, Enter, g/G, Esc, ?, ⇧arrows, 1–5 views | Yes, 1–6 views (Burn-down added to numbering) |
 | Help overlay `?` with grouped shortcuts | Yes |
 | Toast notifications | Yes (`#toast`, errors red) |
@@ -57,8 +57,8 @@ clearly marked “Not yet migrated”, never silently omitted).
 | Budget forecast toggle, forecast scenarios new/save/delete | ⬜ | Disabled buttons, marked; CLI `aledger forecast` |
 | Budget in-web editing | ⬜ | Disabled, marked; CLI `aledger budget` |
 | Export CSV / Journal | 🟡 | CSV ✅ `GET /api/report`; journal export ⬜ |
-| Burn-down view | ✅ | `/burndown`, per-commodity, pace + remaining |
-| Transactions table, pagination Prev/Next, page info | ✅ | `/transactions`, 50/page |
+| Burn-down view | ✅ | `/burndown`, per-commodity, pace + remaining. Note: in the original this nav item was dead (no view, blank centre); new page implements it via `reports.burndown` |
+| Transactions table, pagination Prev/Next, page info | ✅ | `/transactions`, 100/page (original page size) |
 | Sort by column | 🟡 | `?sort=date\|description`; header click-sort ⬜ |
 | Search + account filter + filter pills + reset | ✅ | Server-side, in URL (deep-linkable) |
 | Row select, multi-select, bulk edit panel | ✅ | Checkboxes + Bulk Edit in detail pane |
@@ -140,3 +140,19 @@ lib/aledger/web/
 6. Workflow create/edit/import/export in web (allowlisted steps).
 7. Inline table editing, header click-sort, PgUp/PgDn, K/J zoom.
 8. Agent cancel/streaming; toast-embedded undo.
+
+## Original defects fixed consciously (not reproduced)
+
+- Burn-down nav was dead (blank centre) — now a working page.
+- `--accent` / `--bg-hover` were used but never defined — now
+  defined as aliases of `--blue` / `--bg-raised`.
+- Mobile sidebar/detail overlays had CSS but no toggle code —
+  detail opens on tab tap at narrow widths.
+- Calendar day total summed only the first 3 transactions —
+  new totals cover the whole day/month.
+- Keyboard period-zoom direction contradicted help — new
+  Shift+↑ zooms out, Shift+↓ zooms in, as documented.
+- Workflow names/steps were interpolated unescaped — new
+  rendering escapes everything.
+- Live reload via SSE (`/api/events`) and drag-resizable
+  detail pane: not yet migrated (future work).

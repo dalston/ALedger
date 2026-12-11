@@ -29,7 +29,7 @@ from .dashboard_data import build_dashboard_data
 __all__ = ["build_page_data", "period_range", "PERIODS"]
 
 PERIODS = ("day", "week", "month", "quarter", "year", "all")
-PAGE_SIZE = 50
+PAGE_SIZE = 100  # original POC page size
 
 
 def _parse_date(text: str | None) -> date | None:

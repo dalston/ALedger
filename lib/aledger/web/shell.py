@@ -129,8 +129,13 @@ def _sidebar(data: dict, active: str) -> str:
 <div class="sidebar-search">
 <input type="text" id="acct-search" placeholder="Filter accounts…"
  aria-label="Filter accounts"></div>
-<div id="account-list">{''.join(rows) or
- '<div class="empty">No accounts yet</div>'}</div></aside>"""
+<div id="account-list">
+<a class="acct-row top{' selected' if not data['account_filter'] else ''}"
+ data-account="" href="{path}{_qs(data)}">
+<span class="toggle">·</span><span class="name">All Transactions</span>
+<span class="bal">{data['txn_count']}</span></a>
+{''.join(rows) or '<div class="empty">No accounts yet</div>'}
+</div></aside>"""
 
 
 def _detail(data: dict, can_write: bool) -> str:
@@ -152,6 +157,8 @@ def _detail(data: dict, can_write: bool) -> str:
  type="button"><span class="tab-label">Statistics</span></button>
 <button class="detail-tab" data-detail-tab="settings"
  type="button"><span class="tab-label">Settings</span></button>
+<button class="detail-tab" data-detail-tab="chart-txns"
+ type="button"><span class="tab-label">Transactions</span></button>
 <button class="detail-tab" data-detail-tab="agent"
  type="button"><span class="tab-label">Agent</span></button>
 </div>
@@ -184,6 +191,15 @@ Rename</button></form>
  {"disabled" if not can_write else ""}>Undo last entry</button>
 </div></div></section>
 <section data-detail-panel="stats" hidden>{stats}</section>
+<section data-detail-panel="chart-txns" hidden>
+<div class="detail-panel"><div class="detail-panel-header">
+Transactions</div><div class="detail-panel-body">
+{''.join(f'<div class="mini-txn"><span>{esc(t["date"])}</span>'
+ f'<span>{esc(t["description"])}</span>'
+ f'<span class="num">{esc(t["amount"])}</span></div>'
+ for t in data['all_transactions'][:20]) or
+ '<div class="empty">No transactions</div>'}
+</div></div></section>
 <section data-detail-panel="settings" hidden>
 <label class="field"><span>Color Theme</span>
 <select id="cfg-theme"><option value="dark">dark</option>

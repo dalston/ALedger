@@ -19,7 +19,8 @@ _STATIC = Path(__file__).parent / "static"
 def _static_css() -> str:
     return "\n".join(
         (_STATIC / name).read_text(encoding="utf-8")
-        for name in ("themes.css", "layout.css", "components.css"))
+        for name in ("themes.css", "layout.css", "components.css",
+                     "responsive.css"))
 
 
 SHARED_CSS = _static_css()

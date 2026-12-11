@@ -18,7 +18,7 @@
 | `bin/aledger` | Wrapper: run locally, `--docker`, `--install` / `--uninstall` (systemd) |
 | `bin/hl` | Legacy launcher |
 | `data-example/` | Synthetic 6-month organization data (164 txns) + Prosperity CSVs + rules + budget + generator |
-| `tests_new/` | Tests for new code (120 tests, no network) |
+| `tests_new/` | Tests for new code (461 tests, no network) |
 | `tests/` | Legacy test suite (not run in the overhaul PR) |
 | `docs/` | `vibe-coding.md`, `architecture.md`, `llm-selection.md`, `audit-2026-12-10.md` |
 | `ASSETS/` | Agent scratch space. Never imported by product code. |
@@ -51,6 +51,13 @@
 | `core/doctor` | Package self-check: every subpackage found/missing | `core/doctor.py` |
 | `core/errors` / `core/logging` | Coded errors (`aledger: <code>: <msg> (hint: ...)`), `-v/--verbose`, log redaction (no passwords, no financial data in logs) | `core/errors.py`, `core/logging.py` |
 | `core/fuzzy_dates` | Fuzzy date references (`last month`, `jan`, `ytd`, …) | `core/fuzzy_dates.py` |
+| `pipeline` / `reports` | reconcile/dedupe/overlap/merge/preprocess/latest/diffs/OFX-QFX; report/chart/tax-export/burndown | `pipeline/cli.py`, `reports/cli.py` |
+| `entry` | Manual add/edit/delete/undo/tags + web API routes | `entry/logic.py`, `web/entry_routes.py` |
+| `mcp` | Sandboxed MCP stdio: $ALEDGER_DATA-confined files, hledger allowlist, confirm gate | `mcp/server.py`, SECURITY.md |
+| `ai_surface` | Optional Ollama chat (aggregate context), expert heuristics, anomaly, TF-IDF similar (off default) | `ai_surface/cli.py` |
+| `ops` | git/backup-restore/completions/workflow (allowlist, no shell)/templates | `ops/cli.py` |
+| `bank` / `receipts` | EXPERIMENTAL Plaid/Playwright; receipt OCR (tesseract optional) | `bank/cli.py`, `receipts/cli.py` |
+| `cli_dispatch` | Passthrough command table + parser builder (lazy imports) | `cli_dispatch.py` |
 
 ## `$ALEDGER_DATA` layout
 
@@ -99,6 +106,20 @@ bin/aledger --uninstall
 bin/refresh.sh                        # tests + install + docker build + compose up
 bin/refresh.sh -d                     # detached; --fast skips tests/install; --tests-only
 bin/refresh.sh --diagnose               # docker ps, logs, curl /api/health, port check (no rebuild)
+bin/aledger entry add --description DESC --account ACCT --amount 12.34 --yes
+bin/aledger entry list|edit N|delete N|undo|tag N TAG|untag N TAG [--json]
+bin/aledger ai --ask "top category?"   # optional Ollama; expert/anomaly need no AI
+bin/aledger ai expert subscriptions|top-expenses|unusual|cashflow [--json]
+bin/aledger anomaly [--json] [--strict]
+bin/aledger mcp-server                 # sandboxed stdio MCP (SECURITY.md)
+bin/aledger balance|status|check [--json]
+bin/aledger git init|status|commit|log
+bin/aledger backup [--out FILE] ; bin/aledger restore FILE --yes  # token excluded
+bin/aledger completions bash|zsh
+bin/aledger workflow list|add NAME --step CMD|run NAME|schedule NAME --daily HH:MM
+bin/aledger template list|add|apply NAME --yes|delete NAME --yes
+bin/aledger bank status|plaid-sync [--dry-run]|download  # EXPERIMENTAL
+bin/aledger receipt add FILE [--yes] ; bin/aledger receipt list [--json]
 PYTHONPATH=lib python3 -m pytest tests_new/ -q   # new tests
 ```
 
@@ -154,9 +175,3 @@ PYTHONPATH=lib python3 -m pytest tests_new/ -q   # new tests
 - Do not expose legacy web to a network. New `aledger web` is the deployed path: localhost + token (+ token-gated POST /api/import).
 - `hl` commands still work via `bin/hl`. Migrate per `MIGRATION.md`, one slice per PR.
 
-bin/aledger entry add --description DESC --account ACCT --amount 12.34 --yes
-bin/aledger entry list|edit N|delete N|undo|tag N TAG|untag N TAG [--json]
-bin/aledger ai --ask "top category?"   # optional Ollama; expert/anomaly need no AI
-bin/aledger ai expert subscriptions|top-expenses|unusual|cashflow [--json]
-bin/aledger anomaly [--json] [--strict]
-bin/aledger mcp-server                 # sandboxed stdio MCP (SECURITY.md)

@@ -3,8 +3,13 @@
 Purpose: turn one org's journal (+ budget file) into the dicts
   web.dashboard.render_dashboard needs. No HTML here.
 Inputs: organization id.
-Outputs: dict(org_display, balances, summary, monthly, budget,
-  transactions, journal_ok, organizations).
+Outputs: dict(organization, org_display, balances, summary,
+  monthly, budget, transactions, journal_ok, organizations).
+  Transactions carry their 1-based journal index + tags (the
+  /api/entry address for dashboard edit/tag buttons), and
+  organizations lists the current org first so the switcher's
+  selected value is the current org id even when its display
+  name differs (dashboard JS reads it for API calls).
 Invariants:
   - Money is Decimal; monthly income/expenses are Decimal magnitudes.
   - Balances come from web.util.balances (the one implementation).
@@ -24,6 +29,7 @@ from decimal import Decimal
 from ..budget import show_budget
 from ..core.money import Money
 from ..core.paths import journal_file
+from ..entry.journal_text import comment_tags
 from ..journal import parse_file
 from ..org import list_organizations, load_metadata
 from .util import balances
@@ -82,14 +88,21 @@ def build_dashboard_data(organization: str) -> dict:
                 "account": line["account"],
                 "budgeted": str(line["budgeted"]),
                 "actual": str(line["actual"]), "pct": pct})
+    start = max(0, len(txns) - 50)
     transactions = [{
-        "date": str(t.date), "description": t.description,
+        "index": i + 1, "date": str(t.date),
+        "description": t.description, "tags": comment_tags(t.comment),
         "postings": [{"account": p.account,
                       "amount": str(p.money.amount) if p.money else None,
                       "commodity": p.money.commodity if p.money else None}
                      for p in t.postings]}
-        for t in reversed(txns[-50:])]
+        for i, t in reversed(list(enumerate(txns))[start:])]
+    org_ids = [m["id"] for m in list_organizations()]
+    if organization in org_ids:
+        org_ids.remove(organization)
+        org_ids.insert(0, organization)
     return {
+        "organization": organization,
         "org_display": load_metadata(organization).get("name")
                        or organization,
         "balances": bals,
@@ -103,5 +116,5 @@ def build_dashboard_data(organization: str) -> dict:
         "budget": budget_rows,
         "transactions": transactions,
         "journal_ok": journal_ok,
-        "organizations": [m["id"] for m in list_organizations()],
+        "organizations": org_ids,
     }

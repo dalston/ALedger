@@ -12,6 +12,7 @@ Missing journal? Every journal command prints the exact
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import sys
@@ -52,6 +53,19 @@ def _organization(args) -> str:
 def _cmd_status(args) -> int:
     from .initcmd import status as _init_status
     cfg = load_config()
+    if getattr(args, "json", False):
+        org = _organization(args)
+        jpath = journal_file(org)
+        print(json.dumps({
+            "version": __version__, "organization": org,
+            "data_root": str(data_root()), "journal": str(jpath),
+            "journal_exists": jpath.is_file(),
+            "transactions": len(parse_file(jpath)) if jpath.is_file() else 0,
+            "ollama_endpoint": cfg["ollama"]["endpoint"],
+            "ollama_model": cfg["ollama"]["model"],
+            "hledger": shutil.which("hledger"),
+            "config_errors": cfg.get("errors") or []}, indent=2))
+        return 0
     print(f"aledger {__version__}")
     _init_status(data_root(), _organization(args))
     _migration_offer()
@@ -98,7 +112,29 @@ def _cmd_check(args) -> int:
         raise AledgerError("no-journal", f"no journal at {path}")
     with timed(f"check {organization}"):
         txns = parse_file(path)  # raises JournalError if unbalanced
-    print(f"OK: {len(txns)} transactions, all balanced ({path})")
+    if getattr(args, "json", False):
+        print(json.dumps({"organization": organization,
+                          "journal": str(path),
+                          "transactions": len(txns),
+                          "balanced": True}, indent=2))
+    else:
+        print(f"OK: {len(txns)} transactions, all balanced ({path})")
+    return 0
+
+
+def _cmd_balance(args) -> int:
+    from .web.util import balances
+    org = _organization(args)
+    data = balances(org, getattr(args, "account", "") or "")
+    if getattr(args, "json", False):
+        print(json.dumps({"organization": org, "balances": data},
+                         indent=2, sort_keys=True))
+    else:
+        for acct in sorted(data):
+            for commodity in sorted(data[acct]):
+                print(f"{acct:40} {data[acct][commodity]:>14} {commodity}")
+        if not data:
+            print("(no balances — journal missing or empty)")
     return 0
 
 
@@ -190,63 +226,8 @@ def _cmd_web(args) -> int:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    from .org import add_organization_argument
-    p = argparse.ArgumentParser(prog="aledger")
-    p.add_argument("--version", action="store_true")
-    p.add_argument("--single-user", action="store_true",
-                   help="testing only: bypass user management + token "
-                        "auth for `web` (local owns every org). "
-                        "Never expose a --single-user server.")
-    p.add_argument("-v", "--verbose", action="store_true",
-                   help="verbose: resolved paths, config/token sources, "
-                        "timings, tracebacks (also ALEDGER_VERBOSE=1)")
-    p.add_argument("--install", action="store_true",
-                   help="install systemd unit (does NOT enable on boot)")
-    p.add_argument("--uninstall", action="store_true",
-                   help="remove systemd unit")
-    p.add_argument("--system", action="store_true",
-                   help="system systemd unit (default: user)")
-    sub = p.add_subparsers(dest="cmd")
-    for name in ("status", "doctor", "check", "organizations"):
-        sp = sub.add_parser(name)
-        add_organization_argument(sp)
-    # Deprecated alias for `organizations` (pre-rename command name).
-    sub.add_parser("households")
-    for name in ("init", "quickstart", "budget", "rules", "remote", "org",
-               "categories", "calendar", "classify", "forecast",
-               "recategorize", "pipeline", "reconcile", "dedupe",
-               "overlap", "merge", "preprocess", "latest",
-               "journal-diff", "rules-diff", "ofx", "report", "chart",
-               "tax-export", "burndown", "entry", "ai",
-               "anomaly", "mcp-server"):
-        # Listed for --help only. These commands are dispatched manually
-        # in main() before argparse runs: argparse's REMAINDER cannot
-        # capture leading "--" options after a subcommand name, so the
-        # subcommand modules own their own parsers (see _passthrough).
-        sub.add_parser(name)
-    imp = sub.add_parser("import")
-    imp.add_argument("file")
-    add_organization_argument(imp)
-    imp.add_argument("--write", action="store_true",
-                     help="write to the journal (default: preview only)")
-    imp.add_argument("--learn-rules", action="store_true",
-                     help="learn rules from this import and save them "
-                          "to rules/learned.rules (explicit permission)")
-    cat = sub.add_parser("categorize")
-    cat.add_argument("description", nargs="+")
-    web = sub.add_parser("web")
-    web.add_argument("--port", type=int)
-    web.add_argument("--no-token", action="store_true")
-    web.add_argument("--single-user", action="store_true",
-                     default=argparse.SUPPRESS,
-                     help="testing only: bypass user management + "
-                          "token auth (local owns every org). "
-                          "SUPPRESS so a global --single-user before "
-                          "the subcommand is not overwritten.")
-    web.add_argument("--verbose", action="store_true",
-                     help="show deprecation notes for ?household= / "
-                          "X-Household")
-    return p
+    from .cli_dispatch import build_parser
+    return build_parser()
 
 
 @guard
@@ -256,65 +237,10 @@ def main(argv: list[str] | None = None) -> int:
     _v, argv = extract_verbose(argv)
     if _v:
         set_verbose(True)
-    # Passthrough commands own their parsers (initcmd / quickstart /
-    # budget_cmd / rules_cmd / remote_cmd). Dispatch before argparse:
-    # argparse cannot capture "--" options after a subcommand name.
-    from .budget_cmd import main as _budget_main
-    from .initcmd import main as _init_main
-    from .org.cli import main as _org_main
-    from .quickstart import main as _quickstart_main
-    from .remote_cmd import main as _remote_main
-    from .rules_cmd import main as _rules_main
-    from .tui.calendar import main as _calendar_main
-    from .tui.categories import main as _categories_main
-    from .tui.classify import main as _classify_main
-    from .forecast_cmd import main as _forecast_main
-    from .recategorize_cmd import main as _recategorize_main
-    from .pipeline.cli import main as _pipeline_main
-    from .reports.cli import main as _reports_main
-    from .entry.cli import main as _entry_main
-    from .ai_surface.cli import main as _ai_main
-    from .mcp.server import main as _mcp_main
-    if argv:
-        head, rest = argv[0], argv[1:]
-        if head == "init":
-            return _init_main(["init"] + rest)
-        if head == "quickstart":
-            return _quickstart_main(["quickstart"] + rest)
-        if head == "budget":
-            return _budget_main(rest)
-        if head == "rules":
-            return _rules_main(rest)
-        if head == "remote":
-            return _remote_main(rest)
-        if head == "org":
-            return _org_main(rest)
-        if head == "categories":
-            return _categories_main(rest)
-        if head == "calendar":
-            return _calendar_main(rest)
-        if head == "classify":
-            return _classify_main(rest)
-        if head == "forecast":
-            return _forecast_main(rest)
-        if head == "recategorize":
-            return _recategorize_main(rest)
-        if head == "pipeline":
-            return _pipeline_main(rest)
-        if head in ("reconcile", "dedupe", "overlap", "merge",
-                    "preprocess", "latest", "journal-diff",
-                    "rules-diff", "ofx"):
-            return _pipeline_main([head] + rest)
-        if head in ("report", "chart", "tax-export", "burndown"):
-            return _reports_main([head] + rest)
-        if head == "entry":
-            return _entry_main(rest)
-        if head == "ai":
-            return _ai_main(rest)
-        if head == "anomaly":
-            return _ai_main(["anomaly"] + rest)
-        if head == "mcp-server":
-            return _mcp_main(rest)
+    from .cli_dispatch import try_dispatch
+    rc = try_dispatch(argv)
+    if rc is not None:
+        return rc
     args = _build_parser().parse_args(argv)
     if is_verbose():
         args.verbose = True
@@ -339,7 +265,8 @@ def main(argv: list[str] | None = None) -> int:
     dispatch = {"status": _cmd_status, "doctor": _cmd_doctor,
                 "check": _cmd_check, "import": _cmd_import,
                 "categorize": _cmd_categorize,
-                "organizations": _cmd_organizations, "web": _cmd_web}
+                "organizations": _cmd_organizations, "web": _cmd_web,
+                "balance": _cmd_balance}
     fn = dispatch.get(cmd)
     if fn is None:
         print(f"unknown command {cmd!r}", file=sys.stderr)

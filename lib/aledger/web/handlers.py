@@ -2,7 +2,9 @@
 
 Routes (org CRUD in web.org_routes.OrgRoutesMixin): GET / (dashboard),
 /api/health, /api/balance, /api/transactions, /api/organizations[/<id>]
-(GET/POST/PATCH/DELETE, archive/restore), POST /api/import.
+(GET/POST/PATCH/DELETE, archive/restore), POST /api/import,
+/api/entry* (web.entry_routes), POST /api/recategorize,
+POST /api/categories/rename, GET /api/calendar (web.edit_routes).
 Deprecated aliases: GET /api/households, ?household= / X-Household.
 Auth: Bearer token. ACL: ?organization=<id> (or X-Organization) +
   X-User (default 'local'); single-user mode (no users.yaml): local
@@ -166,6 +168,9 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                 return
             user, organization = auth
             qs = parse_qs(parsed.query)
+            from .edit_routes import handle_edit
+            if handle_edit(self, parsed, _org_from):
+                return
             if parsed.path == "/api/organizations":
                 self.handle_org_list(user, qs)
                 return
@@ -248,6 +253,9 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                     return
                 self._json(404, {"error": "not found"})
                 return
+            from .edit_routes import handle_edit
+            if handle_edit(self, parsed, _org_from):
+                return
             from .entry_routes import handle_entry
             if handle_entry(self, parsed, _org_from):
                 return
@@ -263,6 +271,9 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                     user = self.headers.get("X-User", "local")
                     self.handle_org_patch(user, parts[0])
                     return
+            from .edit_routes import handle_edit
+            if handle_edit(self, parsed, _org_from):
+                return
             from .entry_routes import handle_entry
             if handle_entry(self, parsed, _org_from):
                 return
@@ -276,6 +287,9 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                     user = self.headers.get("X-User", "local")
                     self.handle_org_delete(user, parts[0])
                     return
+            from .edit_routes import handle_edit
+            if handle_edit(self, parsed, _org_from):
+                return
             from .entry_routes import handle_entry
             if handle_entry(self, parsed, _org_from):
                 return

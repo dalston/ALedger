@@ -5,6 +5,8 @@ Inputs: render_dashboard(org, balances, summary, monthly, budget,
   transactions, journal_ok, organizations) — see its docstring.
 Outputs: one self-contained HTML string (no external URLs, no JS
   libs, no CDN; system fonts only).
+Edit forms/calendar/actions come from web.dashboard_edit, their
+  JS from web.dashboard_js (viewer read-only is server-enforced).
 Invariants: every user/org/account/description string is
   html.escape'd; balances are never summed across commodities;
   amounts are rendered as the strings supplied (Decimal strings
@@ -16,6 +18,9 @@ from __future__ import annotations
 import html
 
 from .charts import progress_bar, svg_monthly_bars
+from .dashboard_edit import (EDIT_CSS, calendar_section, edit_forms,
+                             txn_actions, txn_tags)
+from .dashboard_js import EDIT_JS
 
 __all__ = ["SHARED_CSS", "login_css", "render_dashboard"]
 
@@ -63,7 +68,7 @@ svg{max-width:100%;height:auto}
 @media (max-width:640px){
 .cards{grid-template-columns:repeat(2,1fr)}
 header h1{font-size:1.25rem}}
-"""
+""" + EDIT_CSS
 
 
 def login_css() -> str:
@@ -152,12 +157,14 @@ def _transactions_table(transactions: list[dict]) -> str:
         rows.append(
             f"<tr><td>{_esc(txn.get('date', ''))}</td>"
             f"<td>{_esc(txn.get('description', ''))}</td>"
-            f"<td>{postings}</td></tr>")
+            f"<td>{postings}</td><td>{txn_tags(txn)}</td>"
+            f"<td>{txn_actions(txn)}</td></tr>")
     return (
         '<input id="txn-search" type="search" placeholder="Filter" '
         'aria-label="Filter transactions">'
         '<div class="table-wrap"><table><thead><tr><th>Date</th>'
-        "<th>Description</th><th>Postings</th></tr></thead><tbody>"
+        "<th>Description</th><th>Postings</th><th>Tags</th>"
+        "<th>Actions</th></tr></thead><tbody>"
         + "".join(rows) + "</tbody></table></div>")
 
 
@@ -182,8 +189,9 @@ def render_dashboard(org: str, balances: dict[str, dict[str, str]],
     balances: {account: {commodity: "123.45"}}; summary keys:
     checking, savings, income_month, expenses_month, net_month;
     monthly: charts.svg_monthly_bars input; budget: {"account",
-    "budgeted", "actual", "pct"}; transactions: {"date",
-    "description", "postings": [{"account", "amount", "commodity"}]}.
+    "budgeted", "actual", "pct"}; transactions: {"index", "date",
+    "description", "tags", "postings": [{"account", "amount",
+    "commodity"}]} (index/tags optional for direct callers).
     """
     chart = svg_monthly_bars(monthly)
     status = "journal: ok" if journal_ok else "journal: error"
@@ -196,7 +204,9 @@ def render_dashboard(org: str, balances: dict[str, dict[str, str]],
 <body>
 <header><h1>{_esc(org)}</h1>
 <nav><a href="#dashboard">Dashboard</a>
+<a href="#edit">Edit</a>
 <a href="#transactions">Transactions</a>
+<a href="#calendar">Calendar</a>
 <a href="#budget">Budget</a>
 <a href="#organizations">Organizations</a></nav>
 <button id="theme-toggle" type="button">Theme</button></header>
@@ -205,8 +215,10 @@ def render_dashboard(org: str, balances: dict[str, dict[str, str]],
 <section><h2>Balances</h2>{_balances_tree(balances)}</section>
 <section><h2>Monthly</h2>{chart}</section>
 <section id="budget"><h2>Budget</h2>{_budget_rows(budget)}</section>
+{edit_forms()}
 <section id="transactions"><h2>Transactions</h2>
 {_transactions_table(transactions)}</section>
+{calendar_section(transactions)}
 <section id="organizations"><h2>Organizations</h2>
 {_org_switcher(org, organizations)}</section>
 </main>
@@ -228,6 +240,7 @@ q.addEventListener("input",function(){{
 var needle=q.value.toLowerCase();
 document.querySelectorAll("#transactions tbody tr").forEach(function(r){{
 r.style.display=r.textContent.toLowerCase().includes(needle)?"":"none"}})}});
+{EDIT_JS}
 </script>
 </body>
 </html>"""

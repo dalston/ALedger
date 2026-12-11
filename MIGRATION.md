@@ -20,11 +20,11 @@
 | 2 | `csv_import` + `rules` + `categorize` | Done in this PR |
 | 3 | `budget` + `forecast` | Done: compute + `forecast` CLI + `budget rollover` + `recategorize` |
 | 3b | Import pipeline + reports | Done: reconcile/dedupe/overlap/merge/preprocess/latest/journal-diff/rules-diff/OFX-QFX; report/chart/tax-export/burndown |
-| 4 | Web/API extraction | New read-only `aledger.web` done; split `hl_web_templates.py` (7,356 lines) into `web/static/` + small handlers |
-| 5 | TUI splits | `hl_ai_tui.py` (2,253), `hl_calendar.py` (2,218), `hl_categories_ui.py` (1,878), `hl_classify_ui.py` (1,448) |
+| 4 | Web/API extraction | Done: dashboard + edit (entry/rename/recategorize/calendar), ACL-gated mutations |
+| 5 | TUI splits | Done: categories/calendar/classify TUIs + `ai` chat REPL (curses/headless) |
 | 6 | `hl_report.py`, `hl_mcp_tools.py`, `hl_forecast.py` | Done: reports/, sandboxed mcp/, forecast CLI; entry/tags + ai_surface also done |
-| 7 | Fix legacy security issues (SECURITY.md S1–S15) or delete legacy web/workflows/MCP file tools | Before any network exposure |
-| 8 | Delete `lib/hl/` shims once every `hl` command is backed by `aledger.*` | One command per PR, with tests |
+| 7 | Fix legacy security issues (SECURITY.md S1–S15) | New code: sandboxed MCP, allowlist workflows (no shell), token+ACL web. Legacy still unsafe — do not expose; deletion needs David's approval |
+| 8 | Delete `lib/hl/` | NOT done — needs David's explicit approval. All feature slices migrated (ops/bank-experimental/receipts included) |
 
 ## Compatibility guarantees
 

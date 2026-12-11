@@ -81,6 +81,15 @@ aledger quickstart FILE.csv --organization organization-1
 | `entry add\|list\|edit\|delete\|undo\|tag\|untag` | Manual entries + tags (`; tag:foo`); mutations need `--yes`; web: `POST/PATCH/DELETE /api/entry[/<n>]`, undo, tags (owner/editor only) |
 | `ai [--ask Q] \| ai expert NAME \| ai anomaly \| ai similar DESC --embeddings` | Optional Ollama chat (aggregate context only); expert/anomaly are deterministic heuristics; embeddings off by default |
 | `mcp-server` | Sandboxed MCP stdio server: file tools confined to `$ALEDGER_DATA`, hledger allowlist, write confirm gate (SECURITY.md) |
+| `balance [--account PREFIX] [--json]` · `status/check --json` | Scriptable read output (Decimal strings, per commodity) |
+| `git init\|status\|commit\|log` | Version `$ALEDGER_DATA` (token never tracked) |
+| `backup [--out FILE]` · `restore FILE --yes` | tar.gz + SHA-256 manifest; `.web-token` excluded; restore verifies + backs up current first |
+| `completions bash\|zsh` | Shell completions for all commands |
+| `workflow list\|add\|run\|schedule` | Allowlisted aledger steps only, never shell, never web-creatable; schedule writes unit text, enables nothing |
+| `template list\|add\|apply\|delete` | Recurring entry templates |
+| `bank status\|plaid-sync\|download` | EXPERIMENTAL: Plaid mapping (creds via env, dry-run default), Playwright download (getpass only) |
+| `receipt add FILE [--yes]` · `receipt list` | EXPERIMENTAL OCR (tesseract if present); stored under org `receipts/YYYY/`, entry tagged `tag:receipt` |
+| Dashboard edit | Add/edit/tag/undo entries, rename category, batch recategorize (dry-run + confirm), calendar view; viewer read-only (server-enforced) |
 | `organizations` | List organizations under `$ALEDGER_DATA` |
 | `web [--port N] [--no-token] [--single-user]` | Web/API server (localhost, token required by default; `--single-user` is testing only: bypasses user management + token auth, local owns every org) |
 | `--install [--system]` | Install systemd unit — NOT enabled on boot |

@@ -213,7 +213,11 @@ def _build_parser() -> argparse.ArgumentParser:
     # Deprecated alias for `organizations` (pre-rename command name).
     sub.add_parser("households")
     for name in ("init", "quickstart", "budget", "rules", "remote", "org",
-               "categories", "calendar", "classify"):
+               "categories", "calendar", "classify", "forecast",
+               "recategorize", "pipeline", "reconcile", "dedupe",
+               "overlap", "merge", "preprocess", "latest",
+               "journal-diff", "rules-diff", "ofx", "report", "chart",
+               "tax-export", "burndown"):
         # Listed for --help only. These commands are dispatched manually
         # in main() before argparse runs: argparse's REMAINDER cannot
         # capture leading "--" options after a subcommand name, so the
@@ -229,7 +233,6 @@ def _build_parser() -> argparse.ArgumentParser:
                           "to rules/learned.rules (explicit permission)")
     cat = sub.add_parser("categorize")
     cat.add_argument("description", nargs="+")
-    add_organization_argument(sub.add_parser("forecast"))
     web = sub.add_parser("web")
     web.add_argument("--port", type=int)
     web.add_argument("--no-token", action="store_true")
@@ -264,6 +267,10 @@ def main(argv: list[str] | None = None) -> int:
     from .tui.calendar import main as _calendar_main
     from .tui.categories import main as _categories_main
     from .tui.classify import main as _classify_main
+    from .forecast_cmd import main as _forecast_main
+    from .recategorize_cmd import main as _recategorize_main
+    from .pipeline.cli import main as _pipeline_main
+    from .reports.cli import main as _reports_main
     if argv:
         head, rest = argv[0], argv[1:]
         if head == "init":
@@ -284,6 +291,18 @@ def main(argv: list[str] | None = None) -> int:
             return _calendar_main(rest)
         if head == "classify":
             return _classify_main(rest)
+        if head == "forecast":
+            return _forecast_main(rest)
+        if head == "recategorize":
+            return _recategorize_main(rest)
+        if head == "pipeline":
+            return _pipeline_main(rest)
+        if head in ("reconcile", "dedupe", "overlap", "merge",
+                    "preprocess", "latest", "journal-diff",
+                    "rules-diff", "ofx"):
+            return _pipeline_main([head] + rest)
+        if head in ("report", "chart", "tax-export", "burndown"):
+            return _reports_main([head] + rest)
     args = _build_parser().parse_args(argv)
     if is_verbose():
         args.verbose = True
@@ -309,10 +328,6 @@ def main(argv: list[str] | None = None) -> int:
                 "check": _cmd_check, "import": _cmd_import,
                 "categorize": _cmd_categorize,
                 "organizations": _cmd_organizations, "web": _cmd_web}
-    if cmd == "forecast":
-        print("forecast: see docs — use the journal + hledger for now; "
-              "CLI report lands in the next slice.")
-        return 0
     fn = dispatch.get(cmd)
     if fn is None:
         print(f"unknown command {cmd!r}", file=sys.stderr)

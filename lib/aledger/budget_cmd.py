@@ -1,13 +1,21 @@
-"""budget_cmd — `aledger budget init|show`. Wired into cli.py by the
-coordinator; this module owns the subcommand, not the top dispatch.
+"""budget_cmd — `aledger budget init|show|rollover`. Wired into
+cli.py by the coordinator; this module owns the subcommand, not
+the top dispatch.
 
-Purpose: generate a budget from actuals, and show budgeted vs actual.
+Purpose: generate a budget from actuals, show budgeted vs actual,
+  and roll one month's budget entries over to a new month.
 Inputs: organization journal under $ALEDGER_DATA, fuzzy date references.
-Outputs: budget text on stdout (or a file with --write); a table.
+Outputs: budget text on stdout (or a file with --write); a table;
+  rollover writes budget-YYYY-MM.journal (or reports with --json /
+  --dry-run).
 Invariants:
   - Never edits the main journal; --write only touches
     organizations/<id>/journal/budget-<period>.journal (with a .bak
     backup of any existing file).
+  - rollover: creating a new month's file needs no --yes; --yes is
+    the overwrite consent for an existing budget-YYYY-MM.journal
+    (timestamped backup kept, atomic write). Source is
+    budget-<from>.journal, else the recurring budget-monthly.journal.
   - Money is Decimal; no float.
   - Missing journal -> "No journal data found" + the init/quickstart
     hint, exit code 1.
@@ -15,12 +23,14 @@ Invariants:
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import shutil
 import sys
 from datetime import date
 
 from .budget import (PERIODS, budget_from_actuals, recommend_period,
-                     show_budget, write_budget_file)
+                     rollover_budget, show_budget, write_budget_file)
 from .core.errors import (AledgerError, guard, is_verbose,
                               set_verbose, timed)
 from .core.fuzzy_dates import parse_fuzzy_range
@@ -38,6 +48,13 @@ _NO_JOURNAL_HINT = ("No journal data found\n"
 def _organization(args) -> str:
     from .org import resolve_organization
     return resolve_organization(args)
+
+
+def _bold(text: str) -> str:
+    """Bold when colour is allowed: TTY stdout and NO_COLOR unset."""
+    if sys.stdout.isatty() and "NO_COLOR" not in os.environ:
+        return f"\033[1m{text}\033[0m"
+    return text
 
 
 def _cmd_init(args) -> int:
@@ -102,6 +119,46 @@ def _cmd_show(args) -> int:
     return 0
 
 
+def _cmd_rollover(args) -> int:
+    organization = _organization(args)
+    if not args.dry_run:
+        from .org import require_writable
+        try:
+            require_writable(organization)
+        except ValueError as exc:
+            raise AledgerError("archived", redact(str(exc))) from exc
+    journal_dir = organization_root(organization) / "journal"
+    try:
+        result = rollover_budget(journal_dir, args.from_month,
+                                 args.to_month, overwrite=args.yes,
+                                 dry_run=args.dry_run)
+    except FileExistsError as exc:
+        raise AledgerError(
+            "bad-input", redact(str(exc)),
+            hint="re-run with --yes to overwrite (backup kept)") from exc
+    except FileNotFoundError as exc:
+        raise AledgerError(
+            "not-found", redact(str(exc)),
+            hint="generate one first: aledger budget init "
+                 "--from \"last 6 months\" --to today --write") from exc
+    except ValueError as exc:
+        raise AledgerError("bad-date", redact(str(exc))) from exc
+    result = {"organization": organization, **result}
+    if args.json:
+        print(json.dumps(result, indent=2))
+        return 0
+    verb = "would copy" if args.dry_run else "copied"
+    print(_bold(f"Budget rollover {result['from']} -> {result['to']}"))
+    print(f"{verb} {result['entries']} entries")
+    print(f"source: {result['source']}")
+    print(f"target: {result['target']}")
+    if result["backup"]:
+        print(f"backup: {result['backup']}")
+    if args.dry_run and result["overwritten"] and not args.yes:
+        print("target exists: re-run with --yes to overwrite it")
+    return 0
+
+
 def _build_parser() -> argparse.ArgumentParser:
     from .org import add_organization_argument
     p = argparse.ArgumentParser(prog="aledger budget")
@@ -122,6 +179,22 @@ def _build_parser() -> argparse.ArgumentParser:
     show = sub.add_parser("show", help="budgeted vs actual for a month")
     show.add_argument("--month", help="YYYY-MM (default: current month)")
     add_organization_argument(show)
+    roll = sub.add_parser(
+        "rollover",
+        help="copy a month's budget entries to a new month "
+             "(budget-YYYY-MM.journal)")
+    roll.add_argument("--from", dest="from_month", required=True,
+                      help="source month YYYY-MM")
+    roll.add_argument("--to", dest="to_month", required=True,
+                      help="target month YYYY-MM")
+    roll.add_argument("--yes", action="store_true",
+                      help="overwrite an existing target budget "
+                           "(backup kept); not needed for a new month")
+    roll.add_argument("--dry-run", action="store_true",
+                      help="report what would happen; write nothing")
+    roll.add_argument("--json", action="store_true",
+                      help="JSON output")
+    add_organization_argument(roll)
     return p
 
 
@@ -139,6 +212,8 @@ def main(argv: list[str] | None = None) -> int:
         args.verbose = True
     if args.cmd == "init":
         return _cmd_init(args)
+    if args.cmd == "rollover":
+        return _cmd_rollover(args)
     return _cmd_show(args)
 
 

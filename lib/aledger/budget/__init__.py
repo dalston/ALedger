@@ -29,7 +29,7 @@ from ..journal import Transaction, parse_file
 
 __all__ = ["BudgetLine", "parse_budget", "compare", "budget_from_actuals",
            "recommend_period", "show_budget", "write_budget_file",
-           "PERIODS"]
+           "parse_month", "rollover_budget", "PERIODS"]
 
 PERIODS = ("daily", "weekly", "monthly", "quarterly", "yearly")
 
@@ -203,8 +203,10 @@ def show_budget(journal_path: str | Path, month: str | None = None) -> dict:
     """Budgeted vs actual for one month.
 
     `journal_path` is the main journal; the budget journal is the
-    `budget-*.journal` file in the same directory (first match,
-    preferring budget-monthly.journal). `month` is 'YYYY-MM' or None
+    `budget-*.journal` file in the same directory (preferring the
+    month-specific budget-YYYY-MM.journal written by rollover, then
+    budget-monthly.journal, then first match). `month` is 'YYYY-MM'
+    or None
     (current month). Returns a dict with month, lines (account,
     budgeted/actual/diff as Money), and totals.
     """
@@ -219,10 +221,13 @@ def show_budget(journal_path: str | Path, month: str | None = None) -> dict:
     end = date(year, mon, calendar.monthrange(year, mon)[1])
     candidates = sorted(journal_path.parent.glob("budget-*.journal"))
     budget_path = None
-    monthly = journal_path.parent / "budget-monthly.journal"
-    if monthly.is_file():
-        budget_path = monthly
-    elif candidates:
+    for preferred in (f"budget-{month}.journal",
+                      "budget-monthly.journal"):
+        candidate = journal_path.parent / preferred
+        if candidate.is_file():
+            budget_path = candidate
+            break
+    if budget_path is None and candidates:
         budget_path = candidates[0]
     budget = parse_budget(budget_path.read_text(encoding="utf-8")) \
         if budget_path else []
@@ -251,3 +256,8 @@ def write_budget_file(path: str | Path, text: str) -> Path:
     path = Path(path)
     atomic_write(path, text)
     return path
+
+
+# Rollover lives in budget/rollover.py (module-size limit);
+# imported last: it reads BudgetLine/parse_budget from this module.
+from .rollover import parse_month, rollover_budget  # noqa: E402,F401

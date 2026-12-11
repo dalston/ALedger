@@ -70,6 +70,14 @@ aledger quickstart FILE.csv --organization organization-1
 | `categories [--list] [--rename OLD NEW --yes] [--merge OLD NEW --yes]` | Account tree TUI (curses); `--list` prints tree + balances; rename/merge rewrite journal postings + rules (backup, re-parse) |
 | `calendar [--print [YYYY-MM]] [--day YYYY-MM-DD]` | Month-view TUI (curses) with per-day expense totals; `--print` / `--day` are headless |
 | `classify [--list] [--dry-run] [--apply N --account ACCT [--learn] --yes]` | Uncategorized queue TUI (curses) with categoriser suggestion + confidence; `--learn` saves a learned rule only on confirmation |
+| `forecast [--months N] [--json]` | Mean monthly spend per account, per commodity |
+| `budget rollover --from YYYY-MM --to YYYY-MM [--yes]` | Materialise a month budget file from the recurring/from-month budget (`--yes` = overwrite, backup) |
+| `recategorize [--dry-run] [--yes] [--all] [--learn] [--json]` | Re-apply categoriser; dry-run default; correction history (hash only) in org `config/corrections.jsonl` |
+| `reconcile\|dedupe\|overlap\|merge\|preprocess\|latest\|journal-diff\|rules-diff\|ofx FILE [--json]` | Import pipeline (also `pipeline <cmd>`); writes need `--write/--out` + `--yes`; OFX/QFX preview/import with FITID dedupe |
+| `report [--month YYYY-MM\|--year YYYY] [--format csv\|tsv\|json\|table]` | Income/expense/balances, spreadsheet-friendly |
+| `chart [--months N] [--format terminal\|svg] [--out FILE]` | Monthly income vs expenses |
+| `tax-export --year YYYY [--format csv\|json]` | Yearly totals by category (not tax advice) |
+| `burndown [--month YYYY-MM] [--format table\|json\|csv]` | Daily cumulative spend vs budget pace |
 | `organizations` | List organizations under `$ALEDGER_DATA` |
 | `web [--port N] [--no-token] [--single-user]` | Web/API server (localhost, token required by default; `--single-user` is testing only: bypasses user management + token auth, local owns every org) |
 | `--install [--system]` | Install systemd unit — NOT enabled on boot |

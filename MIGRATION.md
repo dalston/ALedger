@@ -18,7 +18,8 @@
 |---|---|---|
 | 1 | `core` + `journal` | Done in this PR (`aledger.core`, `aledger.journal`) |
 | 2 | `csv_import` + `rules` + `categorize` | Done in this PR |
-| 3 | `budget` + `forecast` | Done in this PR (core compute; CLI report next) |
+| 3 | `budget` + `forecast` | Done: compute + `forecast` CLI + `budget rollover` + `recategorize` |
+| 3b | Import pipeline + reports | Done: reconcile/dedupe/overlap/merge/preprocess/latest/journal-diff/rules-diff/OFX-QFX; report/chart/tax-export/burndown |
 | 4 | Web/API extraction | New read-only `aledger.web` done; split `hl_web_templates.py` (7,356 lines) into `web/static/` + small handlers |
 | 5 | TUI splits | `hl_ai_tui.py` (2,253), `hl_calendar.py` (2,218), `hl_categories_ui.py` (1,878), `hl_classify_ui.py` (1,448) |
 | 6 | `hl_report.py` (2,431), `hl_mcp_tools.py` (1,263), `hl_forecast.py` (1,179) | Split or re-implement on new core |

@@ -82,6 +82,14 @@ bin/aledger categorize DESC           # rules/keyword account for a description
 bin/aledger categories [--list]       # account-tree TUI; --rename/--merge OLD NEW --yes (headless)
 bin/aledger calendar [--print [YYYY-MM]] [--day YYYY-MM-DD]  # month-view TUI
 bin/aledger classify [--list]         # uncategorized queue TUI; --apply N --account ACCT [--learn] --yes
+bin/aledger forecast [--months 3] [--json]
+bin/aledger budget rollover --from 2026-06 --to 2026-07
+bin/aledger recategorize [--yes] [--all] [--learn] [--json]  # dry-run default
+bin/aledger reconcile|dedupe|overlap|merge|preprocess|latest|journal-diff|rules-diff|ofx FILE [--json]
+bin/aledger report [--month 2026-06] [--format csv|json|table]
+bin/aledger chart [--months 6] [--format terminal|svg]
+bin/aledger tax-export --year 2026 [--format csv|json]
+bin/aledger burndown [--month 2026-06] [--format table|json|csv]
 bin/aledger web [--port N]            # web/API on 127.0.0.1:8080 (token required)
 bin/aledger web --single-user         # testing only: bypass user mgmt + token
                                       # (also: --single-user before web, ALEDGER_SINGLE_USER=1,

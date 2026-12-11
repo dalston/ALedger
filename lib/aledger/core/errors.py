@@ -74,7 +74,9 @@ ERROR_CODES: dict[str, tuple[str, int]] = {
     "ollama-model": ("pull the model: `ollama pull <model>`", 1),
     "web-token": ("fix ownership: `sudo chown -R $(id -u):$(id -g) "
                   "$ALEDGER_DATA`, or set ALEDGER_WEB_TOKEN", 1),
-    "io-error": ("check the path exists and is writable", 1),
+    "io-error": ("check the path exists and is writable; if a "
+                 "container wrote it as another user, fix ownership: "
+                 "`sudo chown -R $(id -u):$(id -g) $ALEDGER_DATA`", 1),
     "no-tty": ("use the headless flag (--list / --print / --dry-run)", 1),
     "no-curses": ("use the headless flag (--list / --print / --dry-run)", 1),
     "broken-install": ("run `git fetch origin && git checkout "

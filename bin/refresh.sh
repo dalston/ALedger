@@ -49,6 +49,9 @@ need() { command -v "$1" >/dev/null 2>&1 || { echo "refresh.sh: missing '$1'" >&
 diagnose() {
   step "diagnose: docker + web status (no rebuild)"
   need docker
+  echo "--- data dir ownership (must match you: $(id -u):$(id -g)) ---"
+  ls -ld "${ALEDGER_DATA:-$HOME/.aledger}" 2>&1 \
+    || echo "refresh.sh: no data dir yet"
   echo "--- docker compose ps ---"
   docker compose ps || echo "refresh.sh: 'docker compose ps' failed (see above)"
   echo "--- docker ps (aledger container) ---"
@@ -103,6 +106,19 @@ if [ "$RUN_INSTALL" = 1 ]; then
 fi
 if [ "$RUN_DOCKER" = 1 ]; then
   need docker
+  # Bind-mount permissions: container must write ~/.aledger as YOU.
+  # Export your real uid/gid (compose ${UID}/${GID} never worked:
+  # UID is unexported in bash, GID is not a bash variable).
+  export ALEDGER_UID="$(id -u)" ALEDGER_GID="$(id -g)"
+  DATA_DIR="${ALEDGER_DATA:-$HOME/.aledger}"
+  mkdir -p "$DATA_DIR"
+  OWNER="$(stat -c '%u:%g' "$DATA_DIR" 2>/dev/null || echo '?')"
+  if [ "$OWNER" != "$ALEDGER_UID:$ALEDGER_GID" ]; then
+    echo "refresh.sh: WARNING: $DATA_DIR is owned by $OWNER, not" >&2
+    echo "  $ALEDGER_UID:$ALEDGER_GID (you). The container entrypoint" >&2
+    echo "  will fix ownership on startup. To fix it now:" >&2
+    echo "    sudo chown -R $ALEDGER_UID:$ALEDGER_GID $DATA_DIR" >&2
+  fi
   if [ "$SINGLE_USER" = 1 ]; then
     export ALEDGER_SINGLE_USER=1
     echo "refresh.sh: WARNING: --single-user: container bypasses user "

@@ -18,6 +18,8 @@ if [[ "${1:-}" == "--docker" ]]; then
   shift
   exec docker run --rm -p 127.0.0.1:8080:8080 \
     -e ALEDGER_DATA=/data \
+    -e ALEDGER_UID="$(id -u)" \
+    -e ALEDGER_GID="$(id -g)" \
     -e ALEDGER_IN_DOCKER=1 \
     -e ALEDGER_SINGLE_USER="${ALEDGER_SINGLE_USER:-}" \
     -e ALEDGER_WEB_HOST=0.0.0.0 \

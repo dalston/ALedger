@@ -18,11 +18,16 @@ services:
       # the host mapping below still restricts exposure to localhost.
       ALEDGER_IN_DOCKER: "1"
       ALEDGER_WEB_HOST: 0.0.0.0
-      # Host uid/gid, so the entrypoint can chown /data to match the
-      # host user. Without this a root-owned or non-1000 $ALEDGER_DATA
-      # crashes the container with PermissionError on /data/config.
-      ALEDGER_UID: ${UID:-1000}
-      ALEDGER_GID: ${GID:-1000}
+      # Host uid/gid, so the container writes /data with the
+      # permissions of the user running it. Empty (the default) =
+      # entrypoint infers them from the owner of the bind-mounted
+      # ~/.aledger. bin/refresh.sh exports ALEDGER_UID/GID from
+      # `id -u`/`id -g`. Do NOT use ${UID}/${GID} here: UID is an
+      # unexported bash builtin and GID is not a bash variable, so
+      # compose always defaulted to 1000:1000 and chowned the host
+      # user's ~/.aledger away from them.
+      ALEDGER_UID: ${ALEDGER_UID:-}
+      ALEDGER_GID: ${ALEDGER_GID:-}
       # Testing only: ALEDGER_SINGLE_USER=1 bypasses user management
       # + token auth (local owns every org). Never set in production.
       ALEDGER_SINGLE_USER: ${ALEDGER_SINGLE_USER:-}

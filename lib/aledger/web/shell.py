@@ -18,7 +18,7 @@ from .shell_panels import HELP_HTML, account_sidebar, entry_panel
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "forest1-links1"
+STATIC_VERSION = "nebula1"
 NAV = (("dashboards", "Dashboards", "/"), ("budget", "Budget", "/budget"),
        ("burndown", "Burn-down", "/burndown"),("transactions", "Transactions", "/transactions"),
        ("calendar", "Calendar", "/calendar"),

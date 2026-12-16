@@ -54,8 +54,9 @@ Routes: pages above · `GET /login` sign-in page · `POST /login`
 (`journal_ok`, transaction count, never raises).
 Theme: dark/light/forest cycle in the header, saved as `hl-theme`.
 Settings has a background-image checkbox beside the theme select
-(per-theme in-repo SVG tile, default on, saved as
-`aledger-background-image`).
+(per-theme in-repo SVG art — dark is a colourful nebula space
+scene, full-page with a portrait phone variant; light/forest are
+subtle tiles — default on, saved as `aledger-background-image`).
 Viewer role is read-only, enforced server-side.
 
 No journal yet? `aledger status` says so and prints the fix:

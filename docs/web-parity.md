@@ -281,15 +281,23 @@ also 320px), portrait and landscape; content/numbers first.
   shadow — box-shadow only, so emphasis never shifts layout;
   tabular right-aligned money, muted labels, larger key
   figures. Dark/light palettes unchanged; slate replaced by forest (above).
-- **Theme backgrounds:** per-theme in-repo SVG tile
-  (`static/bg-dark.svg` / `bg-light.svg` / `bg-forest.svg`,
-  whitelist-served, offline, no animation) under the opaque
-  panes; motifs ≤6% opacity so text over them stays WCAG AA
-  (contrast test blends every motif colour over `--bg`).
-  Phone tile 260px offset, large-monitor 720px raised;
-  print excludes backgrounds; `prefers-reduced-motion`
-  needs nothing (static art). Chart labels use the theme
-  default text colour (`svg.chart text{fill:var(--fg)}`).
+- **Theme backgrounds:** per-theme in-repo SVG art
+  (whitelist-served, offline, no animation) under the opaque
+  panes, Settings checkbox default ON. Dark is a colourful
+  nebula space scene (`static/bg-dark.svg`, layered
+  violet/magenta/teal/amber/indigo clouds, star field,
+  distant galaxy, planet limb) as a scaling full-page image
+  (`cover`, no repeat), with a portrait composition for
+  phones (`static/bg-dark-phone.svg`, ≤720px). Light/forest
+  keep subtle tiles (`bg-light.svg` / `bg-forest.svg`,
+  motifs ≤6% opacity; phone tile 260px offset, large-monitor
+  720px raised). Text over the art stays WCAG AA: the
+  contrast test blends every tile motif and every nebula
+  gradient stop (plus two-cloud peak overlap and the dark
+  veil) and re-checks all text colours. Print excludes
+  backgrounds; `prefers-reduced-motion` needs nothing
+  (static art). Chart labels use the theme default text
+  colour (`svg.chart text{fill:var(--fg)}`).
 - Verified by CSS-contract tests (`tests_new/
   test_web_responsive.py`), not on real hardware.
 

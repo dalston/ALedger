@@ -2,13 +2,18 @@
    :root.light / :root.forest. Forest is a dark-forest palette
    (deep greens, moss, bark amber, canopy sky) replacing the
    former slate theme; a stored "slate" preference migrates to
-   "forest" in theme.js. Each theme names a subtle, tileable,
-   in-repo background SVG (--bg-image, static/bg-*.svg); it is
+   "forest" in theme.js. Each theme names an in-repo
+   background SVG (--bg-image, static/bg-*.svg); it is
    applied only under :root.theme-bg (layout.css), which
    theme.js sets pre-paint from the persisted checkbox
-   preference (default ON: motifs are <=6% opacity, so text
-   contrast stays AA — tests_new/test_web_font.py blends every
-   motif colour over --bg and re-checks).
+   preference (default ON). Light/forest use subtle tileable
+   motifs (<=6% opacity); dark uses a colourful nebula space
+   scene as a scaling full-page image (cover, no repeat),
+   with a portrait phone variant (--bg-image-phone,
+   responsive.css). Panes stay opaque and cloud alphas plus a
+   dark veil keep every text colour WCAG AA over the art —
+   tests_new/test_web_font.py blends every motif/stop colour
+   over --bg and re-checks.
    Separation is by background step + shadow, never rule lines:
    --bg (page) < --bg-surface (pane) < --bg-raised (control/hover),
    --bg-inset is the sunken step for inputs and wells.
@@ -21,7 +26,11 @@
    Mono is reserved for money/code, where fixed advance plus
    tabular figures keep columns of amounts aligned. */
 :root{
+  /* Dark: nebula space scene, full-page cover (not a tile);
+     portrait phones get their own composition. */
   --bg-image:url("bg-dark.svg");
+  --bg-image-phone:url("bg-dark-phone.svg");
+  --bg-size:cover;--bg-repeat:no-repeat;
   --bg:#1e1e2e;--bg-surface:#252536;--bg-raised:#2d2d44;
   --bg-inset:#1a1a28;
   --fg:#cdd6f4;--fg-dim:#9aa0b8;--fg-muted:#a6adc8;
@@ -43,6 +52,8 @@
 }
 :root.light{
   --bg-image:url("bg-light.svg");
+  --bg-image-phone:url("bg-light.svg");
+  --bg-size:480px 480px;--bg-repeat:repeat;
   --bg:#f5f5f5;--bg-surface:#ffffff;--bg-raised:#e8e8ef;
   --bg-inset:#ececf3;
   --fg:#1e1e2e;--fg-dim:#616478;--fg-muted:#585b70;
@@ -61,6 +72,8 @@
    complementary (sky/amber) and both AA (see accounts.css). */
 :root.forest{
   --bg-image:url("bg-forest.svg");
+  --bg-image-phone:url("bg-forest.svg");
+  --bg-size:480px 480px;--bg-repeat:repeat;
   --bg:#12241a;--bg-surface:#1a3022;--bg-raised:#243d2b;
   --bg-inset:#0d1c13;
   --fg:#e6f0e2;--fg-dim:#b9cdb2;--fg-muted:#c4d8bc;

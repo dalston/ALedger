@@ -44,8 +44,11 @@ STATIC_FILES = {
         "chart-links.js", "text/javascript; charset=utf-8"),
     "/static/chart-links.css": (
         "chart-links.css", "text/css; charset=utf-8"),
-    # Per-theme background art (themes.css --bg-image).
+    # Per-theme background art (themes.css --bg-image);
+    # dark nebula scene has a portrait phone variant.
     "/static/bg-dark.svg": ("bg-dark.svg", "image/svg+xml"),
+    "/static/bg-dark-phone.svg": (
+        "bg-dark-phone.svg", "image/svg+xml"),
     "/static/bg-light.svg": ("bg-light.svg", "image/svg+xml"),
     "/static/bg-forest.svg": (
         "bg-forest.svg", "image/svg+xml"),

@@ -6,7 +6,9 @@ period-bar -/+ buttons right of Read-Only (writer toggle and
 viewer badge), persisted 14-22px in 1px steps, WCAG AA text
 contrast in dark/light/forest (forest replaces slate; a
 stored "slate" migrates to "forest"), per-theme background
-SVG tiles (Settings checkbox, default ON) that keep text AA,
+art (dark = colourful nebula space scene, full-page cover
+with a portrait phone variant; light/forest = SVG tiles;
+Settings checkbox, default ON) that keeps text AA,
 chart labels in the theme text colour, tabular money in a
 mono stack. CSS/JS-contract tests; no browser here.
 """
@@ -48,7 +50,8 @@ def test_font_stack_local_proportional_no_download():
     # are the in-repo per-theme background SVGs (offline).
     assert "@font-face" not in ALL_CSS
     assert set(re.findall(r'url\("([^"]+)"\)', ALL_CSS)) == {
-        "bg-dark.svg", "bg-light.svg", "bg-forest.svg"}
+        "bg-dark.svg", "bg-dark-phone.svg",
+        "bg-light.svg", "bg-forest.svg"}
     # Body/controls use sans; mono only for money/code/dates.
     layout = CSS["layout.css"]
     assert "font-family:var(--font-sans);font-size:1rem" in layout
@@ -206,16 +209,42 @@ def test_background_assets_checkbox_and_media():
         assert "http" not in svg.replace(
             "http://www.w3.org/2000/svg", "")
         assert 'href="#' in svg or "href=" not in svg
+    # Dark nebula: full-page cover scene + portrait phone
+    # variant; light/forest keep their 480px tiles.
+    assert '--bg-image-phone:url("bg-dark-phone.svg")' in themes
+    assert "--bg-size:cover;--bg-repeat:no-repeat" in themes
+    assert themes.count("--bg-size:480px 480px") == 2
+    assert STATIC_FILES["/static/bg-dark-phone.svg"] == (
+        "bg-dark-phone.svg", "image/svg+xml")
+    for asset, dims in (("bg-dark.svg", 'width="1600"'),
+                        ("bg-dark-phone.svg", 'width="720"')):
+        svg = (STATIC / asset).read_text()
+        assert dims in svg and "nebula" in svg
+        # Layered nebula clouds, galaxy, planet limb, stars.
+        for marker in ('id="neb-violet"', 'id="neb-magenta"',
+                       'id="neb-teal"', 'id="neb-amber"',
+                       'id="galaxy-core"', 'id="planet-rim"',
+                       'preserveAspectRatio="xMidYMid slice"'):
+            assert marker in svg, (asset, marker)
+        assert svg.count("<circle") >= 100  # star field
     # Applied only under the pre-paint class; panes opaque.
     assert ":root.theme-bg body{background-image:" \
         "var(--bg-image)" in CSS["layout.css"]
-    assert "background-size:480px 480px" in CSS["layout.css"]
+    assert "background-size:var(--bg-size,480px 480px)" \
+        in CSS["layout.css"]
     resp = CSS["responsive.css"]
-    # Distinct phone vs large-monitor presentation.
-    assert "background-size:260px 260px" in resp
+    # Distinct phone vs large-monitor presentation: tiles
+    # scale for light/forest; dark swaps in the portrait
+    # nebula on phones and stays cover on large monitors.
+    assert ":root.light.theme-bg body,:root.forest.theme-bg" \
+        " body{\n    background-size:260px 260px" in resp
     assert "background-position:-70px top" in resp
     assert "background-size:720px 720px" in resp
     assert "background-position:center -140px" in resp
+    assert ":root:not(.light):not(.forest).theme-bg body{" \
+        in resp
+    assert "background-image:var(--bg-image-phone)" in resp
+    assert "background-size:cover" in resp
     # Print excludes backgrounds; reduced motion kills motion
     # (the art itself never animates).
     print_css = resp.split("@media print")[1]
@@ -236,10 +265,10 @@ def test_background_assets_checkbox_and_media():
 
 
 def test_background_motifs_keep_text_aa():
-    # Blend every motif colour (fill at its fill-opacity) over
-    # the theme --bg: all text colours stay AA over the art.
+    # Light/forest tiles: blend every motif colour (fill at
+    # its fill-opacity) over the theme --bg: text stays AA.
     for (selector, var), name in zip(
-            _theme_vars(), ("dark", "light", "forest")):
+            _theme_vars()[1:], ("light", "forest")):
         svg = (STATIC / f"bg-{name}.svg").read_text()
         motifs = re.findall(
             r'fill="(#[0-9a-f]{6})" fill-opacity="([\d.]+)"',
@@ -256,6 +285,48 @@ def test_background_motifs_keep_text_aa():
                 ratio = _contrast(var[key], blended)
                 assert ratio >= 4.5, (
                     selector, name, colour, key, round(ratio, 2))
+    # Dark nebula scene: composite gradient stops over the
+    # deep-space base, then the dark veil rect over the
+    # clouds. Every stop alone, every pair of distinct cloud
+    # peaks overlapping, and the galaxy core must keep all
+    # dark text colours AA (panes/header/period/footer are
+    # opaque; this covers text in the content gaps).
+    import itertools
+    var = _theme_vars()[0][1]
+    base = _rgb("#0a0d1f")
+
+    def blend(fg, alpha, bg):
+        return tuple(fg[i] * alpha + bg[i] * (1 - alpha)
+                     for i in range(3))
+
+    for asset in ("bg-dark.svg", "bg-dark-phone.svg"):
+        svg = (STATIC / asset).read_text()
+        veil = float(re.search(
+            r'fill="#0a0d1f" opacity="([\d.]+)"/>', svg).group(1))
+        stops = [(c, float(o)) for c, o in re.findall(
+            r'stop-color="(#[0-9a-f]{6})" '
+            r'stop-opacity="([\d.]+)"', svg)]
+        assert stops and veil >= 0.4, asset
+        scenes = [blend(base, veil,
+                        blend(_rgb(c), a, base))
+                  for c, a in stops if a > 0]
+        # Cloud peaks only (neb-* gradients), not the galaxy
+        # core / planet rim strokes checked as single stops.
+        peaks = sorted(set(re.findall(
+            r'id="neb-\w+">\s*<stop offset="0" '
+            r'stop-color="(#[0-9a-f]{6})"', svg)))
+        assert len(peaks) >= 6, (asset, peaks)  # colourful
+        for first, second in itertools.combinations(peaks, 2):
+            peak_alpha = max(a for c, a in stops if c == first)
+            scenes.append(blend(
+                base, veil, blend(
+                    _rgb(second), peak_alpha,
+                    blend(_rgb(first), peak_alpha, base))))
+        for scene in scenes:
+            for key in TEXT_VARS:
+                ratio = _contrast(var[key], scene)
+                assert ratio >= 4.5, (
+                    asset, key, round(ratio, 2))
 
 
 def test_chart_labels_use_theme_text_colour():
@@ -307,7 +378,8 @@ def test_login_inherits_font_and_assets_within_budget():
     for path in [STATIC / n for n in (
             "themes.css", "layout.css", "components.css",
             "responsive.css", "theme.js", "app.js",
-            "bg-dark.svg", "bg-light.svg", "bg-forest.svg")]:
+            "bg-dark.svg", "bg-dark-phone.svg",
+            "bg-light.svg", "bg-forest.svg")]:
         assert len(path.read_text().splitlines()) <= 300, path
     readme = (ROOT / "README.md").read_text()
     assert "zypper install mozilla-fira-fonts" in readme

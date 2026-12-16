@@ -3,36 +3,36 @@
    Panes become floating drawers instead of squeezing content:
    detail <=1100px, accounts <=900px, nav a dropdown on phones.
    The period bar is never hidden on screen; on phones it
-   scrolls sideways inside itself. No page-level x-scroll. */
+   wraps. No page-level x-scroll, even at the 22px max font
+   size: no breakpoint overrides the user's root font size
+   (theme.js inline style), widths that hold text are rem. */
 
 /* ---- Large monitors ---- */
 @media (min-width:1601px){
-  html,body{font-size:14px}
   #header,.time-period-bar,#footer{padding-left:24px;
     padding-right:24px}
-  #main{grid-template-columns:300px minmax(0,1fr) 360px}
-  #main.no-detail{grid-template-columns:300px minmax(0,1fr)}
+  #main{grid-template-columns:18.75rem minmax(0,1fr) 22.5rem}
+  #main.no-detail{grid-template-columns:18.75rem minmax(0,1fr)}
   #content{padding:22px 28px 42px}
   .widget-grid{gap:18px;
-    grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
-  .cards{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
-  .widget .big{font-size:34px}
-  .card .amount{font-size:29px}
+    grid-template-columns:repeat(auto-fit,minmax(21.25rem,1fr))}
+  .cards{grid-template-columns:repeat(auto-fit,minmax(11.9rem,1fr))}
+  .widget .big{font-size:2.13rem}
+  .card .amount{font-size:1.81rem}
   td{padding:7px 10px}
 }
 @media (min-width:2101px){
-  html,body{font-size:15px}
   #content{padding:26px 38px 48px}
   .widget-grid{grid-template-columns:repeat(auto-fit,
-    minmax(390px,1fr))}
+    minmax(24.4rem,1fr))}
 }
 
 /* ---- Tablet landscape / small laptop: detail is a drawer ---- */
 @media (max-width:1100px){
   #main,#main.no-detail{
-    grid-template-columns:clamp(175px,23vw,235px) minmax(0,1fr)}
+    grid-template-columns:clamp(11rem,23vw,14.7rem) minmax(0,1fr)}
   #detail{position:fixed;top:0;right:0;bottom:0;z-index:500;
-    width:min(340px,88vw);height:100dvh;box-shadow:var(--shadow-lg);
+    width:min(21.25rem,88vw);height:100dvh;box-shadow:var(--shadow-lg);
     transform:translateX(105%);visibility:hidden;
     transition:transform 220ms ease,box-shadow var(--transition),
       visibility 0s 220ms}
@@ -47,7 +47,7 @@
   #detail .drawer-close{display:inline-flex}
   #content{padding:14px 16px 28px}
   .widget-grid{grid-template-columns:repeat(auto-fit,
-    minmax(min(270px,100%),1fr))}
+    minmax(min(16.9rem,100%),1fr))}
   #footer{gap:12px}
 }
 
@@ -55,7 +55,7 @@
 @media (max-width:900px){
   #main,#main.no-detail{grid-template-columns:minmax(0,1fr)}
   #sidebar{position:fixed;top:0;left:0;bottom:0;z-index:500;
-    width:min(305px,86vw);height:100dvh;box-shadow:var(--shadow-lg);
+    width:min(19rem,86vw);height:100dvh;box-shadow:var(--shadow-lg);
     transform:translateX(-105%);visibility:hidden;
     transition:transform 220ms ease,box-shadow var(--transition),
       visibility 0s 220ms}
@@ -86,7 +86,7 @@
   body.nav-open #primary-nav,body.nav-open #header .nav{
     display:flex}
   #primary-nav .nav-btn,#header .nav .nav-btn{color:var(--fg);
-    width:100%;text-align:left;padding:11px 13px;font-size:13px}
+    width:100%;text-align:left;padding:11px 13px;font-size:1rem}
   #primary-nav .nav-btn:hover,#header .nav .nav-btn:hover{
     background:var(--bg-hover)}
   #primary-nav .nav-btn.active,#header .nav .nav-btn.active{
@@ -96,8 +96,9 @@
 
 /* ---- Phone ---- */
 @media (max-width:720px){
-  #header{padding:6px 9px;gap:6px;flex-wrap:nowrap}
-  #header .logo{font-size:14px}
+  /* Wrap rather than overflow at the 22px max font size. */
+  #header{padding:6px 9px;gap:6px;flex-wrap:wrap}
+  #header .logo{font-size:1.05rem}
   #header select{max-width:88px;flex:0 1 auto}
   #header>.nav-btn{padding:6px 7px;flex:none}
   #print-btn{display:none} /* lowest priority on a phone */
@@ -110,7 +111,7 @@
   /* Period menu escapes the bar as a fixed sheet. */
   .tp-period-select{position:fixed;left:8px;right:8px;top:132px;
     z-index:320;padding:6px}
-  .tp-period-select button{padding:11px 13px;font-size:13px}
+  .tp-period-select button{padding:11px 13px;font-size:1rem}
   /* Period bar wraps in priority order: prev/label/range/next
      always on the first line, explicit dates + entry/edit below.
      The range itself is never scrolled or menued away. */
@@ -123,19 +124,21 @@
   .time-period-bar>.tp-nav:nth-of-type(5){order:4}
   .time-period-bar>.tp-date-group{order:5;flex:none}
   .time-period-bar>#entry-open{order:6}
-  .time-period-bar>.edit-mode-btn{order:7;margin-left:auto}
+  .time-period-bar>.edit-mode-btn,
+  .time-period-bar>.read-only-badge{order:7;margin-left:auto}
+  .time-period-bar>.font-controls{order:8}
   #content{padding:11px 10px 82px}
   .widget-grid,.cards{grid-template-columns:minmax(0,1fr)}
   .widget,.card{padding:13px}
   /* Tables scroll in their wrap (sticky header), page does not. */
   .table-wrap{max-height:68dvh}
-  .table-wrap table{min-width:560px}
+  .table-wrap table{min-width:35rem}
   th{padding:7px}
   td{padding:6px 7px}
   .cal-grid{gap:4px}
   .cal-day{min-height:62px;padding:5px}
   .global-search-bar input{flex-basis:100%}
-  .toolbar h2,.cal-head h2{font-size:16px}
+  .toolbar h2,.cal-head h2{font-size:1.15rem}
   #toast{bottom:76px;width:max-content;max-width:calc(100vw - 20px)}
   .help-box{padding:17px;max-height:calc(100dvh - 24px)}
   #help-overlay{padding:12px}
@@ -145,16 +148,16 @@
   #header .logo small{display:none}
   #header select{max-width:82px}
   #accounts-toggle,#detail-toggle,.menu-toggle,#nav-toggle{
-    padding:6px 8px;font-size:12px}
-  .tp-date-input{width:106px}
-  .tp-label{min-width:56px}
+    padding:6px 8px;font-size:.92rem}
+  .tp-date-input{width:6.8rem}
+  .tp-label{min-width:3.5rem}
   #content{padding:10px 8px 22px}
-  .widget .big{font-size:24px}
-  .card .amount{font-size:22px}
-  .table-wrap table{min-width:535px}
-  .cal-day{min-height:55px;font-size:10px;padding:4px}
-  .cal-day .total{font-size:10px}
-  .cal-dow{font-size:10px}
+  .widget .big{font-size:1.5rem}
+  .card .amount{font-size:1.38rem}
+  .table-wrap table{min-width:33.4rem}
+  .cal-day{min-height:55px;font-size:.8rem;padding:4px}
+  .cal-day .total{font-size:.8rem}
+  .cal-dow{font-size:.8rem}
   .kv{gap:4px 9px}
   .help-row{flex-direction:column;gap:1px;margin-bottom:7px}
   .help-key{min-width:0}
@@ -163,10 +166,10 @@
 }
 @media (max-width:380px){
   #header{padding:5px 7px;gap:5px}
-  #header .logo{font-size:13px;letter-spacing:0}
-  #header select{max-width:72px;font-size:11px}
+  #header .logo{font-size:1rem;letter-spacing:0}
+  #header select{max-width:72px;font-size:.85rem}
   .time-period-bar,#time-period-bar{padding:5px 7px;gap:6px}
-  .tp-date-input{width:99px}
+  .tp-date-input{width:6.2rem}
   .tp-btn{padding:4px 7px}
   #content{padding:9px 7px 20px}
   .widget,.card{padding:11px}
@@ -177,19 +180,18 @@
   #entry-panel{padding:14px}
 }
 @media (max-width:340px){
-  html,body{font-size:12px}
   #header select{max-width:64px}
   #accounts-toggle,#detail-toggle,.menu-toggle,#nav-toggle{
-    padding:6px 6px;font-size:11px}
+    padding:6px 6px;font-size:.85rem}
   #content{padding:8px 6px 18px}
   .widget,.card{padding:10px}
-  .card .amount{font-size:21px}
-  .widget .big{font-size:22px}
-  .table-wrap table{min-width:500px}
+  .card .amount{font-size:1.32rem}
+  .widget .big{font-size:1.38rem}
+  .table-wrap table{min-width:31.25rem}
   td{padding:5px 6px}
-  .cal-day{min-height:47px;font-size:9px;padding:3px}
-  .cal-day .total{font-size:9px;letter-spacing:-.02em}
-  .cal-dow{font-size:9px}
+  .cal-day{min-height:47px;font-size:.72rem;padding:3px}
+  .cal-day .total{font-size:.72rem;letter-spacing:-.02em}
+  .cal-dow{font-size:.72rem}
   .login-card{padding:18px}
   .help-box{padding:14px}
   .sidebar-header,.detail-panel-header{padding:8px 9px}
@@ -199,18 +201,18 @@
 @media (min-width:721px) and (max-width:1100px)
        and (orientation:landscape){
   /* Tablet landscape: accounts stay docked, detail floats. */
-  #main,#main.no-detail{grid-template-columns:215px minmax(0,1fr)}
-  #detail{width:min(350px,46vw)}
+  #main,#main.no-detail{grid-template-columns:13.4rem minmax(0,1fr)}
+  #detail{width:min(21.9rem,46vw)}
   #content{padding:13px 16px 24px}
 }
 @media (min-width:721px) and (max-width:900px)
        and (orientation:portrait){
   /* Portrait tablet: both panes float, content gets full width. */
-  #sidebar{width:min(320px,72vw)}
-  #detail{width:min(350px,78vw)}
+  #sidebar{width:min(20rem,72vw)}
+  #detail{width:min(21.9rem,78vw)}
   #content{padding:16px 18px 30px}
   .widget-grid{grid-template-columns:repeat(auto-fit,
-    minmax(min(290px,100%),1fr))}
+    minmax(min(18.1rem,100%),1fr))}
 }
 @media (orientation:landscape) and (max-height:520px){
   /* Phone landscape: height is scarce, width is not. */
@@ -220,12 +222,12 @@
     padding-bottom:4px;scrollbar-width:none}
   .time-period-bar>*,#time-period-bar>*{flex:none}
   .tp-period-select{position:fixed;left:10px;top:108px;z-index:320;
-    width:min(300px,80vw);padding:6px}
+    width:min(18.75rem,80vw);padding:6px}
   .tp-period-select button{min-height:40px}
   #footer{display:none}
   #content{padding:10px 14px 76px}
-  #sidebar{width:min(310px,58vw)}
-  #detail{width:min(340px,62vw)}
+  #sidebar{width:min(19.4rem,58vw)}
+  #detail{width:min(21.25rem,62vw)}
   #primary-nav,#header .nav{max-height:calc(100dvh - 60px)}
   .cal-day{min-height:52px}
   .help-box{max-height:calc(100dvh - 20px);padding:15px}
@@ -240,7 +242,8 @@
   .detail-tab,.dash-tab,.drawer-close,.menu-toggle,#nav-toggle,
   #accounts-toggle,#detail-toggle{min-height:44px}
   .menu-toggle,#nav-toggle,.drawer-close,#header>.nav-btn,
-  .sidebar-ctrl-icons button,.widget-head button{min-width:44px}
+  .sidebar-ctrl-icons button,.widget-head button,
+  .font-btn{min-width:44px;min-height:44px}
   .acct-row{padding-top:9px;padding-bottom:9px}
   .acct-row .toggle{width:22px}
   .detail-panel-header{min-height:44px}
@@ -263,8 +266,9 @@
   #accounts-toggle,#detail-toggle,.drawer-close,.drawer-backdrop,
   #drawer-backdrop,.skip-link,#entry-panel,#help-overlay,#toast,
   .print-hide{display:none!important}
+  html{font-size:11pt!important}
   html,body{overflow:visible;background:#fff;color:#000;
-    font-size:11px}
+    font-size:1rem}
   #app{display:block;height:auto}
   #main{display:block}
   #content{overflow:visible;padding:0;box-shadow:none}

@@ -1,9 +1,11 @@
-"""web.shell_panels — help overlay + Quick Entry panel."""
+"""web.shell_panels — help overlay, Accounts sidebar,
+Quick Entry panel."""
 from __future__ import annotations
 
 import html
 
-__all__ = ["HELP_HTML", "entry_panel"]
+__all__ = ["HELP_HTML", "entry_panel",
+           "account_sidebar"]
 
 
 def esc(value) -> str:
@@ -27,6 +29,27 @@ HELP_HTML = """<div id="help-overlay" role="dialog"
 <span>Focus search box</span></div>
 <div class="help-row"><span class="help-key"><kbd>Esc</kbd></span>
 <span>Clear search / close overlay</span></div></div>
+<div class="help-section"><h4>Accounts</h4>
+<div class="help-row"><span class="help-key"><kbd>c</kbd></span>
+<span>Focus Accounts; typing filters the account list</span></div>
+<div class="help-row"><span class="help-key"><kbd>↑</kbd>/
+<kbd>↓</kbd></span><span>Move account highlight (wraps)</span>
+</div>
+<div class="help-row"><span class="help-key"><kbd>Space</kbd>/
+<kbd>Enter</kbd></span><span>Toggle highlighted account in
+the multi-select filter</span></div>
+<div class="help-row"><span class="help-key"><kbd>⇧</kbd>
+<kbd>Enter</kbd> / middle-click</span><span>Open selected
+accounts in a new tab (highlighted/clicked if none selected)
+</span></div>
+<div class="help-row"><span class="help-key">Click</span>
+<span>Select only that account; All Transactions clears the
+selection</span></div>
+<div class="help-row"><span class="help-key"><kbd>⇧</kbd>-click
+</span><span>Toggle that account in the selection</span></div>
+<div class="help-row"><span class="help-key"><kbd>a</kbd></span>
+<span>Clear all filters except the date range</span></div>
+</div>
 <div class="help-section"><h4>Views</h4>
 <div class="help-row"><span class="help-key"><kbd>1</kbd>–<kbd>6</kbd>
 </span><span>Dashboards / Budget / Burn-down / Transactions /
@@ -51,8 +74,8 @@ Calendar / Workflows</span></div>
 def entry_panel(data: dict) -> str:
     accounts = "".join(f'<option value="{esc(a)}">'
                        for a in data["accounts"])
-    descs = sorted({t["description"]
-                    for t in data["all_transactions"]})
+    descs = data.get("entry_descriptions") or sorted(
+        {t["description"] for t in data["all_transactions"]})
     desc_opts = "".join(f'<option value="{esc(d)}">' for d in descs)
     return f"""<aside id="entry-panel" aria-label="Quick Entry">
 <div class="head"><h3>Quick Entry</h3>
@@ -89,3 +112,72 @@ def entry_panel(data: dict) -> str:
 Save &amp; Continue</button></div></form></aside>"""
 
 
+def account_sidebar(data: dict, active: str, nav, qs) -> str:
+    """Accounts picker: listbox of account-prefix options.
+
+    Selected = in the repeatable ?account= filter (exact entry;
+    descendants are included by prefix). Highlighted = the
+    keyboard cursor (accounts.js moves it, wrapping). Plain
+    click (the href) selects only that account; All
+    Transactions clears the selection. Both preserve search
+    and the date range via qs()."""
+    path = dict((k, p) for k, _l, p in nav)[active]
+    filters = data.get("account_filters") or (
+        [data["account_filter"]]
+        if data.get("account_filter") else [])
+    rows, highlighted = [], "acct-opt-all"
+    for i, row in enumerate(data["account_rows"]):
+        selected = row["name"] in filters
+        if selected and highlighted == "acct-opt-all":
+            highlighted = f"acct-opt-{i}"
+        top = " top" if row["depth"] == 0 else ""
+        toggle = "▾" if row["has_children"] else "·"
+        href = f"{path}{qs(data, account=[row['name']])}"
+        hl = " highlighted" if highlighted == f"acct-opt-{i}" \
+            else ""
+        rows.append(
+            f'<a class="acct-row{top}'
+            f'{" selected" if selected else ""}{hl}" '
+            f'id="acct-opt-{i}" role="option" tabindex="-1" '
+            f'aria-selected="{"true" if selected else "false"}" '
+            f'data-account="{esc(row["name"])}" '
+            f'style="padding-left:{6 + row["depth"] * 14}px" '
+            f'href="{href}" title="{esc(row["name"])}">'
+            f'<span class="toggle">{toggle}</span>'
+            f'<span class="name">{esc(row["label"])}</span>'
+            f'<span class="bal">{esc(row["balances"])}</span></a>')
+    rows_html = "".join(rows)
+    count = (f"{len(filters)} selected" if filters
+             else "All Transactions")
+    all_sel = " selected" if not filters else ""
+    all_hl = " highlighted" if highlighted == "acct-opt-all" else ""
+    return f"""<aside id="sidebar" aria-label="Accounts">
+<div class="sidebar-header"><span>Accounts</span>
+<span id="acct-selected-count" role="status">{esc(count)}</span>
+<button class="drawer-close" type="button"
+ aria-label="Close accounts panel">×</button>
+<span class="sidebar-ctrl-icons">
+<button id="btn-tree-lock" type="button"
+ title="Lock/unlock category tree">🔒</button>
+<button id="btn-expand-all" type="button"
+ title="Expand all categories">➕</button>
+<button id="btn-collapse-one" type="button"
+ title="Collapse one level">➖</button></span></div>
+<div class="sidebar-search">
+<input type="text" id="acct-search" placeholder="Filter accounts…"
+ role="combobox" aria-expanded="true" aria-controls="account-list"
+ aria-activedescendant="{highlighted}" autocomplete="off"
+ aria-label="Filter accounts"></div>
+<div id="account-list" role="listbox" aria-multiselectable="true"
+ aria-label="Accounts">
+<a class="acct-row top{all_sel}{all_hl}" id="acct-opt-all"
+ role="option" tabindex="-1"
+ aria-selected="{'true' if not filters else 'false'}"
+ data-account="" href="{path}{qs(data, account=[])}"
+ title="Clear the account selection">
+<span class="toggle">·</span><span class="name">All Transactions</span>
+<span class="bal">{data['txn_count']}</span></a>
+{rows_html or '<div class="empty">No accounts yet</div>'}
+<div class="empty" id="acct-empty" hidden>
+No accounts match the filter</div>
+</div></aside>"""

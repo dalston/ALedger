@@ -1,0 +1,39 @@
+/* Accounts picker states only (loaded last, overrides the
+   generic .acct-row rules). Selected and highlighted are
+   complementary, theme-aware pairs: selected = theme blue,
+   highlighted (keyboard cursor) = theme cursor yellow/orange,
+   each with its contrasting foreground. Button-like radius and
+   subtle shadow; hover deepens the shadow only. No rule lines,
+   no layout shift: state changes paint background/shadow only,
+   never padding, margin, or size. */
+#account-list .acct-row{
+  border-radius:var(--radius);
+  box-shadow:var(--shadow-sm);
+  transition:background var(--transition),
+    box-shadow var(--transition),color var(--transition)}
+#account-list .acct-row:hover{
+  box-shadow:var(--shadow)}
+#account-list .acct-row.selected{
+  background:var(--blue);color:var(--bg);
+  box-shadow:var(--shadow-sm)}
+#account-list .acct-row.highlighted{
+  background:var(--cursor-bg);color:var(--cursor-fg);
+  box-shadow:var(--shadow)}
+/* Both at once: cursor colour wins the fill, selected stays
+   visible as an inset blue ring (shadow only, no shift). */
+#account-list .acct-row.selected.highlighted{
+  background:var(--cursor-bg);color:var(--cursor-fg);
+  box-shadow:inset 0 0 0 2px var(--blue),var(--shadow)}
+#account-list .acct-row.selected .bal,
+#account-list .acct-row.highlighted .bal,
+#account-list .acct-row.selected .toggle,
+#account-list .acct-row.highlighted .toggle{
+  color:inherit;opacity:.85}
+#account-list .acct-row:focus-visible{
+  text-decoration:none;
+  box-shadow:var(--ring),var(--shadow)}
+#acct-search:focus-visible{
+  box-shadow:var(--ring)}
+#acct-selected-count{
+  color:var(--fg-muted);font-size:11px;white-space:nowrap}
+#acct-empty{padding:8px}

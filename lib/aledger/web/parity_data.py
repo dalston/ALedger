@@ -5,7 +5,10 @@ Purpose: one dict per page render, built only from existing
   budget.show_budget, ops.list_workflows). No HTML, no second
   balance implementation, no logging of financial data.
 Inputs: organization id + query dict (period/begin/end/account/
-  search/month/page/sort).
+  search/month/page/sort). ``account`` may repeat (multi-select
+  category filter, web.account_filter): every centre-panel
+  figure below is computed server-side from the transaction
+  set matching period + search + selected account prefixes.
 Outputs: build_page_data(...) -> dict; period_range(...) helper.
 Invariants: Decimal money; per-commodity, never summed across
   commodities; corrupt journal raises (handler -> 500 JSON).
@@ -17,13 +20,17 @@ from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
 
-from ..budget import parse_budget, show_budget
+from ..budget import show_budget
 from ..core.money import Money
 from ..core.paths import journal_file
 from ..entry.journal_text import comment_tags
 from ..journal import parse_file
-from ..reports import budget_monthly_totals, burndown
+from ..reports import burndown
 from ..tui.logic import build_tree, flatten_tree, format_balances
+from .account_filter import (budget_filtered, calendar_filtered,
+                             dashboard_filtered,
+                             parse_account_filters, search_matches,
+                             txn_matches)
 from .dashboard_data import build_dashboard_data
 
 __all__ = ["build_page_data", "period_range", "PERIODS"]
@@ -131,7 +138,8 @@ def _top(txns, key_fn, limit: int = 8) -> list[dict]:
 
 
 def build_page_data(organization: str, qs: dict) -> dict:
-    """All data a parity page needs. qs values are first-values."""
+    """All data a parity page needs. qs values are first-values,
+    except "account", which may be a list (repeatable param)."""
     data = build_dashboard_data(organization)
     path = journal_file(organization)
     txns = parse_file(path) if path.is_file() else []
@@ -149,9 +157,6 @@ def build_page_data(organization: str, qs: dict) -> dict:
         if period != "all" else anchor
     begin, end = period_range(period, shifted,
                               qs.get("begin"), qs.get("end"))
-    in_period = [t for t in txns
-                 if (begin is None or t.date >= begin)
-                 and (end is None or t.date <= end)]
     # Account sidebar tree (ancestor rollups, per commodity).
     account_rows = [{
         "name": node.name, "depth": depth,
@@ -160,22 +165,28 @@ def build_page_data(organization: str, qs: dict) -> dict:
         "has_children": bool(node.children), "count": node.count}
         for node, depth in flatten_tree(build_tree(txns))]
     accounts = sorted({p.account for t in txns for p in t.postings})
-    # Transactions view: period + account + search, paginated.
-    account_filter = qs.get("account", "")
-    search = qs.get("search", "").strip().lower()
+    # The one filtered set: period + search + account prefixes.
+    # Every centre-panel figure derives from it (account_filter).
+    filters = parse_account_filters(qs.get("account"))
+    search_raw = qs.get("search", "") or ""
+    search = search_raw.strip().lower()
     indexed = list(enumerate(txns))
-    in_ids = {id(t) for t in in_period}
-    visible = [(i, t) for i, t in indexed if id(t) in in_ids]
-    if account_filter:
-        visible = [(i, t) for i, t in visible if any(
-            p.account == account_filter
-            or p.account.startswith(account_filter + ":")
-            for p in t.postings)]
-    if search:
-        visible = [(i, t) for i, t in visible
-                   if search in t.description.lower()
-                   or any(search in p.account.lower()
-                          for p in t.postings)]
+    visible = [(i, t) for i, t in indexed
+               if (begin is None or t.date >= begin)
+               and (end is None or t.date <= end)
+               and txn_matches(t, filters)
+               and search_matches(t, search)]
+    period_txns = [t for _i, t in visible]
+    # Monthly trend: account + search, months up to the anchor
+    # month (explicit end/begin wins over the shifted anchor).
+    trend_anchor = end or begin or shifted
+    trend = [t for t in txns
+             if (t.date.year, t.date.month)
+             <= (trend_anchor.year, trend_anchor.month)
+             and txn_matches(t, filters)
+             and search_matches(t, search)]
+    data.update(dashboard_filtered(txns, period_txns, trend,
+                                   filters))
     sort = qs.get("sort", "date")
     visible.sort(key=lambda it: (
         it[1].description.lower() if sort == "description"
@@ -187,28 +198,21 @@ def build_page_data(organization: str, qs: dict) -> dict:
     pages = max(1, (len(visible) + PAGE_SIZE - 1) // PAGE_SIZE)
     page = min(page, pages)
     chunk = visible[(page - 1) * PAGE_SIZE:page * PAGE_SIZE]
-    # Budget + burn-down for the anchor month.
-    month = qs.get("month") or f"{shifted.year:04d}-{shifted.month:02d}"
+    # Budget + burn-down + calendar share one month: ?month=,
+    # else the explicit range's first month, else anchor month.
+    month = qs.get("month") or (
+        f"{begin.year:04d}-{begin.month:02d}" if begin else
+        f"{shifted.year:04d}-{shifted.month:02d}")
     try:
         shown = show_budget(path, month=month)
-        budget_lines = [{
-            "account": l["account"], "period": l["period"],
-            "budgeted": str(l["budgeted"]), "actual": str(l["actual"]),
-            "diff": str(l["diff"]),
-            "pct": float(l["actual"].amount / l["budgeted"].amount)
-            if l["budgeted"].amount else 0.0}
-            for l in shown["lines"]]
-        budget_path = shown["budget_path"]
+        budget_lines, pace = budget_filtered(
+            shown["lines"], txns, month, filters, search)
+        budget_exists = shown["budget_path"] is not None
     except Exception:
-        budget_lines, budget_path = [], None
-    budget_totals = {}
-    if budget_path:
-        try:
-            from pathlib import Path
-            budget_totals = budget_monthly_totals(parse_budget(
-                Path(budget_path).read_text(encoding="utf-8")))
-        except Exception:
-            budget_totals = {}
+        budget_lines, pace, budget_exists = [], {}, False
+    month_txns = [t for t in txns
+                  if txn_matches(t, filters)
+                  and search_matches(t, search)]
     try:
         burn_rows = [{
             "day": r.day, "commodity": r.commodity,
@@ -217,13 +221,13 @@ def build_page_data(organization: str, qs: dict) -> dict:
                     if r.pace is not None else "",
             "remaining": str(Money(r.remaining, r.commodity))
                          if r.remaining is not None else ""}
-            for r in burndown(txns, month, budget_totals or None)]
+            for r in burndown(month_txns, month, pace or None)]
     except Exception:
         burn_rows = []
-    # Statistics (detail pane): period aggregates per commodity.
+    # Statistics (detail pane): filtered-set aggregates.
     stats: dict[str, dict[str, Decimal]] = defaultdict(
         lambda: {"income": Decimal(0), "expenses": Decimal(0)})
-    for txn in in_period:
+    for txn in period_txns:
         for p in txn.postings:
             eff = p.effective()
             if eff is None:
@@ -238,34 +242,54 @@ def build_page_data(organization: str, qs: dict) -> dict:
     except Exception:
         workflows = []
     try:
-        from .edit_routes import _calendar
-        calendar_data = _calendar(organization, month)
+        calendar_data = calendar_filtered(indexed, month,
+                                          filters, search)
     except Exception:
-        calendar_data = {"month": month, "days": [], "totals": {}}
+        calendar_data = {"month": month, "days": [], "totals": {},
+                         "transaction_count": 0}
+    # Recent/detail lists: account + search filtered, but not
+    # period-bound — "recent" means latest matching, any date.
+    recent = sorted(
+        [(i, t) for i, t in indexed
+         if txn_matches(t, filters)
+         and search_matches(t, search)],
+        key=lambda it: (it[1].date, it[0]), reverse=True)[:50]
     data.update({
         "period": period, "offset": offset,
         "begin": begin.isoformat() if begin else "",
         "end": end.isoformat() if end else "",
+        "begin_input": qs.get("begin") or "",
+        "end_input": qs.get("end") or "",
+        "month_input": qs.get("month") or "",
         "period_label": ("All Time" if begin is None else
                          f"{begin.isoformat()} – {end.isoformat()}"),
         "account_rows": account_rows, "accounts": accounts,
-        "account_filter": account_filter, "search": qs.get("search", ""),
+        "account_filters": filters,
+        "account_filter": filters[0] if filters else "",
+        "search": search_raw,
         "sort": sort, "page": page, "pages": pages,
         "txn_total": len(visible),
+        "filtered_count": len(visible),
+        "month_filtered_count":
+            calendar_data["transaction_count"],
         "page_transactions": [_txn_dict(i, t) for i, t in chunk],
-        "all_transactions": [_txn_dict(i, t) for i, t in
-                             reversed(indexed[-50:])],
+        "all_transactions": [_txn_dict(i, t) for i, t in recent],
+        "entry_descriptions": sorted(
+            {t.description for t in txns}),
         "month": month, "calendar": calendar_data,
         "budget_lines": budget_lines,
+        "budget_exists": budget_exists,
         "burndown": burn_rows, "workflows": workflows,
         "top_categories": _top(
-            in_period, lambda t, p: ":".join(p.account.split(":")[:2])),
-        "top_payees": _top(in_period, lambda t, p: t.description),
+            period_txns,
+            lambda t, p: ":".join(p.account.split(":")[:2])),
+        "top_payees": _top(period_txns,
+                           lambda t, p: t.description),
         "stats": [{"commodity": c,
                    "income": str(Money(v["income"], c)),
                    "expenses": str(Money(v["expenses"], c)),
                    "net": str(Money(v["income"] - v["expenses"], c)),
-                   "transactions": len(in_period)}
+                   "transactions": len(period_txns)}
                   for c, v in sorted(stats.items())],
         "txn_count": len(txns),
     })

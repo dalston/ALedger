@@ -2,19 +2,32 @@
    detail / footer in a 100dvh grid. Only #content and the panes
    scroll, so header + period bar are always on screen. Panes are
    separated by background step and shadow, never by rule lines.
-   Breakpoints, drawers and phone nav live in responsive.css. */
+   Breakpoints, drawers and phone nav live in responsive.css.
+   Type: proportional --font-sans at a 16px root (theme.js may
+   set 14-22px from the period-bar +/- buttons, persisted);
+   every text size below is rem so it scales coherently. */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px}
 html,body{height:100%;background:var(--bg);color:var(--fg);
-  font-family:var(--font-mono);font-size:13px;line-height:1.5}
+  font-family:var(--font-sans);font-size:1rem;line-height:1.55;
+  text-rendering:optimizeLegibility;
+  -webkit-font-smoothing:antialiased;
+  font-variant-numeric:tabular-nums}
+code,pre{font-family:var(--font-mono)}
+.visually-hidden{position:absolute;width:1px;height:1px;
+  overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 body{overflow:hidden}
 img,svg,video{max-width:100%}
 a{color:var(--blue);text-decoration:none}
 a:hover,a:focus-visible{text-decoration:underline;
   text-underline-offset:2px}
-button,select,input,textarea{font-family:var(--font-mono);
-  font-size:13px;color:var(--fg);background:var(--bg-raised);
+button,select,input,textarea{font-family:var(--font-sans);
+  font-size:1rem;line-height:1.4;color:var(--fg);
+  background:var(--bg-raised);
   border:0;border-radius:var(--radius);padding:5px 9px;
   box-shadow:var(--shadow-sm)}
+input::placeholder,textarea::placeholder{color:var(--fg-muted);
+  opacity:1}
 input,textarea{background:var(--bg-inset);
   box-shadow:inset 0 1px 3px rgba(0,0,0,.18)}
 button{cursor:pointer;transition:background var(--transition),
@@ -27,7 +40,7 @@ input:focus,select:focus,textarea:focus{outline:none;
 :focus-visible{outline:none;box-shadow:var(--ring)}
 kbd{background:var(--bg-raised);border-radius:3px;padding:0 4px;
   box-shadow:inset 0 -2px 0 rgba(127,127,127,.35);
-  font-family:var(--font-mono);font-size:11px}
+  font-family:var(--font-mono);font-size:.85rem}
 /* Skip link: off-screen until keyboard focus. */
 .skip-link{position:fixed;top:-64px;left:10px;z-index:1300;
   background:var(--status-bg);color:var(--status-fg);
@@ -39,26 +52,26 @@ kbd{background:var(--bg-raised);border-radius:3px;padding:0 4px;
 /* Header — inverted status bar, as in the original */
 #header{position:relative;background:var(--status-bg);
   color:var(--status-fg);padding:6px 16px;display:flex;
-  align-items:center;gap:14px;font-weight:600;font-size:13px;
+  align-items:center;gap:14px;font-weight:600;font-size:1rem;
   z-index:200;user-select:none;box-shadow:var(--shadow-sm);
   min-width:0}
-#header .logo{letter-spacing:1px;font-size:15px;flex:none;
+#header .logo{letter-spacing:1px;font-size:1.15rem;flex:none;
   white-space:nowrap}
-#header .logo small{font-weight:400;opacity:.65;letter-spacing:0}
+#header .logo small{font-weight:400;letter-spacing:0}
 #header .nav,#primary-nav{display:flex;gap:4px;flex-wrap:wrap;
   min-width:0}
 #header .nav-btn{background:transparent;color:var(--status-fg);
-  padding:4px 12px;border-radius:var(--radius);font-size:12px;
+  padding:4px 12px;border-radius:var(--radius);font-size:.92rem;
   font-weight:600;box-shadow:none;white-space:nowrap}
 #header .nav-btn:hover{background:rgba(127,127,127,.25);
   box-shadow:none}
 #header .nav-btn.active{background:var(--bg);color:var(--fg);
   box-shadow:var(--shadow-sm)}
-#header .status-info{font-weight:400;font-size:11px;opacity:.75;
+#header .status-info{font-weight:400;font-size:.85rem;
   margin-left:auto;text-align:right;min-width:0;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #header select{background:transparent;color:var(--status-fg);
-  font-size:12px;font-weight:600;box-shadow:none;min-width:0}
+  font-size:.92rem;font-weight:600;box-shadow:none;min-width:0}
 #header select option{color:var(--fg);background:var(--bg-surface)}
 /* Toggles exist in the DOM always; responsive.css reveals each
    only at widths where its pane becomes a drawer / dropdown. */
@@ -87,7 +100,7 @@ kbd{background:var(--bg-raised);border-radius:3px;padding:0 4px;
    sticky pins it even if an ancestor ever scrolls. */
 .time-period-bar,#time-period-bar{position:sticky;top:0;z-index:90;
   display:flex;align-items:center;gap:10px;padding:6px 16px;
-  background:var(--bg-surface);font-size:12px;flex-wrap:wrap;
+  background:var(--bg-surface);font-size:.92rem;flex-wrap:wrap;
   box-shadow:var(--shadow-sm);min-width:0}
 .tp-nav{display:flex;gap:4px;flex:none}
 .tp-btn{padding:4px 10px;display:inline-flex;align-items:center;
@@ -98,12 +111,14 @@ a.tp-btn:hover,a.tp-btn:focus-visible,a.nav-btn:hover,
 a.nav-btn:focus-visible{text-decoration:none}
 .tp-btn:hover{background:var(--bg-hover)}
 .tp-label{font-weight:700;color:var(--yellow);cursor:pointer;
-  min-width:64px;text-align:center;background:none;box-shadow:none}
+  min-width:4rem;text-align:center;background:none;box-shadow:none}
 .tp-label:hover{background:var(--bg-hover)}
 .tp-range{color:var(--fg-muted);white-space:nowrap;
   font-variant-numeric:tabular-nums}
-.tp-date-group{display:flex;align-items:center;gap:6px;flex:none}
-.tp-date-input{width:116px;padding:3px 6px;font-size:12px}
+.tp-date-group{display:flex;align-items:center;gap:6px;
+  flex:0 1 auto;flex-wrap:wrap;max-width:100%;min-width:0}
+.tp-date-input{width:7.6rem;max-width:100%;padding:3px 6px;
+  font-family:var(--font-mono);font-size:.92rem}
 .tp-period-select{display:none;position:absolute;z-index:300;
   background:var(--bg-raised);border-radius:var(--radius);
   padding:4px;box-shadow:var(--shadow-lg)}
@@ -113,13 +128,23 @@ a.nav-btn:focus-visible{text-decoration:none}
 .tp-period-select button:hover{background:var(--bg-hover)}
 .tp-period-wrap{position:relative;flex:none}
 .edit-mode-btn{margin-left:auto;font-weight:700;flex:none}
+.read-only-badge{margin-left:auto;flex:none}
+/* Font-size +/- : immediately right of Read-Only (toggle or
+   viewer badge). Icon-only, shadow emphasis, no layout shift;
+   responsive.css raises them to 44px on phone/coarse pointers. */
+.font-controls{display:inline-flex;gap:4px;align-items:center;
+  flex:none}
+.font-btn{display:inline-flex;align-items:center;
+  justify-content:center;width:2.25rem;height:2.25rem;
+  padding:0;flex:none;color:var(--fg)}
+.font-btn svg{width:1.1rem;height:1.1rem;flex:none}
 .edit-mode-btn.editing{color:var(--cursor-fg);
   background:var(--cursor-bg)}
 /* Main 3-column shell */
 #main{display:grid;overflow:hidden;min-width:0;min-height:0;
-  grid-template-columns:clamp(190px,17vw,270px) minmax(0,1fr)
-    clamp(230px,19vw,320px)}
-#main.no-detail{grid-template-columns:clamp(190px,17vw,270px)
+  grid-template-columns:clamp(12rem,17vw,17rem) minmax(0,1fr)
+    clamp(14.5rem,19vw,20rem)}
+#main.no-detail{grid-template-columns:clamp(12rem,17vw,17rem)
   minmax(0,1fr)}
 #sidebar{background:var(--bg-surface);display:flex;
   flex-direction:column;overflow:hidden;min-width:0;
@@ -139,7 +164,7 @@ a.nav-btn:focus-visible{text-decoration:none}
 #detail>.drawer-close{align-self:flex-end;margin:6px 6px 0}
 .sidebar-ctrl-icons{display:flex;gap:2px;margin-left:auto}
 .sidebar-ctrl-icons button{background:none;color:var(--fg-dim);
-  padding:3px 5px;font-size:13px;line-height:1;border-radius:3px;
+  padding:3px 5px;font-size:1rem;line-height:1;border-radius:3px;
   box-shadow:none}
 .sidebar-ctrl-icons button:hover{color:var(--blue);
   background:var(--bg-hover);box-shadow:none}
@@ -154,7 +179,7 @@ a.nav-btn:focus-visible{text-decoration:none}
 .detail-tabs{display:flex;background:var(--bg-raised);gap:2px;
   padding:2px}
 .detail-tab{flex:1;background:none;border-radius:var(--radius);
-  padding:7px 2px;font-size:11px;color:var(--fg-muted);
+  padding:7px 2px;font-size:.85rem;color:var(--fg-muted);
   display:flex;flex-direction:column;align-items:center;gap:2px;
   box-shadow:none;min-width:0}
 .detail-tab svg{width:16px;height:16px}
@@ -165,7 +190,7 @@ a.nav-btn:focus-visible{text-decoration:none}
   overscroll-behavior:contain}
 #footer{display:flex;gap:18px;flex-wrap:wrap;padding:6px 16px;
   background:var(--bg-surface);color:var(--fg-muted);
-  font-size:11px;user-select:none;
+  font-size:.85rem;user-select:none;
   box-shadow:0 -2px 10px rgba(0,0,0,.16)}
 /* Login — same shell language, centred card */
 .login-wrap{min-height:100vh;min-height:100dvh;display:flex;
@@ -173,7 +198,7 @@ a.nav-btn:focus-visible{text-decoration:none}
 .login-card{background:var(--bg-surface);
   border-radius:var(--radius-lg);padding:30px;
   width:min(380px,100%);box-shadow:var(--shadow-lg)}
-.login-card .logo{font-size:22px;font-weight:700;letter-spacing:1px}
+.login-card .logo{font-size:1.4rem;font-weight:700;letter-spacing:1px}
 .login-card p{color:var(--fg-muted);margin:10px 0 16px}
 .login-card input{width:100%;margin-bottom:10px;padding:9px}
 .login-card button{width:100%;padding:9px;font-weight:700;

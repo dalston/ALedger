@@ -119,8 +119,8 @@ lib/aledger/web/
   static_routes.py  whitelist asset serving, ETag + cache headers
   handler_base.py   auth/ACL/send/json mixin (handlers.py < 300)
   static/           themes.css layout.css components.css
-                    responsive.css theme.js app.js
-                    interact.js entry.js login.js
+                    responsive.css accounts.css theme.js app.js
+                    interact.js entry.js accounts.js login.js
 ```
 
 - No CDN/framework; works offline. Assets are public (login page
@@ -130,6 +130,55 @@ lib/aledger/web/
 - Corrupt journal → 500 JSON, never a connection reset.
 - No financial data in logs; all output escaped; JS builds DOM
   with `textContent`, never markup injection.
+
+
+## Accounts picker + multi-select filter (2026-12-15)
+
+Selection model — one rule, server-side (`web/account_filter.py`,
+data in `web/parity_data.py`, picker in `static/accounts.js` +
+`static/accounts.css`):
+
+| Aspect | Behaviour |
+|---|---|
+| URL state | Repeatable `?account=A&account=B`; reload, share, and new tab preserve it. Each entry is an account prefix (descendants included). No `account=` = All Transactions = no filter. Unknown accounts match nothing and show a clear empty state, never silently "all". Capped at 50 entries. |
+| Transaction set | A transaction is in when any posting matches any selected prefix (union, counted once), intersected with period and search. Summary/top/monthly/recent/statistics, calendar totals, burn-down spend, and transaction lists all derive from that set, so totals agree with the rows. Recent/detail lists are account+search filtered but not period-bound ("recent" = latest matching). |
+| Budget | Lines overlapping the selection are shown; actuals sum postings matching both line and selection (search narrows by transaction). |
+| Burn-down | Spend from the filtered set; pace is the budgeted total of the same lines the Budget view shows. |
+| Balances | State, not flow: selection narrows which asset/liability balances show, each its true all-time balance. Checking/savings cards blank when outside the selection. |
+| Workflows | Workflows are not transactions and stay listed; the centre panel shows the filter scope and matching transaction count (clear empty state when zero). |
+| Export | Budget CSV export carries `account=`/`search=` and is filtered server-side. |
+
+Picker interaction (all views; drawer opens on phone/tablet):
+
+| Input | Action |
+|---|---|
+| `c` | Focus Accounts panel, opening the drawer ≤900px; typing then goes to Filter accounts |
+| `↑` / `↓` in picker | Move the highlight over visible rows, wrapping |
+| `Space` / `Enter` | Toggle highlighted account in/out of the selection (focus + highlight restored after reload) |
+| `⇧Enter` / middle-click | New tab with the current selection, or the highlighted/clicked account when none is selected |
+| Plain click | Select only that account; All Transactions clears the selection (search + date range kept) |
+| `⇧`-click | Toggle that account in the selection |
+| `a` | Clear all filters (accounts, search, sort, page) except the date range |
+| Filter pills | One per selected account (+ search); × removes only that one |
+
+- Selected = theme blue, highlighted = theme cursor
+  yellow/orange, complementary pairs with contrasting
+  foregrounds in dark/light/slate; both at once keeps the
+  cursor fill with an inset blue ring. Button-like radius,
+  subtle shadow, hover deepens shadow only, no rule lines,
+  no layout shift. `listbox`/`option`/`aria-selected`,
+  combobox filter input with `aria-activedescendant`,
+  focus-visible ring.
+- Shortcuts never fire while typing in
+  input/textarea/select/contentEditable, except the picker
+  keys inside Accounts; no clash with `n ? / j/k 1–6 h/l/t
+  Esc` (`⇧↑/↓` still zoom the period). Help (`?`) and the
+  footer list the picker keys.
+- Period navigation (prev/next, shift/zoom, period select)
+  drops the explicit begin/end + pinned month so the range
+  actually moves, and preserves account/search state; nav,
+  sidebar, search form, pagination, and the date form all
+  carry the filter state.
 
 ## Future work (after parity — do not build in this pass)
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 from urllib.parse import urlencode
 
 from .charts import progress_bar, svg_monthly_bars
-from .shell import esc, render_page
+from .shell import esc, page_qs, render_page
 from .views_extra import calendar_view, workflows_view
 
 __all__ = ["render_view", "VIEWS"]
@@ -22,35 +22,58 @@ _PATHS = {"dashboards": "/", "budget": "/budget",
           "calendar": "/calendar", "workflows": "/workflows"}
 
 
+def _filters(data):
+    return data.get("account_filters") or (
+        [data["account_filter"]]
+        if data.get("account_filter") else [])
+
+
 def _link(data, view, **over):
-    q = {"organization": data["organization"],
-         "period": data["period"]}
-    if data.get("offset"):
-        q["offset"] = data["offset"]
-    if data.get("account_filter"):
-        q["account"] = data["account_filter"]
-    q.update({k: v for k, v in over.items() if v not in ("", None)})
-    return f"{_PATHS[view]}?{urlencode(q)}"
+    return f"{_PATHS[view]}{page_qs(data, **over)}"
+
+
+def _filtering(data) -> bool:
+    return bool(_filters(data) or data.get("search"))
 
 
 def _search_bar(data, view):
-    pill = ""
-    if data["account_filter"]:
-        pill = (f'<span class="filter-pill">'
-                f'{esc(data["account_filter"])}'
-                f'<a href="{_link(data, view, account="")}" '
-                f'title="Clear account filter">×</a></span>')
+    pills = []
+    for name in _filters(data):
+        rest = [f for f in _filters(data) if f != name]
+        pills.append(
+            f'<span class="filter-pill">{esc(name)}'
+            f'<a href="{_link(data, view, account=rest)}" '
+            f'title="Remove {esc(name)} from the filter">×</a>'
+            f'</span>')
+    if data.get("search"):
+        pills.append(
+            f'<span class="filter-pill">'
+            f'“{esc(data["search"])}”'
+            f'<a href="{_link(data, view, search="")}" '
+            f'title="Clear search">×</a></span>')
+    hidden = [("organization", data["organization"]),
+              ("period", data["period"])]
+    if data.get("offset"):
+        hidden.append(("offset", data["offset"]))
+    for key in ("begin", "end", "month"):
+        if data.get(key + "_input"):
+            hidden.append((key, data[key + "_input"]))
+    if data.get("sort") and data["sort"] != "date":
+        hidden.append(("sort", data["sort"]))
+    hidden += [("account", f) for f in _filters(data)]
+    hidden_html = "".join(
+        f'<input type="hidden" name="{k}" value="{esc(v)}">'
+        for k, v in hidden)
+    reset = _link(data, view, account=[], search="", sort="")
     return f"""<form class="global-search-bar" method="get"
  action="{_PATHS[view]}">
-<a class="reset-filters-btn" href="{_PATHS[view]}?organization=
-{esc(data['organization'])}" title="Reset all filters">↺</a>
-<input type="hidden" name="organization"
- value="{esc(data['organization'])}">
-<input type="hidden" name="period" value="{esc(data['period'])}">
+<a class="reset-filters-btn" href="{reset}"
+ title="Clear all filters except the date range (a)">↺</a>
+{hidden_html}
 <input id="search-box" type="search" name="search"
  placeholder="Search… (/)" value="{esc(data['search'])}"
  aria-label="Search transactions">
-<span class="filter-tags">{pill}</span>
+<span class="filter-tags">{''.join(pills)}</span>
 <button type="submit">Search</button></form>"""
 
 
@@ -61,9 +84,9 @@ def _widget(title, body, wide=False):
             f'title="Expand">⛶</button></div>{body}</section>')
 
 
-def _bars(rows):
+def _bars(rows, empty="No expenses in this period"):
     if not rows:
-        return '<div class="empty">No expenses in this period</div>'
+        return f'<div class="empty">{esc(empty)}</div>'
     return "".join(
         f'<div class="bar-row"><span>{esc(r["label"])} '
         f'<span class="badge">{r["count"]}</span></span>'
@@ -109,7 +132,10 @@ def _txn_rows(txns, can_write):
 
 def _txn_table(data, txns, can_write):
     if not txns:
-        return '<div class="empty">No transactions</div>'
+        msg = ("No transactions match the current filters — "
+               "press a to clear them (date range is kept)"
+               if _filtering(data) else "No transactions")
+        return f'<div class="empty">{esc(msg)}</div>'
     return ('<div class="table-wrap"><table id="txn-table"><thead><tr>'
             '<th></th><th>Date</th><th>Description</th>'
             '<th>Postings</th><th>Actions</th></tr></thead><tbody>'
@@ -136,18 +162,29 @@ def _dashboards(data, can_write):
         if acct.startswith(("assets:", "liabilities:")))
     widgets = (
         _widget("Bank Account Balances",
-                balances or '<div class="empty">No balances</div>')
+                balances or '<div class="empty">No balances '
+                'for the selected accounts</div>')
         + _widget("Summary", f'<div class="cards">{cards}</div>', True)
-        + _widget("Latest Month",
+        + _widget("Period Totals",
                   f'<p>Income <span class="amount-pos">'
                   f'{esc(s["income_month"])}</span> · Expenses '
                   f'<span class="amount-neg">'
                   f'{esc(s["expenses_month"])}</span> · Net '
                   f'{esc(s["net_month"])}</p>')
         + _widget("Monthly Spending",
-                  svg_monthly_bars(data["monthly"]), True)
-        + _widget("Top Categories", _bars(data["top_categories"]))
-        + _widget("Top Payees", _bars(data["top_payees"])))
+                  svg_monthly_bars(data["monthly"]) or
+                  '<div class="empty">No monthly data for the '
+                  'current filters</div>', True)
+        + _widget("Top Categories", _bars(
+            data["top_categories"],
+            "No expenses match the current filters"
+            if _filtering(data)
+            else "No expenses in this period"))
+        + _widget("Top Payees", _bars(
+            data["top_payees"],
+            "No expenses match the current filters"
+            if _filtering(data)
+            else "No expenses in this period")))
     return f"""{_search_bar(data, 'dashboards')}
 <div class="dash-tabs"><button class="dash-tab active"
  type="button">Overview</button>
@@ -159,6 +196,15 @@ not yet migrated</span></div>
 <div class="widget-grid">{widgets}</div>
 <h2>Recent Transactions</h2>
 {_txn_table(data, data['all_transactions'][:15], can_write)}"""
+
+
+def _export_qs(data):
+    pairs = [("organization", data["organization"]),
+             ("format", "csv")]
+    pairs += [("account", f) for f in _filters(data)]
+    if data.get("search"):
+        pairs.append(("search", data["search"]))
+    return urlencode(pairs)
 
 
 def _budget(data, can_write):
@@ -175,12 +221,15 @@ def _budget(data, can_write):
             f'<th class="num">Difference</th><th>Progress</th></tr>'
             f'</thead><tbody>{rows}</tbody></table></div>'
             if rows else
+            '<div class="empty">No budget lines for the '
+            'selected accounts</div>'
+            if data.get("budget_exists") and _filters(data) else
             '<div class="empty">No budget for this month. '
             'Generate one: <kbd>aledger budget init</kbd></div>')
     return f"""{_search_bar(data, 'budget')}
 <div class="toolbar"><h2>Budget vs Actual — {esc(data['month'])}</h2>
-<a href="/api/report?organization={esc(data['organization'])}
-&format=csv"><button type="button">Export CSV</button></a>
+<a href="/api/report?{esc(_export_qs(data))}">
+<button type="button">Export CSV</button></a>
 <button type="button" disabled title="Not yet migrated">
 Forecast</button>
 <button type="button" disabled title="Not yet migrated">
@@ -200,6 +249,10 @@ def _burndown(data, can_write):
     return f"""{_search_bar(data, 'burndown')}
 <div class="toolbar"><h2>Burn-down — {esc(data['month'])}</h2></div>
 <p>Cumulative expense spend vs linear budget pace, per commodity.</p>
+{('<div class="empty">No transactions match the current '
+  'filters this month — press a to clear them</div>'
+  if _filtering(data) and not data.get("month_filtered_count")
+  else '')}
 <div class="table-wrap"><table><thead><tr><th>Day</th>
 <th>Commodity</th><th class="num">Spent</th><th class="num">Pace</th>
 <th class="num">Remaining</th></tr></thead>

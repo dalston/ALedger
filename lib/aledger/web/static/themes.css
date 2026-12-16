@@ -2,11 +2,19 @@
    dark = default :root; light/slate via :root.light / :root.slate.
    Separation is by background step + shadow, never rule lines:
    --bg (page) < --bg-surface (pane) < --bg-raised (control/hover),
-   --bg-inset is the sunken step for inputs and wells. */
+   --bg-inset is the sunken step for inputs and wells.
+   Every text colour below is WCAG AA (>=4.5:1, most >=4.75:1)
+   against bg, bg-surface, bg-raised AND bg-inset in its theme
+   (tests_new/test_web_font.py recomputes this); hues kept from
+   the original palettes, lightness adjusted where they failed.
+   Fonts are local-only (never bundled/downloaded): proportional
+   friendly-coding Nerd Font first, plain family, then system.
+   Mono is reserved for money/code, where fixed advance plus
+   tabular figures keep columns of amounts aligned. */
 :root{
   --bg:#1e1e2e;--bg-surface:#252536;--bg-raised:#2d2d44;
   --bg-inset:#1a1a28;
-  --fg:#cdd6f4;--fg-dim:#6c7086;--fg-muted:#9399b2;
+  --fg:#cdd6f4;--fg-dim:#9aa0b8;--fg-muted:#a6adc8;
   --status-bg:#cdd6f4;--status-fg:#1e1e2e;
   --cursor-bg:#f9e2af;--cursor-fg:#1e1e2e;
   --green:#a6e3a1;--red:#f38ba8;--cyan:#89dceb;--blue:#89b4fa;
@@ -15,19 +23,22 @@
   --shadow-sm:0 1px 3px rgba(0,0,0,.32);
   --shadow:0 3px 12px rgba(0,0,0,.34);
   --shadow-lg:0 10px 32px rgba(0,0,0,.46);
-  --font-mono:'JetBrains Mono','Fira Code','Cascadia Code','SF Mono',
-    'Consolas',monospace;
-  --font-sans:'Inter',-apple-system,'Segoe UI',system-ui,sans-serif;
+  --font-sans:"FiraSans Nerd Font","Ubuntu Nerd Font",
+    "NotoSans Nerd Font","Fira Sans",Ubuntu,"Noto Sans",
+    system-ui,sans-serif;
+  --font-mono:"FiraCode Nerd Font","JetBrainsMono Nerd Font",
+    "UbuntuMono Nerd Font","Fira Code","JetBrains Mono",
+    ui-monospace,monospace;
   --radius:6px;--radius-lg:10px;--transition:150ms ease;
 }
 :root.light{
   --bg:#f5f5f5;--bg-surface:#ffffff;--bg-raised:#e8e8ef;
   --bg-inset:#ececf3;
-  --fg:#1e1e2e;--fg-dim:#6c7086;--fg-muted:#585b70;
+  --fg:#1e1e2e;--fg-dim:#616478;--fg-muted:#585b70;
   --status-bg:#1e1e2e;--status-fg:#cdd6f4;
-  --cursor-bg:#df8e1d;--cursor-fg:#ffffff;
-  --green:#40a02b;--red:#d20f39;--cyan:#179299;--blue:#1e66f5;
-  --yellow:#df8e1d;--magenta:#8839ef;--orange:#fe640b;--teal:#179299;
+  --cursor-bg:#8e5a12;--cursor-fg:#ffffff;
+  --green:#2e731f;--red:#c90e37;--cyan:#127075;--blue:#0b57ef;
+  --yellow:#8e5a12;--magenta:#8330ee;--orange:#b04101;--teal:#127075;
   --scrim:rgba(30,30,46,.42);--scroll-thumb:#ccd0da;
   --shadow-sm:0 1px 3px rgba(30,30,46,.13);
   --shadow:0 3px 12px rgba(30,30,46,.15);
@@ -36,11 +47,11 @@
 :root.slate{
   --bg:#282c34;--bg-surface:#2e3340;--bg-raised:#353b48;
   --bg-inset:#22262e;
-  --fg:#abb2bf;--fg-dim:#636d83;--fg-muted:#848b98;
-  --status-bg:#abb2bf;--status-fg:#282c34;
+  --fg:#c3cad6;--fg-dim:#a2a9b9;--fg-muted:#aeb6c4;
+  --status-bg:#c3cad6;--status-fg:#282c34;
   --cursor-bg:#e5c07b;--cursor-fg:#282c34;
-  --green:#98c379;--red:#e06c75;--cyan:#56b6c2;--blue:#61afef;
-  --yellow:#e5c07b;--magenta:#c678dd;--orange:#d19a66;--teal:#56b6c2;
+  --green:#98c379;--red:#e89197;--cyan:#57b7c3;--blue:#61afef;
+  --yellow:#e5c07b;--magenta:#d192e4;--orange:#d39f6d;--teal:#57b7c3;
   --scrim:rgba(12,14,18,.55);--scroll-thumb:#3e4452;
   --shadow-sm:0 1px 3px rgba(0,0,0,.36);
   --shadow:0 3px 12px rgba(0,0,0,.38);

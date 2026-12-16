@@ -13,30 +13,79 @@ from __future__ import annotations
 import html
 from urllib.parse import urlencode
 
-from .shell_panels import HELP_HTML, entry_panel
+from .shell_panels import HELP_HTML, account_sidebar, entry_panel
 
-__all__ = ["esc", "render_page", "NAV", "STATIC_VERSION"]
+__all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
+           "page_qs"]
 
-STATIC_VERSION = "responsive1"
+STATIC_VERSION = "font1"
 NAV = (("dashboards", "Dashboards", "/"),
        ("budget", "Budget", "/budget"),
        ("burndown", "Burn-down", "/burndown"),
        ("transactions", "Transactions", "/transactions"),
        ("calendar", "Calendar", "/calendar"),
        ("workflows", "Workflows", "/workflows"))
+# Font-size +/- right of Read-Only; theme.js wires + persists.
+_FONT_CONTROLS = (
+    '<span class="font-controls" role="group" aria-label="Font size">'
+    '<button class="font-btn" id="font-decrease" type="button" '
+    'aria-label="Decrease font size" title="Decrease font size">'
+    '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
+    '<path d="M3 8h10" stroke="currentColor" stroke-width="2" '
+    'stroke-linecap="round" fill="none"/></svg></button>'
+    '<button class="font-btn" id="font-increase" type="button" '
+    'aria-label="Increase font size" title="Increase font size">'
+    '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
+    '<path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2"'
+    ' stroke-linecap="round" fill="none"/></svg></button>'
+    '<span class="visually-hidden" id="font-size-status" '
+    'role="status" aria-live="polite"></span></span>')
 
 
 def esc(value) -> str:
     return html.escape("" if value is None else str(value), quote=True)
 
 
-def _qs(data: dict, **over) -> str:
-    q = {"organization": data["organization"],
-         "period": data["period"]}
-    if data.get("offset"):
-        q["offset"] = data["offset"]
-    q.update({k: v for k, v in over.items() if v not in ("", None)})
-    return "?" + urlencode(q)
+def page_qs(data: dict, **over) -> str:
+    """Query string preserving filter state across views/tabs.
+
+    Carries organization, period/offset, explicit begin/end/
+    month, search, non-default sort, and every selected account
+    as a repeatable ``account=`` param. Overrides replace a key
+    (``account=[]`` / ``search=""`` clears it); overriding
+    ``offset`` is period navigation, so the explicit date range
+    and pinned month drop instead of pinning the old range."""
+    pairs = [("organization", data["organization"]),
+             ("period", data["period"])]
+    offset = over.pop("offset", data.get("offset"))
+    if offset:
+        pairs.append(("offset", offset))
+    shifting = offset != data.get("offset")
+    for key in ("begin", "end", "month"):
+        value = over.pop(key, None if shifting
+                         else data.get(key + "_input"))
+        if value:
+            pairs.append((key, value))
+    search = over.pop("search", data.get("search"))
+    if search:
+        pairs.append(("search", search))
+    sort = over.pop("sort", data.get("sort"))
+    if sort and sort != "date":
+        pairs.append(("sort", sort))
+    accounts = over.pop("account", None)
+    if accounts is None:
+        accounts = data.get("account_filters") or (
+            [data["account_filter"]]
+            if data.get("account_filter") else [])
+    if isinstance(accounts, str):
+        accounts = [accounts] if accounts else []
+    pairs += [("account", a) for a in accounts]
+    pairs += [(k, v) for k, v in over.items()
+              if v not in ("", None)]
+    return "?" + urlencode(pairs)
+
+
+_qs = page_qs
 
 
 def _header(data: dict, active: str) -> str:
@@ -78,7 +127,8 @@ def _period_bar(data: dict, active: str, can_write: bool) -> str:
     edit = ('<button class="edit-mode-btn" id="edit-mode-btn" '
             'type="button" title="Toggle edit mode">Read-Only</button>'
             if can_write else
-            '<span class="badge" title="Viewer role">Read-Only</span>')
+            '<span class="badge read-only-badge" '
+            'title="Viewer role">Read-Only</span>')
     return f"""<div id="time-period-bar" class="time-period-bar">
 <span class="panel-toggles">
 <button id="accounts-toggle" type="button" aria-expanded="false"
@@ -109,47 +159,7 @@ def _period_bar(data: dict, active: str, can_write: bool) -> str:
  href="{path}{_qs(data, offset=data['offset'] + 1)}">▶</a></span>
 <button class="tp-btn" id="entry-open" type="button"
  title="Quick Entry (n)">+ Entry</button>
-{edit}</div>"""
-
-
-def _sidebar(data: dict, active: str) -> str:
-    path = dict((k, p) for k, _l, p in NAV)[active]
-    rows = []
-    for row in data["account_rows"]:
-        selected = " selected" if \
-            row["name"] == data["account_filter"] else ""
-        top = " top" if row["depth"] == 0 else ""
-        toggle = "▾" if row["has_children"] else "·"
-        href = f"{path}{_qs(data, account=row['name'])}"
-        rows.append(
-            f'<a class="acct-row{top}{selected}" '
-            f'data-account="{esc(row["name"])}" '
-            f'style="padding-left:{6 + row["depth"] * 14}px" '
-            f'href="{href}" title="{esc(row["name"])}">'
-            f'<span class="toggle">{toggle}</span>'
-            f'<span class="name">{esc(row["label"])}</span>'
-            f'<span class="bal">{esc(row["balances"])}</span></a>')
-    return f"""<aside id="sidebar" aria-label="Accounts">
-<div class="sidebar-header"><span>Accounts</span>
-<button class="drawer-close" type="button"
- aria-label="Close accounts panel">×</button>
-<span class="sidebar-ctrl-icons">
-<button id="btn-tree-lock" type="button"
- title="Lock/unlock category tree">🔒</button>
-<button id="btn-expand-all" type="button"
- title="Expand all categories">➕</button>
-<button id="btn-collapse-one" type="button"
- title="Collapse one level">➖</button></span></div>
-<div class="sidebar-search">
-<input type="text" id="acct-search" placeholder="Filter accounts…"
- aria-label="Filter accounts"></div>
-<div id="account-list">
-<a class="acct-row top{' selected' if not data['account_filter'] else ''}"
- data-account="" href="{path}{_qs(data)}">
-<span class="toggle">·</span><span class="name">All Transactions</span>
-<span class="bal">{data['txn_count']}</span></a>
-{''.join(rows) or '<div class="empty">No accounts yet</div>'}
-</div></aside>"""
+{edit}{_FONT_CONTROLS}</div>"""
 
 
 def _detail(data: dict, can_write: bool) -> str:
@@ -250,6 +260,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <link rel="stylesheet" href="/static/layout.css?v={v}">
 <link rel="stylesheet" href="/static/components.css?v={v}">
 <link rel="stylesheet" href="/static/responsive.css?v={v}">
+<link rel="stylesheet" href="/static/accounts.css?v={v}">
 <script src="/static/theme.js?v={v}"></script></head>
 <body data-view="{esc(active)}"
  data-organization="{esc(data['organization'])}"
@@ -259,13 +270,16 @@ def render_page(data: dict, active: str, title: str, content: str,
 {_header(data, active)}
 {_period_bar(data, active, can_write)}
 <div id="main">
-{_sidebar(data, active)}
+{account_sidebar(data, active, NAV, page_qs)}
 <section id="content" tabindex="-1">{content}</section>
 {_detail(data, can_write)}
 </div>
 <footer id="footer">
 <span><kbd>j</kbd><kbd>k</kbd> navigate</span>
 <span><kbd>/</kbd> search</span>
+<span><kbd>c</kbd> accounts</span>
+<span><kbd>Space</kbd> toggle account</span>
+<span><kbd>a</kbd> clear filters</span>
 <span><kbd>Enter</kbd> select</span>
 <span><kbd>g</kbd><kbd>G</kbd> top/bottom</span>
 <span><kbd>Esc</kbd> clear</span>
@@ -281,4 +295,5 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/app.js?v={v}" defer></script>
 <script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
+<script src="/static/accounts.js?v={v}" defer></script>
 </body></html>"""

@@ -2,16 +2,22 @@
    No rule lines anywhere: rows/cards/panes separate by background
    step, zebra tint, spacing and shadow. Money is tabular and
    right-aligned; labels are muted so numbers carry the eye. */
-/* Numbers first: tabular everywhere, money right-aligned. */
+/* Numbers first: tabular everywhere, money right-aligned.
+   Money (and only money/code) uses the mono stack: fixed
+   advance keeps currency signs, parentheses and decimals in
+   column even where tabular sans figures alone would drift. */
 .num,.amount,.bal,.big,.total,td,th,.tp-range,.kv dd,
 .progress-pct{font-variant-numeric:tabular-nums;
   font-feature-settings:"tnum" 1}
+.num,.amount,.bal,.big,.total,.amount-pos,.amount-neg,
+.kv dd.num,.kv dd.amount,.mini-txn .amount,.cal-day .total{
+  font-family:var(--font-mono)}
 .num,.amount,.total{text-align:right}
 .label,.card .label,.field span,.kv dt{color:var(--fg-muted)}
 /* Account tree (sidebar) */
 .acct-row{display:flex;align-items:baseline;gap:4px;
   padding:3px 7px;border-radius:4px;cursor:pointer;
-  white-space:nowrap;font-size:12px;color:var(--fg-muted);
+  white-space:nowrap;font-size:.92rem;color:var(--fg-muted);
   transition:background var(--transition),
     box-shadow var(--transition)}
 .acct-row:hover{background:var(--bg-hover);color:var(--fg);
@@ -26,7 +32,7 @@
   min-width:0}
 .acct-row.top{font-weight:700;color:var(--fg);margin-top:9px;
   text-transform:capitalize}
-.acct-row .bal{font-size:11px;color:var(--fg-dim);
+.acct-row .bal{font-size:.85rem;color:var(--fg-dim);
   text-align:right;flex:none}
 .acct-row.selected .bal{color:var(--fg)}
 .acct-row .bal .neg,.neg{color:var(--red)}
@@ -38,7 +44,7 @@
 .reset-filters-btn{padding:6px 11px}
 .filter-tags{display:flex;gap:6px;flex-wrap:wrap}
 .filter-pill{background:var(--bg-raised);border-radius:999px;
-  padding:3px 11px;font-size:11px;box-shadow:var(--shadow-sm)}
+  padding:3px 11px;font-size:.85rem;box-shadow:var(--shadow-sm)}
 .filter-pill button{background:none;box-shadow:none;
   padding:0 0 0 6px;color:var(--fg-dim)}
 .filter-pill button:hover{color:var(--fg);background:none}
@@ -49,7 +55,7 @@
   overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 table{border-spacing:0;width:100%}
 th{position:sticky;top:0;z-index:2;background:var(--bg-raised);
-  color:var(--fg-muted);font-size:11px;text-transform:uppercase;
+  color:var(--fg-muted);font-size:.85rem;text-transform:uppercase;
   letter-spacing:.5px;text-align:left;padding:8px;cursor:pointer;
   user-select:none;white-space:nowrap}
 td{padding:6px 8px;vertical-align:top;overflow-wrap:anywhere}
@@ -67,10 +73,10 @@ td.num,th.num{text-align:right;white-space:nowrap;
 .pagination{display:flex;gap:12px;align-items:center;flex-wrap:wrap;
   justify-content:center;padding:11px;color:var(--fg-muted)}
 .tag{background:var(--bg-raised);border-radius:999px;
-  padding:2px 9px;font-size:11px;color:var(--cyan);margin-right:4px;
+  padding:2px 9px;font-size:.85rem;color:var(--cyan);margin-right:4px;
   white-space:nowrap}
 .badge{background:var(--bg-raised);border-radius:999px;
-  padding:1px 9px;font-size:11px;color:var(--fg-muted);
+  padding:1px 9px;font-size:.85rem;color:var(--fg-muted);
   white-space:nowrap}
 /* Dashboard widgets + cards */
 .dash-tabs{display:flex;gap:5px;align-items:center;
@@ -79,7 +85,7 @@ td.num,th.num{text-align:right;white-space:nowrap;
 .dash-tab.active{background:var(--bg-raised);color:var(--yellow);
   box-shadow:inset 0 -2px 0 var(--yellow),var(--shadow)}
 .widget-grid{display:grid;gap:15px;min-width:0;
-  grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+  grid-template-columns:repeat(auto-fit,minmax(min(18.75rem,100%),1fr))}
 .widget{background:var(--bg-surface);
   border-radius:var(--radius-lg);padding:16px;min-width:0;
   box-shadow:var(--shadow);
@@ -89,25 +95,25 @@ td.num,th.num{text-align:right;white-space:nowrap;
 .card.selected{box-shadow:var(--shadow-lg)}
 .widget-head{display:flex;align-items:center;gap:6px;
   margin-bottom:11px;min-width:0}
-.widget-head h3{font-size:13px;flex:1;min-width:0;
+.widget-head h3{font-size:1rem;flex:1;min-width:0;
   color:var(--fg-muted);text-transform:uppercase;
   letter-spacing:.5px}
 .widget-head button{background:none;color:var(--fg-dim);
   padding:3px 6px;box-shadow:none}
 .widget-head button:hover{color:var(--blue);background:var(--bg-hover)}
-.widget .big{font-size:clamp(23px,2.4vw,31px);font-weight:700;
+.widget .big{font-size:clamp(1.45rem,2.4vw,1.95rem);font-weight:700;
   line-height:1.2;text-align:right}
 .cards{display:grid;gap:13px;margin-bottom:15px;min-width:0;
-  grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr))}
+  grid-template-columns:repeat(auto-fit,minmax(min(10rem,100%),1fr))}
 .card{background:var(--bg-surface);border-radius:var(--radius-lg);
   padding:14px;min-width:0;box-shadow:var(--shadow);
   transition:box-shadow var(--transition)}
-.card .label{font-size:11px;text-transform:uppercase;
+.card .label{font-size:.85rem;text-transform:uppercase;
   letter-spacing:.6px}
 .card .amount{display:block;text-align:right;
-  font-size:clamp(21px,2vw,27px);font-weight:700;line-height:1.25}
+  font-size:clamp(1.32rem,2vw,1.7rem);font-weight:700;line-height:1.25}
 .bar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;
-  gap:4px 10px;margin-bottom:9px;font-size:12px}
+  gap:4px 10px;margin-bottom:9px;font-size:.92rem}
 .bar-track{grid-column:1/-1;height:8px;background:var(--bg-inset);
   border-radius:4px;overflow:hidden;
   box-shadow:inset 0 1px 2px rgba(0,0,0,.2)}
@@ -117,7 +123,7 @@ td.num,th.num{text-align:right;white-space:nowrap;
   box-shadow:inset 0 1px 2px rgba(0,0,0,.2)}
 .progress-fill{height:100%;background:var(--green)}
 .progress-fill.over{background:var(--red)}
-.progress-pct{font-size:11px;color:var(--fg-muted)}
+.progress-pct{font-size:.85rem;color:var(--fg-muted)}
 svg.chart{max-width:100%;height:auto}
 .empty{color:var(--fg-dim);padding:26px;text-align:center;
   background:var(--bg-surface);border-radius:var(--radius-lg);
@@ -127,13 +133,13 @@ svg.chart{max-width:100%;height:auto}
    rings, so emphasis never moves a cell. */
 .cal-head{display:flex;align-items:center;gap:8px;
   margin-bottom:12px;flex-wrap:wrap}
-.cal-head h2{flex:1;font-size:17px;min-width:0}
+.cal-head h2{flex:1;font-size:1.31rem;min-width:0}
 .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
   gap:6px;min-width:0}
-.cal-dow{color:var(--fg-dim);font-size:11px;text-align:center;
+.cal-dow{color:var(--fg-dim);font-size:.85rem;text-align:center;
   text-transform:uppercase;letter-spacing:.5px}
 .cal-day{background:var(--bg-surface);border-radius:var(--radius);
-  min-height:78px;padding:7px;cursor:pointer;font-size:11px;
+  min-height:78px;padding:7px;cursor:pointer;font-size:.85rem;
   min-width:0;box-shadow:var(--shadow-sm);
   transition:box-shadow var(--transition),
     background var(--transition)}
@@ -159,17 +165,17 @@ svg.chart{max-width:100%;height:auto}
 .detail-panel-body{padding:11px}
 .detail-panel .badge{margin-left:auto}
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);
-  gap:4px 13px;font-size:12px}
+  gap:4px 13px;font-size:.92rem}
 .kv dt{color:var(--fg-dim)}
 .kv dd{overflow-wrap:anywhere}
 .kv dd.num,.kv dd.amount{text-align:right}
 .mini-txn{display:flex;gap:9px;padding:5px 7px;border-radius:4px;
-  font-size:12px;align-items:baseline}
+  font-size:.92rem;align-items:baseline}
 .mini-txn:nth-child(even){background:rgba(127,127,127,.07)}
 .mini-txn .amount,.mini-txn .num{margin-left:auto;flex:none}
 /* Forms / entry slide-over */
 .field{display:block;margin-bottom:11px}
-.field span{display:block;font-size:11px;margin-bottom:4px;
+.field span{display:block;font-size:.85rem;margin-bottom:4px;
   text-transform:uppercase;letter-spacing:.5px}
 .field input,.field select,.field textarea{width:100%;
   padding:7px 9px;min-width:0}
@@ -178,9 +184,9 @@ svg.chart{max-width:100%;height:auto}
   box-shadow:inset 0 0 0 1px var(--red),var(--shadow-sm)}
 .toolbar{display:flex;gap:8px;align-items:center;
   margin-bottom:13px;flex-wrap:wrap}
-.toolbar h2{font-size:17px;flex:1;min-width:0}
+.toolbar h2{font-size:1.31rem;flex:1;min-width:0}
 #entry-panel{position:fixed;top:0;right:0;
-  width:min(420px,100vw);height:100vh;height:100dvh;
+  width:min(26.25rem,100vw);height:100vh;height:100dvh;
   background:var(--bg-surface);box-shadow:var(--shadow-lg);
   transform:translateX(105%);transition:transform .2s ease,
     box-shadow var(--transition);
@@ -191,7 +197,7 @@ svg.chart{max-width:100%;height:auto}
 #entry-panel .head{display:flex;align-items:center;gap:8px;
   justify-content:space-between;margin-bottom:15px}
 #entry-preview{background:var(--bg-inset);
-  border-radius:var(--radius);padding:9px;font-size:11px;
+  border-radius:var(--radius);padding:9px;font-size:.85rem;
   white-space:pre-wrap;min-height:44px;overflow-wrap:anywhere;
   box-shadow:inset 0 1px 3px rgba(0,0,0,.18)}
 .receipt-drop{background:var(--bg-inset);
@@ -210,14 +216,14 @@ svg.chart{max-width:100%;height:auto}
 #help-overlay.open{display:flex}
 .help-box{background:var(--bg-surface);
   border-radius:var(--radius-lg);padding:23px;
-  max-width:640px;width:100%;max-height:88vh;max-height:88dvh;
+  max-width:40rem;width:100%;max-height:88vh;max-height:88dvh;
   overflow-y:auto;box-shadow:var(--shadow-lg);
   overscroll-behavior:contain}
 .help-box h2{margin-bottom:15px}
 .help-section{margin-bottom:15px}
 .help-section h4{color:var(--yellow);margin-bottom:7px}
 .help-row{display:flex;gap:16px;padding:3px 0}
-.help-key{min-width:150px;flex:none}
+.help-key{min-width:9.4rem;flex:none}
 #toast{position:fixed;bottom:44px;left:50%;
   transform:translate(-50%,20px);background:var(--bg-raised);
   color:var(--fg);border-radius:var(--radius);padding:10px 17px;

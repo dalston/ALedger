@@ -43,10 +43,33 @@ Forecast</button>
 <div class="cal-grid" id="calendar-grid"
  data-month="{esc(cal['month'])}">{dow}{''.join(cells)}</div>
 <div class="cal-summary">Month expenses: {totals or '—'}</div>
+{('<div class="empty">No transactions match the current '
+  'filters this month — press a to clear them '
+  '(date range is kept)</div>'
+  if (data.get("account_filters") or data.get("search"))
+  and not data.get("month_filtered_count") else '')}
 <div id="calendar-day"></div>"""
 
 
 def workflows_view(data, can_write, search_bar):
+    filters = data.get("account_filters") or (
+        [data["account_filter"]]
+        if data.get("account_filter") else [])
+    count = data.get("filtered_count", data.get("txn_total", 0))
+    scope = (", ".join(filters) if filters
+             else "All Transactions")
+    summary = (f'<p class="filter-summary">Account filter: '
+               f'{esc(scope)} · {count} transaction(s) in '
+               f'the current period'
+               + (f' · search “{esc(data["search"])}”'
+                  if data.get("search") else "")
+               + "</p>")
+    if (filters or data.get("search")) and not count:
+        summary += ('<div class="empty">No transactions match '
+                    'the current filters — press a to clear '
+                    'them (date range is kept). Workflows '
+                    'themselves are not transactions and stay '
+                    'listed below.</div>')
     rows = "".join(
         f'<tr><td>{esc(w["name"])}</td>'
         f'<td>{len(w.get("steps", []))} step(s)</td>'
@@ -60,7 +83,7 @@ def workflows_view(data, can_write, search_bar):
             f'<tbody>{rows}</tbody></table></div>' if rows else
             '<div class="empty">No workflows yet. Create one with '
             '<kbd>aledger workflow add</kbd>.</div>')
-    return f"""{search_bar(data, 'workflows')}
+    return f"""{search_bar(data, 'workflows')}{summary}
 <div class="toolbar"><h2>Workflows</h2>
 <button type="button" disabled title="Not yet migrated">
 + New Workflow</button>

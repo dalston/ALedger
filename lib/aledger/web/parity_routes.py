@@ -41,7 +41,10 @@ def handle_page(handler, parsed, user: str,
     view = PAGE_PATHS.get(parsed.path)
     if view is None:
         return False
-    qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+    raw = parse_qs(parsed.query)
+    qs = {k: v[0] for k, v in raw.items()}
+    # account= repeats for the multi-select category filter.
+    qs["account"] = raw.get("account", [])
     data = build_page_data(organization, qs)
     html = render_view(data, view,
                        _can_write(handler, user, organization))
@@ -113,8 +116,16 @@ def _report(handler, parsed, user, organization) -> None:
         return
     from ..reports import build_report
     from ..reports.render import render_report
+    from .account_filter import (parse_account_filters,
+                                 search_matches, txn_matches)
     path = journal_file(organization)
     txns = parse_file(path) if path.is_file() else []
+    raw = parse_qs(parsed.query)
+    filters = parse_account_filters(raw.get("account", []))
+    search = (raw.get("search", [""])[0] or "").strip().lower()
+    if filters or search:
+        txns = [t for t in txns if txn_matches(t, filters)
+                and search_matches(t, search)]
     anchor = max((t.date for t in txns), default=date.today())
     report = build_report(txns, date(anchor.year, 1, 1), anchor,
                           f"{anchor.year}")

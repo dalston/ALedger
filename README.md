@@ -283,3 +283,27 @@ Test data (synthetic, 6 months, organization of 5, $175k/yr): `data-example/`
 | `SECURITY.md` | Security defaults + known legacy issues |
 | `MIGRATION.md` | Old `lib/hl/` → new `lib/aledger/` plan |
 | `ASSETS/README.md` | Agent scratch space rules |
+
+## Fonts (web UI, optional)
+
+No fonts are bundled or downloaded. The web UI asks your system
+for a proportional friendly-coding font first —
+"FiraSans Nerd Font", "Ubuntu Nerd Font",
+"NotoSans Nerd Font", then plain
+"Fira Sans", Ubuntu, "Noto Sans", system-ui — at 16px by
+default. The **− / +** buttons right of **Read-Only** in the
+period bar step it 14–22px and remember your choice in the
+browser. Money and code use a mono stack (FiraCode /
+JetBrainsMono Nerd Font first) so amounts stay column-aligned.
+Without any of these installed it simply falls back to your
+system sans/mono.
+
+openSUSE, plain Fira Sans from the repos:
+
+```bash
+sudo zypper install mozilla-fira-fonts
+```
+
+For the Nerd Font variant, install `FiraSans.zip` from the
+[Nerd Fonts releases](https://github.com/ryanoasis/nerd-fonts/releases)
+into `~/.local/share/fonts/`, then `fc-cache -f` and reload.

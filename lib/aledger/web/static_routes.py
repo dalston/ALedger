@@ -20,12 +20,16 @@ STATIC_FILES = {
         "components.css", "text/css; charset=utf-8"),
     "/static/responsive.css": (
         "responsive.css", "text/css; charset=utf-8"),
+    "/static/accounts.css": (
+        "accounts.css", "text/css; charset=utf-8"),
     "/static/theme.js": ("theme.js",
                          "text/javascript; charset=utf-8"),
     "/static/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/static/entry.js": ("entry.js",
                          "text/javascript; charset=utf-8"),
     "/static/interact.js": ("interact.js",
+                            "text/javascript; charset=utf-8"),
+    "/static/accounts.js": ("accounts.js",
                             "text/javascript; charset=utf-8"),
     "/static/login.js": ("login.js",
                          "text/javascript; charset=utf-8"),

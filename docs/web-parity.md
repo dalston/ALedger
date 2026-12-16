@@ -312,3 +312,14 @@ also 320px), portrait and landscape; content/numbers first.
 | Rules multi-select | Ctrl/⌘-click, Shift-click range, Shift+↑/↓ extend, touch checkbox/long-press; bulk bar >1 with autocomplete + AI Suggestion |
 | Import | Upload/paste/drag-drop CSV (Prosperity + generic mapped), preview source+confidence, low-confidence flagged, dedupe, confirm, learn-rules opt-in, undo; mapping remembered per bank |
 | AI suggestion | Web button right of category (single, bulk, import rows), CLI `categorize --ai` / `rules suggest` / `import --ai-suggest`, TUI classify `i`; proposal only, never auto-applies, only on request; description+candidates only sent |
+
+## Import polish + Uncategorized toggle (2026-12-16)
+
+| Item | Behaviour |
+|---|---|
+| Import discoverability | **⇪ Import CSV** button in Transactions toolbar + empty states; Import page heading/panel explains auto + manual categorization; **Try a sample CSV** runs the full flow on synthetic data |
+| Import auto-cat | All org `*.rules` files apply (prosperity → others A–Z → learned last, first match wins); manual/AI-applied rows clear “check me” (`manual/ai (applied) · 100%`); Esc reverts a category edit; invalid category blocks Confirm; mapping change after preview locks Confirm until re-preview (edits preserved); double-submit/double-script guarded |
+| Uncategorized toggle | Transactions only: **button** (not checkbox) immediately right of Read-Only, font −/+ after it; default OFF, `aria-pressed`, live count badge; shortcut **`u`** (not while typing) |
+| Filter | `?uncategorized=1`; any posting whose account is/ends `:uncategorized`; composes with period, Accounts, search, pagination; pill × removes it; **Alt+A** clears it, date kept |
+| Inline categorize | Uncategorized row category is button-text at rest; click/Enter (edit mode) → fuzzy autocomplete, new category allowed, Esc/blur reverts, Enter commits (backup + atomic + re-parse); AI Suggestion beside field; learn-rule checkbox unchecked by default; row leaves queue, next row focused |
+| API | `POST /api/transactions/categorize` (editor/owner; viewer 403; stale 409; split 400) |

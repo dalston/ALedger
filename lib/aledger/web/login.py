@@ -26,11 +26,11 @@ LOGIN_HTML = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>hl — ALedger sign in</title>
-<link rel="stylesheet" href="/static/themes.css?v=nebula1">
-<link rel="stylesheet" href="/static/layout.css?v=nebula1">
-<link rel="stylesheet" href="/static/components.css?v=nebula1">
-<link rel="stylesheet" href="/static/responsive.css?v=nebula1">
-<script src="/static/theme.js?v=nebula1"></script></head>
+<link rel="stylesheet" href="/static/themes.css?v=uncat1">
+<link rel="stylesheet" href="/static/layout.css?v=uncat1">
+<link rel="stylesheet" href="/static/components.css?v=uncat1">
+<link rel="stylesheet" href="/static/responsive.css?v=uncat1">
+<script src="/static/theme.js?v=uncat1"></script></head>
 <body><main class="login-wrap"><section class="login-card">
 <div class="logo">hl <small>ALedger</small></div>
 <h1>ALedger</h1>
@@ -43,7 +43,7 @@ LOGIN_HTML = """<!doctype html>
 <button>Sign in</button></form>
 <p id="err" class="err" role="alert"></p>
 </section></main>
-<script src="/static/login.js?v=nebula1" defer></script>
+<script src="/static/login.js?v=uncat1" defer></script>
 </body></html>"""
 
 

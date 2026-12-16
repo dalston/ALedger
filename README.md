@@ -25,6 +25,9 @@ bin/aledger status               # config, data root, journal, Ollama
 bin/aledger doctor               # hledger present? Ollama up? journal found?
 bin/aledger check                # parse + balance-check the journal
 bin/aledger web                  # web/API on http://127.0.0.1:8080 (token required)
+# Web Transactions: 'Uncategorized only' button (right of Read-Only,
+# shortcut u, ?uncategorized=1) + inline categorize; 'Import CSV'
+# button opens Import tab (8) — auto/manual categorization, sample CSV.
 # Browser: open http://127.0.0.1:8080/ — a login page asks for the token
 # (from $ALEDGER_DATA/config/.web-token); API clients keep using
 # Authorization: Bearer <token> and still get 401 JSON without one.

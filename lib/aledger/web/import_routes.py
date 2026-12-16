@@ -1,25 +1,7 @@
-"""web.import_routes — CSV import APIs.
-
-POST /api/import          legacy multipart, writes immediately
-                          (kept working for the remote client).
-POST /api/import/preview  JSON {organization, filename, content,
-                          mapping?, date_format?} -> categorised
-                          preview; writes nothing.
-POST /api/import/confirm  same + {rows:[{index, category,
-                          include}], learn_rules: bool} -> summary
-                          + import_id. Re-parses/re-dedupes;
-                          learn_rules is explicit permission,
-                          off unless exactly true.
-POST /api/import/undo     {organization, import_id} -> removes
-                          exactly that confirm's transactions.
-
-Auth: token/cookie + editor/owner (write) ACL on every route —
-preview too, since it dedupes against the journal. Archived
-orgs excluded. Content only: no client-supplied paths are ever
-read or written; filenames are sanitised; 5 MB cap; errors are
-coded and carry no row data; nothing is logged but counts the
-caller already sees.
-"""
+"""web.import_routes — CSV import APIs: legacy multipart POST
+/api/import, JSON preview (writes nothing), confirm (re-parse/
+re-dedupe, learn_rules only when exactly true), undo. Token +
+write ACL; content only; 5 MB cap; coded, counts-only errors."""
 from __future__ import annotations
 
 import json
@@ -38,8 +20,7 @@ __all__ = ["handle_import", "IMPORT_PATHS"]
 
 IMPORT_PATHS = ("/api/import", "/api/import/preview",
                 "/api/import/confirm", "/api/import/undo")
-# JSON envelope overhead above the 5 MB content cap.
-_MAX_BODY = MAX_CSV_BYTES + 1024 * 1024
+_MAX_BODY = MAX_CSV_BYTES + 1024 * 1024  # JSON envelope slack
 
 
 def _fail(handler, code, error, err_code=None):
@@ -49,6 +30,9 @@ def _fail(handler, code, error, err_code=None):
     handler._json(code, body)
 
 
+def _bad(handler, error, code): _fail(handler, 400, error, code)
+
+
 def _read_body(handler) -> bytes | None:
     """Body bytes, or None after a 400/413 was already sent."""
     try:
@@ -56,7 +40,9 @@ def _read_body(handler) -> bytes | None:
     except ValueError:
         _fail(handler, 400, "bad Content-Length")
         return None
-    if length < 0 or length > _MAX_BODY:
+    if length < 0:
+        _fail(handler, 400, "bad Content-Length"); return None
+    if length > _MAX_BODY:
         # Drain a merely-oversize body so the client sees the 413
         # instead of a broken pipe; refuse absurd lengths outright.
         remaining = min(length, 32 * 1024 * 1024)
@@ -80,32 +66,32 @@ def _authorize(handler, parsed, org_from, fields=None):
         handler._require(user, organization, "write")
         require_writable(organization)
     except PermissionError as exc:
-        _fail(handler, 403, str(exc))
-        return None
+        _fail(handler, 403, str(exc)); return None
     except ValueError as exc:
-        _fail(handler, 400, redact(str(exc)))
-        return None
+        _fail(handler, 400, redact(str(exc))); return None
     return user, organization
 
 
 def _rules(organization):
-    path = organization_root(organization) / "rules" \
-        / "prosperity.rules"
-    learned = organization_root(organization) / "rules" \
-        / "learned.rules"
-    text = ""
-    for candidate in (path, learned):
-        if candidate.is_file():
-            text += candidate.read_text(encoding="utf-8") + "\n"
+    """Every *.rules file auto-categorizes (Rules tab may create
+    any name). Explicit files first (prosperity, then the rest
+    A-Z), learned.rules last: first match wins, so hand-written
+    rules beat learned ones, which only fill gaps."""
+    rules_dir = organization_root(organization) / "rules"
+    files = sorted(rules_dir.glob("*.rules")) \
+        if rules_dir.is_dir() else []
+    files.sort(key=lambda f: (f.name == "learned.rules",
+                   f.name != "prosperity.rules", f.name))
+    text = "".join(f.read_text(encoding="utf-8") + "\n"
+                   for f in files if f.is_file())
     return parse_rules(text)
 
 
 def _journal_or_400(handler, organization):
     jpath = journal_file(organization)
     if not jpath.is_file():
-        _fail(handler, 400,
-              f"no journal for organization {organization!r}; "
-              "run: aledger init --example")
+        _fail(handler, 400, f"no journal for organization "
+              f"{organization!r}; run: aledger init --example")
         return None
     return jpath
 
@@ -126,8 +112,7 @@ def _legacy(handler, parsed, org_from) -> None:
         return
     _user, organization = auth
     if "file" not in files:
-        _fail(handler, 400, "no file part in upload")
-        return
+        _fail(handler, 400, "no file part in upload"); return
     filename, content = files["file"]
     if len(content) > MAX_CSV_BYTES:
         _fail(handler, 413, "CSV exceeds the 5 MB import limit",
@@ -139,6 +124,10 @@ def _legacy(handler, parsed, org_from) -> None:
     upload = organization_root(organization) / "import" \
         / sanitize_filename(filename)
     upload.parent.mkdir(parents=True, exist_ok=True)
+    n = 1
+    while upload.exists():  # never overwrite a prior upload
+        upload = upload.with_name(f"{upload.stem}-{n}{upload.suffix}")
+        n += 1
     upload.write_bytes(content)
     try:
         result = import_csv(upload, jpath, _rules(organization),
@@ -148,13 +137,11 @@ def _legacy(handler, parsed, org_from) -> None:
               getattr(exc, "code", None))
         return
     handler._json(200, {"organization": organization,
-                        "household": organization,
-                        "imported": result["imported"],
-                        "skipped_duplicates":
-                            result["skipped_duplicates"],
-                        "uncategorised": result["uncategorised"],
-                        "archived_to": result["archived_to"],
-                        "preview": result["preview"]})
+        "household": organization, "imported": result["imported"],
+        "skipped_duplicates": result["skipped_duplicates"],
+        "uncategorised": result["uncategorised"],
+        "archived_to": result["archived_to"],
+        "preview": result["preview"]})
 
 
 def _json_body(handler) -> dict | None:
@@ -164,8 +151,7 @@ def _json_body(handler) -> dict | None:
     try:
         data = json.loads(body) if body else {}
     except (ValueError, TypeError):
-        _fail(handler, 400, "body must be JSON")
-        return None
+        _fail(handler, 400, "body must be JSON"); return None
     if not isinstance(data, dict):
         _fail(handler, 400, "body must be a JSON object")
         return None
@@ -175,8 +161,7 @@ def _json_body(handler) -> dict | None:
 def _content_or_400(handler, data) -> str | None:
     content = data.get("content")
     if not isinstance(content, str) or not content.strip():
-        _fail(handler, 400, "content (CSV text) is required",
-              "csv-empty")
+        _bad(handler, "content (CSV text) is required", "csv-empty")
         return None
     if len(content.encode("utf-8")) > MAX_CSV_BYTES:
         _fail(handler, 413, "CSV exceeds the 5 MB import limit",
@@ -185,14 +170,37 @@ def _content_or_400(handler, data) -> str | None:
     return content
 
 
-def _overrides(data) -> dict:
+def _overrides(data):
+    """({index: override}, None) or (None, error). Strict types:
+    a string "false" include or a numeric category must 400,
+    never silently import or 500. bool is not an index."""
     rows = data.get("rows")
-    if isinstance(rows, list):
-        return {r["index"]: r for r in rows
-                if isinstance(r, dict)
-                and isinstance(r.get("index"), int)}
+    if rows is not None:
+        if not isinstance(rows, list):
+            return None, "rows must be a list"
+        out = {}
+        for r in rows:
+            if not isinstance(r, dict) \
+                    or not isinstance(r.get("index"), int) \
+                    or isinstance(r.get("index"), bool) \
+                    or r["index"] < 0:
+                return None, "each row needs a non-negative " \
+                    "integer index"
+            if "category" in r and r["category"] is not None \
+                    and not isinstance(r["category"], str):
+                return None, "row category must be a string"
+            if "include" in r and not isinstance(r["include"], bool):
+                return None, "row include must be true or false"
+            out[r["index"]] = {k: r[k] for k in
+                               ("category", "include") if k in r}
+        return out, None
     cats = data.get("categories")
-    return cats if isinstance(cats, dict) else {}
+    if cats is None:
+        return {}, None
+    if not isinstance(cats, dict) or not all(
+            isinstance(v, str) for v in cats.values()):
+        return None, "categories must map index to category string"
+    return cats, None
 
 
 def _preview_or_confirm(handler, parsed, org_from, confirm):
@@ -208,18 +216,33 @@ def _preview_or_confirm(handler, parsed, org_from, confirm):
     if content is None or jpath is None:
         return
     org_root = organization_root(organization)
+    if data.get("filename") is not None and not isinstance(
+            data.get("filename"), str):
+        _bad(handler, "filename must be a string",
+             "csv-bad-filename"); return
     filename = sanitize_filename(data.get("filename"))
-    mapping = data.get("mapping") \
-        if isinstance(data.get("mapping"), dict) else None
-    date_format = data.get("date_format") \
-        if isinstance(data.get("date_format"), str) else None
+    mapping = data.get("mapping")
+    if mapping is not None and (not isinstance(mapping, dict)
+            or not all(isinstance(k, str) and
+                       (v is None or isinstance(v, str))
+                       for k, v in mapping.items())):
+        _bad(handler, "mapping must map field to column name",
+             "csv-bad-mapping"); return
+    date_format = data.get("date_format")
+    if date_format is not None and (not isinstance(date_format, str)
+            or len(date_format) > 32):
+        _bad(handler, "date_format must be a short string like "
+             "%m/%d/%Y", "csv-bad-date-format"); return
+    overrides, error = _overrides(data)
+    if error:
+        _bad(handler, error, "csv-bad-rows"); return
     try:
         if confirm:
             result = confirm_import(
                 content, jpath, _rules(organization),
                 org_root=org_root, filename=filename,
                 mapping=mapping, date_format=date_format,
-                overrides=_overrides(data),
+                overrides=overrides,
                 learn_rules=data.get("learn_rules") is True)
         else:
             result = preview_import(
@@ -251,8 +274,9 @@ def _undo(handler, parsed, org_from) -> None:
         result = undo_import(organization_root(organization), jpath,
                              str(data.get("import_id") or ""))
     except CsvImportError as exc:
-        status = 404 if exc.code == "import-not-found" else 409 \
-            if "undo" in exc.code or "conflict" in exc.code else 400
+        status = 404 if exc.code == "import-not-found" else \
+            409 if "undo" in exc.code or "conflict" in exc.code \
+            else 400
         _fail(handler, status, redact(str(exc)), exc.code)
         return
     handler._json(200, {"organization": organization, **result})
@@ -260,13 +284,12 @@ def _undo(handler, parsed, org_from) -> None:
 
 def handle_import(handler, parsed, org_from) -> bool:
     """True when this module owned the request."""
+    if not handler._check_token():
+        return True
     if parsed.path not in IMPORT_PATHS:
         handler._json(501, {"error": "not implemented"})
         return True
-    if not handler._check_token():
-        return True
-    if parsed.path == "/api/import":
-        _legacy(handler, parsed, org_from)
+    if parsed.path == "/api/import": _legacy(handler, parsed, org_from)
     elif parsed.path == "/api/import/preview":
         _preview_or_confirm(handler, parsed, org_from, False)
     elif parsed.path == "/api/import/confirm":

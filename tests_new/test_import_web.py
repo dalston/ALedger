@@ -312,9 +312,11 @@ def test_import_page_markup_and_viewer_state():
     html = render_import_content(data, can_write=True)
     for needle in ("import-file", "import-paste",
                    "data-map-field", "Confirm import",
-                   "import-learn", "/static/import.js",
+                   "import-learn",
                    "/static/import.css", "New here?"):
         assert needle in html
+    # import.js is loaded once by the shell, not duplicated here.
+    assert "/static/import.js" not in html
     assert 'id="import-learn" disabled' not in html
     viewer = render_import_content(data, can_write=False)
     assert "Read-only" in viewer

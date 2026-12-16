@@ -28,7 +28,17 @@ HELP_HTML = """<div id="help-overlay" role="dialog"
 <div class="help-row"><span class="help-key"><kbd>/</kbd></span>
 <span>Focus search box</span></div>
 <div class="help-row"><span class="help-key"><kbd>Esc</kbd></span>
-<span>Clear search / close overlay</span></div></div>
+<span>Clear search / close overlay</span></div>
+<div class="help-row"><span class="help-key"><kbd>u</kbd></span>
+<span>Transactions: toggle Uncategorized only (button right of
+Read-Only; count = current period/filters). Alt+A clears it
+with the other filters, date range kept</span></div>
+<div class="help-row"><span class="help-key">Category button</span>
+<span>Transactions, edit mode: click an uncategorized category
+(or Enter on it) to categorize inline — fuzzy autocomplete,
+new categories allowed, Enter commits, Esc reverts. AI
+Suggestion only proposes; tick “Learn rule” only to save a
+rule for that description</span></div></div>
 <div class="help-section"><h4>Accounts</h4>
 <div class="help-row"><span class="help-key"><kbd>a</kbd></span>
 <span>Focus Accounts (outside the panel); inside Accounts,

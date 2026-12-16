@@ -5,7 +5,12 @@
 .import-page{max-width:1100px;margin:0 auto;padding:8px 4px 32px}
 .import-page h1{margin:4px 0 6px}
 .import-page h2{margin:2px 0 10px;font-size:1.05rem}
-.import-steps{color:var(--fg-muted);margin:0 0 14px}
+.import-steps{color:var(--fg-muted);margin:0 0 8px}
+.import-how{background:var(--bg-inset);border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-sm);padding:12px 16px;margin:0 0 14px}
+.import-how a{color:var(--cyan);text-decoration:none}
+.import-how a:hover,.import-how a:focus-visible{
+  text-decoration:underline}
 .import-note{background:var(--bg-raised);border-radius:var(--radius);
   box-shadow:var(--shadow-sm);padding:12px 14px;margin:0 0 14px}
 .import-card{background:var(--bg-surface);
@@ -37,7 +42,8 @@
   background:var(--bg-raised);color:var(--fg);
   box-shadow:var(--shadow-sm);font:inherit;text-decoration:none;
   transition:box-shadow var(--transition),background var(--transition)}
-.import-actions button:hover,.import-actions a:hover{
+.import-actions button:hover,.import-actions a:hover,
+.import-actions button:focus-visible,.import-actions a:focus-visible{
   background:var(--bg-hover,var(--bg-raised));
   box-shadow:var(--shadow);text-decoration:underline}
 .import-actions button:disabled{opacity:.45;cursor:not-allowed;
@@ -59,6 +65,8 @@
   border-radius:999px;padding:2px 10px;font-size:.85rem;
   box-shadow:var(--shadow-sm);white-space:nowrap}
 .import-badge.warn{color:var(--yellow)}
+.import-badge.manual{color:var(--cyan)}
+.import-neg{color:var(--red)}
 .import-badge.dup{color:var(--fg-muted)}
 .import-cat-wrap{position:relative;min-width:210px}
 .import-cat{width:100%;min-height:44px;padding:9px 11px;
@@ -66,6 +74,8 @@
   border:none;border-radius:var(--radius);
   box-shadow:var(--shadow-sm);font:inherit}
 .import-cat:focus{outline:none;box-shadow:var(--shadow)}
+.import-cat[aria-invalid="true"]{box-shadow:0 0 0 2px var(--red),
+  var(--shadow-sm)}
 .import-cat-menu{position:absolute;left:0;right:0;top:100%;z-index:30;
   background:var(--bg-raised);border-radius:var(--radius);
   box-shadow:var(--shadow-lg);max-height:264px;overflow:auto;
@@ -82,8 +92,8 @@
   color:var(--fg);box-shadow:var(--shadow-sm);cursor:pointer;
   font:inherit;white-space:nowrap;
   transition:box-shadow var(--transition)}
-.import-ai-btn:hover{box-shadow:var(--shadow);
-  text-decoration:underline}
+.import-ai-btn:hover,.import-ai-btn:focus-visible{
+  box-shadow:var(--shadow);text-decoration:underline}
 .import-ai-btn:disabled{opacity:.45;cursor:not-allowed}
 .import-suggestion{display:block;margin-top:8px;
   background:var(--bg-raised);border-radius:var(--radius);
@@ -92,8 +102,9 @@
   padding:8px 14px;border:none;border-radius:var(--radius);
   background:var(--bg-surface);color:var(--fg);cursor:pointer;
   box-shadow:var(--shadow-sm);font:inherit}
-.import-suggestion button:hover{box-shadow:var(--shadow);
-  text-decoration:underline}
+.import-suggestion button:hover,
+.import-suggestion button:focus-visible{
+  box-shadow:var(--shadow);text-decoration:underline}
 .import-include{width:22px;height:22px}
 @media (max-width:720px){
   .import-page{padding:4px 0 24px}

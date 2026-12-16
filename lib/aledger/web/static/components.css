@@ -251,3 +251,37 @@ svg.chart text{fill:var(--fg)}
 ::-webkit-scrollbar-thumb{background:var(--scroll-thumb);
   border-radius:5px}
 ::-webkit-scrollbar-track{background:transparent}
+/* Transactions Import discoverability + uncategorized queue.
+   No borders; underline on hover/focus only; shadow emphasis. */
+.import-btn{display:inline-flex;align-items:center;gap:6px;
+  padding:7px 14px;border-radius:var(--radius);font-weight:700;
+  background:var(--blue);color:var(--bg);box-shadow:var(--shadow-sm);
+  white-space:nowrap}
+.import-btn:hover,.import-btn:focus-visible{
+  text-decoration:underline;text-underline-offset:3px;
+  box-shadow:var(--shadow)}
+.uncat-pill{background:var(--bg-selected)}
+.uncat-pill a{padding-left:6px;color:var(--fg-dim)}
+.uncat-pill a:hover,.uncat-pill a:focus-visible{color:var(--fg)}
+.uncat-hint{color:var(--fg-muted);margin:0 0 11px}
+.txn-empty p{margin:6px 0}
+.txn-empty .import-btn{margin:4px 2px}
+/* Inline categorize: button-text at rest (like Rules), editor
+   wraps under the posting on narrow screens. */
+.uncat-cat-btn{background:none;box-shadow:none;text-align:left;
+  padding:2px 6px;color:var(--yellow);font-weight:600;
+  overflow-wrap:anywhere}
+.uncat-cat-btn:hover{background:var(--bg-raised);
+  text-decoration:underline;text-underline-offset:3px}
+.uncat-cat-btn:focus-visible{box-shadow:var(--ring);
+  text-decoration:underline;text-underline-offset:3px}
+.uncat-link{padding:2px 5px;color:var(--fg-dim)}
+.uncat-editor{display:flex;flex-wrap:wrap;gap:7px;
+  align-items:center;min-width:min(24rem,80vw);padding:4px 0}
+.uncat-editor .rules-ac-wrap{flex:1 1 13rem}
+.uncat-learn{display:inline-flex;gap:5px;align-items:center;
+  color:var(--fg-muted);font-size:.9rem;cursor:pointer}
+.uncat-learn input{accent-color:var(--blue);box-shadow:none}
+.uncat-editor .uncat-hint{margin:0;font-size:.85rem;
+  color:var(--fg-dim);flex-basis:100%}
+.uncat-editor .rules-proposal{flex-basis:100%}

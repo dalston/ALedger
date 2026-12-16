@@ -217,3 +217,16 @@ a.nav-btn:focus-visible{text-decoration:none}
 .login-card button{width:100%;padding:9px;font-weight:700;
   background:var(--blue);color:var(--bg)}
 .login-card .err{color:var(--red);min-height:1.5em}
+/* Uncategorized-only toggle (Transactions): immediately right
+   of Read-Only, font -/+ after it. Active = pressed background
+   + shadow ring, no layout shift; count badge inline. */
+.uncat-toggle{flex:none;font-weight:600;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:7px}
+.uncat-toggle[aria-pressed="true"]{color:var(--cursor-fg);
+  background:var(--cursor-bg);
+  box-shadow:inset 0 0 0 2px var(--yellow),var(--shadow)}
+.uncat-count{background:var(--bg-inset);color:var(--fg);
+  border-radius:999px;padding:0 8px;font-size:.85rem;
+  font-variant-numeric:tabular-nums;box-shadow:var(--shadow-sm)}
+.uncat-toggle[aria-pressed="true"] .uncat-count{
+  background:var(--bg-raised)}

@@ -42,6 +42,8 @@ STATIC_FILES = {
                          "text/javascript; charset=utf-8"),
     "/static/chart-links.js": (
         "chart-links.js", "text/javascript; charset=utf-8"),
+    "/static/uncategorized.js": (
+        "uncategorized.js", "text/javascript; charset=utf-8"),
     "/static/chart-links.css": (
         "chart-links.css", "text/css; charset=utf-8"),
     # Per-theme background art (themes.css --bg-image);

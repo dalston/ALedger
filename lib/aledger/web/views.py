@@ -16,7 +16,9 @@ from .links import category_link, category_links_row, month_range
 from .shell import esc, page_qs, render_page
 from .import_page import render_import_content
 from .rules_page import render_rules_content
-from .views_extra import calendar_view, workflows_view
+from .account_filter import is_uncategorized_account
+from .views_extra import (calendar_view, transactions_view,
+                          workflows_view)
 
 __all__ = ["render_view", "VIEWS"]
 
@@ -28,8 +30,7 @@ _PATHS = {"dashboards": "/", "budget": "/budget","burndown": "/burndown", "trans
 
 def _filters(data):
     return data.get("account_filters") or (
-        [data["account_filter"]]
-        if data.get("account_filter") else [])
+        [data["account_filter"]] if data.get("account_filter") else [])
 
 
 def _link(data, view, **over):
@@ -37,7 +38,8 @@ def _link(data, view, **over):
 
 
 def _filtering(data) -> bool:
-    return bool(_filters(data) or data.get("search"))
+    return bool(_filters(data) or data.get("search")
+                or data.get("uncategorized_only"))
 
 
 def _search_bar(data, view):
@@ -55,20 +57,26 @@ def _search_bar(data, view):
             f'“{esc(data["search"])}”'
             f'<a href="{_link(data, view, search="")}" '
             f'title="Clear search">×</a></span>')
-    hidden = [("organization", data["organization"]),
-              ("period", data["period"])]
-    if data.get("offset"):
-        hidden.append(("offset", data["offset"]))
+    if data.get("uncategorized_only"):
+        pills.append(
+            '<span class="filter-pill uncat-pill">'
+            'Uncategorized only'
+            f'<a href="{_link(data, view, uncategorized="")}" '
+            'title="Turn off Uncategorized only" '
+            'aria-label="Turn off Uncategorized only">×</a></span>')
+    hidden = [("organization", data["organization"]), ("period", data["period"])]
+    if data.get("offset"): hidden.append(("offset", data["offset"]))
     for key in ("begin", "end", "month"):
         if data.get(key + "_input"):
             hidden.append((key, data[key + "_input"]))
     if data.get("sort") and data["sort"] != "date":
-        hidden.append(("sort", data["sort"]))
+        hidden.append(("sort", data["sort"]))  # noqa
     hidden += [("account", f) for f in _filters(data)]
-    hidden_html = "".join(
-        f'<input type="hidden" name="{k}" value="{esc(v)}">'
-        for k, v in hidden)
-    reset = _link(data, view, account=[], search="", sort="")
+    if data.get("uncategorized_only"): hidden.append(("uncategorized", "1"))
+    hidden_html = "".join(f'<input type="hidden" name="{k}" value="{esc(v)}">'
+                          for k, v in hidden)
+    reset = _link(data, view, account=[], search="", sort="",
+                  uncategorized="")
     return f"""<form class="global-search-bar" method="get"
  action="{_PATHS[view]}">
 <a class="reset-filters-btn" href="{reset}"
@@ -82,21 +90,37 @@ def _search_bar(data, view):
 
 
 def _widget(title, body, wide=False):
-    return (f'<section class="widget{" wide" if wide else ""}">'
-            f'<div class="widget-head"><h3>{esc(title)}</h3>'
-            f'<button type="button" data-widget-expand '
+    return (f'<section class="widget{" wide" if wide else ""}"><div class="widget-head">'
+            f'<h3>{esc(title)}</h3><button type="button" data-widget-expand '
             f'title="Expand">⛶</button></div>{body}</section>')
 
 
 def _txn_rows(data, txns, can_write):
     rows = []
     for t in txns:
-        postings = "<br>".join(
-            f'{category_link(data, p["account"])} '
-            f'<span class="num">{esc(p["display"])}</span>'
-            for p in t["postings"])
-        tags = "".join(f'<span class="tag">{esc(x)}</span>'
-                       for x in t["tags"])
+        def posting_html(p, t=t):
+            acct = p["account"]
+            # Uncategorized single-counter rows (writer only):
+            # category is a button at rest; uncategorized.js
+            # swaps in the inline editor (edit mode required).
+            if can_write and t.get("categorize_account") == acct \
+                    and is_uncategorized_account(acct):
+                name = (
+                    f'<button type="button" class="uncat-cat-btn" '
+                    f'data-index="{t["index"]}" '
+                    f'data-account="{esc(acct)}" '
+                    f'title="Categorize: click or Enter (edit mode)" '
+                    f'aria-label="Categorize {esc(acct)}">'
+                    f'{esc(acct)}</button>'
+                    + category_link(data, acct, label="↗",
+                                    cls="category-link uncat-link"))
+            else:
+                name = category_link(data, acct)
+            return (f'{name} <span class="num">'
+                    f'{esc(p["display"])}</span>')
+        postings = "<br>".join(posting_html(p)
+                               for p in t["postings"])
+        tags = "".join(f'<span class="tag">{esc(x)}</span>' for x in t["tags"])
         actions = ""
         if can_write:
             actions = (
@@ -122,8 +146,9 @@ def _txn_rows(data, txns, can_write):
     return "".join(rows)
 
 
-def _txn_table(data, txns, can_write):
+def _txn_table(data, txns, can_write, empty_html=None):
     if not txns:
+        if empty_html: return empty_html
         msg = ("No transactions match the current filters — "
                "press Alt+A to clear them (date range is kept)"
                if _filtering(data) else "No transactions")
@@ -191,11 +216,11 @@ not yet migrated</span></div>
 
 
 def _export_qs(data):
-    pairs = [("organization", data["organization"]),
-             ("format", "csv")]
+    pairs = [("organization", data["organization"]), ("format", "csv")]
     pairs += [("account", f) for f in _filters(data)]
     if data.get("search"):
         pairs.append(("search", data["search"]))
+    if data.get("uncategorized_only"): pairs.append(("uncategorized", "1"))
     return urlencode(pairs)
 
 
@@ -258,33 +283,10 @@ def _burndown(data, can_write):
 <tbody>{rows}</tbody></table></div>"""
 
 
-def _transactions(data, can_write):
-    page, pages = data["page"], data["pages"]
-    prev_link = (f'<a href="{_link(data, "transactions", page=page-1, search=data["search"])}">'
-                 '← Prev</a>' if page > 1 else "<span>← Prev</span>")
-    next_link = (f'<a href="{_link(data, "transactions", page=page+1, search=data["search"])}">'
-                 'Next →</a>' if page < pages else "<span>Next →</span>")
-    return f"""{_search_bar(data, 'transactions')}
-<div class="toolbar"><h2>Transactions</h2>
-<details><summary>Chart ▾</summary>
-<p><kbd>cb</kbd> Bar Chart — Top Categories on Dashboards. Chart bars link to Transactions; Shift/Ctrl-click several, release to view them together.</p>
-<p class="not-migrated">Not yet migrated: pie / line / scatter /
-heatmap quick charts.</p></details>
-<button id="recategorize-preview" type="button">
-Recategorize preview</button>
-<button id="recategorize-confirm" type="button" disabled>
-Confirm recategorize</button>
-<label><input type="checkbox" id="recategorize-all"> all</label>
-</div>
-<div id="recategorize-result"></div>
-{_txn_table(data, data['page_transactions'], can_write)}
-<div class="pagination">{prev_link}
-<span id="page-info">Page {page} of {pages} ·
-{data['txn_total']} transactions</span>{next_link}</div>"""
-
-
 _RENDERERS = {"dashboards": _dashboards, "budget": _budget,
-              "burndown": _burndown, "transactions": _transactions,
+              "burndown": _burndown, "transactions": lambda d, w:
+              transactions_view(d, w, _search_bar,
+                                _txn_table, _link),
               "calendar": lambda d, w: calendar_view(d, w, _search_bar),
               "workflows": lambda d, w: workflows_view(d, w, _search_bar), "rules": lambda d, w: render_rules_content(w),
               "import": render_import_content}

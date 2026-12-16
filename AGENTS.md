@@ -98,6 +98,9 @@ bin/aledger chart [--months 6] [--format terminal|svg]
 bin/aledger tax-export --year 2026 [--format csv|json]
 bin/aledger burndown [--month 2026-06] [--format table|json|csv]
 bin/aledger web [--port N]            # web/API on 127.0.0.1:8080 (token required)
+# Web Transactions: Uncategorized-only button right of Read-Only (u,
+# ?uncategorized=1, count badge, Alt+A clears); inline categorize via
+# POST /api/transactions/categorize; Import CSV button -> Import tab (8).
 bin/aledger web --single-user         # testing only: bypass user mgmt + token
                                       # (also: --single-user before web, ALEDGER_SINGLE_USER=1,
                                       #  bin/refresh.sh --single-user)

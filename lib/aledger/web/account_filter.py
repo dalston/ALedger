@@ -19,6 +19,8 @@ Model (one rule everywhere, server-side):
     lines. Bank balances are state, not flow: the selection
     narrows which asset/liability balances are shown, each the
     true all-time balance of that account.
+Uncategorized-only (?uncategorized=1) composes the same way:
+  is_uncategorized_account is the single definition.
 No HTML here; Decimal money, per-commodity, nothing logged.
 """
 from __future__ import annotations
@@ -34,7 +36,9 @@ from ..entry.journal_text import comment_tags
 __all__ = ["parse_account_filters", "account_matches",
            "txn_matches", "search_matches", "overlaps",
            "dashboard_filtered", "budget_filtered",
-           "calendar_filtered", "MAX_FILTERS"]
+           "calendar_filtered", "MAX_FILTERS",
+           "is_uncategorized_account", "txn_is_uncategorized",
+           "parse_uncategorized"]
 
 MAX_FILTERS = 50
 _MAX_LEN = 200
@@ -77,6 +81,27 @@ def txn_matches(txn, filters: list[str]) -> bool:
         return True
     return any(account_matches(p.account, filters)
                for p in txn.postings)
+
+
+def is_uncategorized_account(account: str) -> bool:
+    """THE uncategorized definition (one place, web-wide): the
+    account is ``uncategorized`` or ends ``:uncategorized``
+    (expenses:/income:/any prefix). Case-insensitive."""
+    name = (account or "").strip().lower()
+    return name == "uncategorized" or \
+        name.endswith(":uncategorized")
+
+
+def txn_is_uncategorized(txn) -> bool:
+    """Any posting uncategorized (split txns included)."""
+    return any(is_uncategorized_account(p.account)
+               for p in txn.postings)
+
+
+def parse_uncategorized(raw) -> bool:
+    """?uncategorized=1 (also true/yes/on); anything else off."""
+    return str(raw or "").strip().lower() in (
+        "1", "true", "yes", "on")
 
 
 def search_matches(txn, search_lower: str) -> bool:
@@ -153,7 +178,8 @@ def dashboard_filtered(all_txns, period_txns, trend_txns,
 
 
 def budget_filtered(lines, txns, month: str,
-                    filters: list[str], search_lower: str):
+                    filters: list[str], search_lower: str,
+                    uncategorized: bool = False):
     """(budget line dicts, pace totals) for one month.
 
     ``lines`` are show_budget line dicts (budgeted = monthly
@@ -178,6 +204,8 @@ def budget_filtered(lines, txns, month: str,
             if not start <= txn.date <= end:
                 continue
             if not search_matches(txn, search_lower):
+                continue
+            if uncategorized and not txn_is_uncategorized(txn):
                 continue
             for p in txn.postings:
                 eff = p.effective()
@@ -204,7 +232,8 @@ def budget_filtered(lines, txns, month: str,
 
 
 def calendar_filtered(indexed_txns, month: str,
-                      filters: list[str], search_lower: str) -> dict:
+                      filters: list[str], search_lower: str,
+                      uncategorized: bool = False) -> dict:
     """Month grid data from the filtered transaction set.
 
     Per-day count = filtered transactions that day; per-day and
@@ -224,6 +253,8 @@ def calendar_filtered(indexed_txns, month: str,
         if not txn_matches(txn, filters):
             continue
         if not search_matches(txn, search_lower):
+            continue
+        if uncategorized and not txn_is_uncategorized(txn):
             continue
         count += 1
         entry = days[txn.date.isoformat()]

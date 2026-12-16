@@ -140,8 +140,8 @@
   .time-period-bar>.tp-nav:nth-of-type(5){order:4}
   .time-period-bar>.tp-date-group{order:5;flex:none}
   .time-period-bar>#entry-open{order:6}
-  .time-period-bar>.edit-mode-btn,
-  .time-period-bar>.read-only-badge{order:7;margin-left:auto}
+  .time-period-bar>.edit-mode-btn,.time-period-bar>.read-only-badge{order:7;margin-left:auto}
+  .time-period-bar>.uncat-toggle{order:7}
   .time-period-bar>.font-controls{order:8}
   #content{padding:11px 10px 82px}
   .widget-grid,.cards{grid-template-columns:minmax(0,1fr)}

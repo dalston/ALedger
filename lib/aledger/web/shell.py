@@ -18,25 +18,19 @@ from .shell_panels import HELP_HTML, account_sidebar, entry_panel
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "nebula1"
+STATIC_VERSION = "uncat1"
 NAV = (("dashboards", "Dashboards", "/"), ("budget", "Budget", "/budget"),
-       ("burndown", "Burn-down", "/burndown"),("transactions", "Transactions", "/transactions"),
-       ("calendar", "Calendar", "/calendar"),
-       ("workflows", "Workflows", "/workflows"),
+       ("burndown", "Burn-down", "/burndown"),
+       ("transactions", "Transactions", "/transactions"),
+       ("calendar", "Calendar", "/calendar"), ("workflows", "Workflows", "/workflows"),
        ("rules", "Rules", "/rules"), ("import", "Import", "/import"))
 # Font-size +/- right of Read-Only; theme.js wires + persists.
 _FONT_CONTROLS = (
     '<span class="font-controls" role="group" aria-label="Font size">'
-    '<button class="font-btn" id="font-decrease" type="button" '
-    'aria-label="Decrease font size" title="Decrease font size">'
-    '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
-    '<path d="M3 8h10" stroke="currentColor" stroke-width="2" '
-    'stroke-linecap="round" fill="none"/></svg></button>'
-    '<button class="font-btn" id="font-increase" type="button" '
-    'aria-label="Increase font size" title="Increase font size">'
-    '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
-    '<path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2"'
-    ' stroke-linecap="round" fill="none"/></svg></button>'
+    '<button class="font-btn" id="font-decrease" type="button" aria-label="Decrease font size" title="Decrease font size">'
+    '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button>'
+    '<button class="font-btn" id="font-increase" type="button" aria-label="Increase font size" title="Increase font size">'
+    '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button>'
     '<span class="visually-hidden" id="font-size-status" '
     'role="status" aria-live="polite"></span></span>')
 
@@ -49,38 +43,32 @@ def page_qs(data: dict, **over) -> str:
     """Query string preserving filter state across views/tabs.
 
     Carries organization, period/offset, explicit begin/end/
-    month, search, non-default sort, and every selected account
+    month, search, uncategorized=1, non-default sort, accounts
     as a repeatable ``account=`` param. Overrides replace a key
     (``account=[]`` / ``search=""`` clears it); overriding
     ``offset`` is period navigation, so the explicit date range
     and pinned month drop instead of pinning the old range."""
-    pairs = [("organization", data["organization"]),
-             ("period", data["period"])]
+    pairs = [("organization", data["organization"]), ("period", data["period"])]
     offset = over.pop("offset", data.get("offset"))
-    if offset:
-        pairs.append(("offset", offset))
+    if offset: pairs.append(("offset", offset))
     shifting = offset != data.get("offset")
     for key in ("begin", "end", "month"):
-        value = over.pop(key, None if shifting
-                         else data.get(key + "_input"))
-        if value:
-            pairs.append((key, value))
+        value = over.pop(key, None if shifting else data.get(key + "_input"))
+        if value: pairs.append((key, value))
     search = over.pop("search", data.get("search"))
-    if search:
-        pairs.append(("search", search))
+    if search: pairs.append(("search", search))
+    uncat = over.pop("uncategorized",
+                     data.get("uncategorized_only"))
+    if uncat: pairs.append(("uncategorized", "1"))
     sort = over.pop("sort", data.get("sort"))
-    if sort and sort != "date":
-        pairs.append(("sort", sort))
+    if sort and sort != "date": pairs.append(("sort", sort))
     accounts = over.pop("account", None)
     if accounts is None:
-        accounts = data.get("account_filters") or (
-            [data["account_filter"]]
+        accounts = data.get("account_filters") or ([data["account_filter"]]
             if data.get("account_filter") else [])
-    if isinstance(accounts, str):
-        accounts = [accounts] if accounts else []
+    if isinstance(accounts, str): accounts = [accounts] if accounts else []
     pairs += [("account", a) for a in accounts]
-    pairs += [(k, v) for k, v in over.items()
-              if v not in ("", None)]
+    pairs += [(k, v) for k, v in over.items() if v not in ("", None)]
     return "?" + urlencode(pairs)
 
 
@@ -88,17 +76,13 @@ _qs = page_qs
 
 
 def _header(data: dict, active: str) -> str:
-    nav = "".join(
-        f'<a class="nav-btn{" active" if key == active else ""}" '
-        f'data-view="{key}" href="{path}{_qs(data)}">{label}</a>'
-        for key, label, path in NAV)
+    nav = "".join(f'<a class="nav-btn{" active" if key == active else ""}" '
+        f'data-view="{key}" href="{path}{_qs(data)}">{label}</a>' for key, label, path in NAV)
     options = "".join(
-        f'<option value="{esc(o)}"'
-        f'{" selected" if o == data["organization"] else ""}>'
+        f'<option value="{esc(o)}"{" selected" if o == data["organization"] else ""}>'
         f'{esc(o)}</option>' for o in data["organizations"])
-    status = (f'{esc(data["org_display"])} · '
-              f'{data["txn_count"]} transactions · journal: '
-              f'{"ok" if data["journal_ok"] else "error"}')
+    status = (f'{esc(data["org_display"])} · {data["txn_count"]} transactions · '
+              f'journal: {"ok" if data["journal_ok"] else "error"}')
     return f"""<header id="header">
 <span class="logo">hl <small>ALedger</small></span>
 <button id="nav-toggle" class="menu-toggle" type="button"
@@ -120,14 +104,29 @@ def _header(data: dict, active: str) -> str:
 
 def _period_bar(data: dict, active: str, can_write: bool) -> str:
     path = dict((k, p) for k, _l, p in NAV)[active]
-    periods = "".join(
-        f'<button type="button" data-period="{p}">{p}</button>'
+    periods = "".join(f'<button type="button" data-period="{p}">{p}</button>'
         for p in ("day", "week", "month", "quarter", "year", "all"))
     edit = ('<button class="edit-mode-btn" id="edit-mode-btn" '
             'type="button" title="Toggle edit mode">Read-Only</button>'
             if can_write else
             '<span class="badge read-only-badge" '
             'title="Viewer role">Read-Only</span>')
+    # Transactions only: Uncategorized-only toggle BUTTON (not a
+    # checkbox), immediately right of Read-Only, font -/+ after
+    # it. Default off; ?uncategorized=1; "u" toggles (JS). The
+    # badge counts uncategorized in period+accounts+search.
+    uncat = ""
+    if active == "transactions":
+        on = bool(data.get("uncategorized_only"))
+        n = data.get("uncategorized_count", 0)
+        uncat = (
+            '<button class="uncat-toggle" '
+            'id="uncategorized-toggle" type="button" '
+            f'aria-pressed="{"true" if on else "false"}" '
+            'title="Show only uncategorized transactions (u)">'
+            'Uncategorized only '
+            f'<span class="uncat-count" id="uncategorized-count" '
+            f'data-count="{n}">{n}</span></button>')
     return f"""<div id="time-period-bar" class="time-period-bar">
 <span class="panel-toggles">
 <button id="accounts-toggle" type="button" aria-expanded="false"
@@ -143,8 +142,8 @@ def _period_bar(data: dict, active: str, can_write: bool) -> str:
 </span>
 <span class="tp-range" id="tp-range">{esc(data['period_label'])}</span>
 <form class="tp-date-group" method="get" action="{path}">
-<input type="hidden" name="organization"
- value="{esc(data['organization'])}">
+<input type="hidden" name="organization" value="{esc(data['organization'])}">
+<input type="hidden" name="period" value="{esc(data['period'])}">{'<input type="hidden" name="uncategorized" value="1">' if data.get("uncategorized_only") else ""}
 <input class="tp-date-input" type="text" name="begin"
  placeholder="YYYY-MM-DD" title="Begin date" autocomplete="off"
  value="{esc(data['begin'])}">
@@ -158,20 +157,17 @@ def _period_bar(data: dict, active: str, can_write: bool) -> str:
  href="{path}{_qs(data, offset=data['offset'] + 1)}">▶</a></span>
 <button class="tp-btn" id="entry-open" type="button"
  title="Quick Entry (n)">+ Entry</button>
-{edit}{_FONT_CONTROLS}</div>"""
+{edit}{uncat}{_FONT_CONTROLS}</div>"""
 
 
 def _detail(data: dict, can_write: bool) -> str:
     stats = "".join(
-        f'<div class="detail-panel"><div class="detail-panel-header">'
-        f'{esc(s["commodity"])}</div><div class="detail-panel-body">'
-        f'<dl class="kv"><dt>Income</dt><dd class="amount-pos">'
-        f'{esc(s["income"])}</dd><dt>Expenses</dt>'
-        f'<dd class="amount-neg">{esc(s["expenses"])}</dd>'
-        f'<dt>Net</dt><dd>{esc(s["net"])}</dd>'
-        f'<dt>Transactions</dt><dd>{s["transactions"]}</dd></dl>'
-        f'</div></div>' for s in data["stats"]) or \
-        '<div class="empty">No statistics for this period</div>'
+        f'<div class="detail-panel"><div class="detail-panel-header">{esc(s["commodity"])}</div>'
+        f'<div class="detail-panel-body"><dl class="kv"><dt>Income</dt>'
+        f'<dd class="amount-pos">{esc(s["income"])}</dd><dt>Expenses</dt>'
+        f'<dd class="amount-neg">{esc(s["expenses"])}</dd><dt>Net</dt><dd>{esc(s["net"])}</dd>'
+        f'<dt>Transactions</dt><dd>{s["transactions"]}</dd></dl></div></div>'
+        for s in data["stats"]) or '<div class="empty">No statistics for this period</div>'
     return f"""<aside id="detail" aria-label="Details panel">
 <button class="drawer-close" type="button"
  aria-label="Close details panel">×</button>
@@ -277,7 +273,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <footer id="footer">
 <span><kbd>j</kbd><kbd>k</kbd> navigate</span>
 <span><kbd>/</kbd> search</span>
-<span><kbd>a</kbd> accounts</span><span>⇧/Ctrl-click chart bars, release to view</span>
+<span><kbd>a</kbd> accounts</span>{'<span><kbd>u</kbd> uncategorized only</span>' if active == "transactions" else ""}<span>⇧/Ctrl-click chart bars, release to view</span>
 <span><kbd>Space</kbd> toggle account</span>
 <span><kbd>Alt</kbd>+<kbd>A</kbd> clear filters</span>
 <span><kbd>Enter</kbd> select</span>
@@ -296,5 +292,5 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>
-<script src="/static/chart-links.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script>
+<script src="/static/chart-links.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script>
 </body></html>"""

@@ -1,4 +1,4 @@
-"""web.views_extra — Calendar + Workflows parity pages."""
+"""web.views_extra — Transactions/Calendar/Workflows pages."""
 from __future__ import annotations
 
 import calendar as _cal
@@ -6,7 +6,8 @@ from datetime import date
 
 from .shell import esc
 
-__all__ = ["calendar_view", "workflows_view"]
+__all__ = ["calendar_view", "workflows_view",
+           "transactions_view"]
 
 
 def calendar_view(data, can_write, search_bar):
@@ -97,3 +98,63 @@ importing / exporting workflows from the web (CLI:
 {body}<div id="wf-run-output"></div>"""
 
 
+
+
+def transactions_view(data, can_write, search_bar, txn_table,
+                      link):
+    """Transactions: Import discoverability + uncategorized
+    queue empty states; rows/pagination from views helpers."""
+    page, pages = data["page"], data["pages"]
+    prev_link = (f'<a href="{link(data, "transactions", page=page-1)}">'
+                 '← Prev</a>' if page > 1 else "<span>← Prev</span>")
+    next_link = (f'<a href="{link(data, "transactions", page=page+1)}">'
+                 'Next →</a>' if page < pages else "<span>Next →</span>")
+    import_btn = (f'<a class="import-btn" '
+                  f'href="{link(data, "import")}" '
+                  'title="Import a bank CSV (view 8)">'
+                  '⇪ Import CSV</a>')
+    empty = None
+    if not data["page_transactions"]:
+        if not data.get("txn_count"):
+            empty = ('<div class="empty txn-empty">'
+                     '<p><strong>No transactions yet.</strong></p>'
+                     '<p>Import a CSV from your bank, or add an '
+                     'entry by hand — either way they land here, '
+                     'ready to categorize.</p>'
+                     f'<p>{import_btn} '
+                     '<button type="button" data-open-entry>'
+                     '+ Entry</button></p></div>')
+        elif data.get("uncategorized_only"):
+            off = link(data, "transactions", uncategorized="")
+            empty = ('<div class="empty txn-empty">'
+                     '<p><strong>No uncategorized transactions '
+                     'match</strong> the current period/filters. '
+                     'Queue clear here.</p>'
+                     f'<p><a class="import-btn" href="{off}">'
+                     'Turn off Uncategorized only</a> '
+                     f'{import_btn}</p></div>')
+    hint = ('<p class="uncat-hint">Uncategorized only: turn on '
+            'Edit mode, then click a category to categorize it '
+            'inline — the next row is highlighted after each '
+            'save.</p>' if data.get("uncategorized_only")
+            and can_write and data["page_transactions"] else "")
+    noun = ("uncategorized transactions"
+            if data.get("uncategorized_only") else "transactions")
+    return f"""{search_bar(data, 'transactions')}
+<div class="toolbar"><h2>Transactions</h2>{import_btn}
+<details><summary>Chart ▾</summary>
+<p><kbd>cb</kbd> Bar Chart — Top Categories on Dashboards. Chart bars link to Transactions; Shift/Ctrl-click several, release to view them together.</p>
+<p class="not-migrated">Not yet migrated: pie / line / scatter /
+heatmap quick charts.</p></details>
+<button id="recategorize-preview" type="button">
+Recategorize preview</button>
+<button id="recategorize-confirm" type="button" disabled>
+Confirm recategorize</button>
+<label><input type="checkbox" id="recategorize-all"> all</label>
+</div>
+<div id="recategorize-result"></div>{hint}
+{txn_table(data, data['page_transactions'], can_write, empty)}
+<div class="pagination">{prev_link}
+<span id="page-info" data-page="{page}" data-pages="{pages}"
+ data-total="{data['txn_total']}">Page {page} of {pages} ·
+{data['txn_total']} {noun}</span>{next_link}</div>"""

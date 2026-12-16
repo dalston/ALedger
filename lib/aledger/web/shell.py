@@ -18,13 +18,12 @@ from .shell_panels import HELP_HTML, account_sidebar, entry_panel
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "font1"
-NAV = (("dashboards", "Dashboards", "/"),
-       ("budget", "Budget", "/budget"),
-       ("burndown", "Burn-down", "/burndown"),
-       ("transactions", "Transactions", "/transactions"),
+STATIC_VERSION = "rules1"
+NAV = (("dashboards", "Dashboards", "/"), ("budget", "Budget", "/budget"),
+       ("burndown", "Burn-down", "/burndown"),("transactions", "Transactions", "/transactions"),
        ("calendar", "Calendar", "/calendar"),
-       ("workflows", "Workflows", "/workflows"))
+       ("workflows", "Workflows", "/workflows"),
+       ("rules", "Rules", "/rules"), ("import", "Import", "/import"))
 # Font-size +/- right of Read-Only; theme.js wires + persists.
 _FONT_CONTROLS = (
     '<span class="font-controls" role="group" aria-label="Font size">'
@@ -261,6 +260,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <link rel="stylesheet" href="/static/components.css?v={v}">
 <link rel="stylesheet" href="/static/responsive.css?v={v}">
 <link rel="stylesheet" href="/static/accounts.css?v={v}">
+<link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}">
 <script src="/static/theme.js?v={v}"></script></head>
 <body data-view="{esc(active)}"
  data-organization="{esc(data['organization'])}"
@@ -279,13 +279,13 @@ def render_page(data: dict, active: str, title: str, content: str,
 <span><kbd>/</kbd> search</span>
 <span><kbd>c</kbd> accounts</span>
 <span><kbd>Space</kbd> toggle account</span>
-<span><kbd>a</kbd> clear filters</span>
+<span><kbd>Alt</kbd>+<kbd>A</kbd> clear filters</span>
 <span><kbd>Enter</kbd> select</span>
 <span><kbd>g</kbd><kbd>G</kbd> top/bottom</span>
 <span><kbd>Esc</kbd> clear</span>
 <span><kbd>?</kbd> help</span>
 <span><kbd>⇧</kbd><kbd>↑↓←→</kbd> period</span>
-<span><kbd>1</kbd>–<kbd>6</kbd> views</span>
+<span><kbd>1</kbd>–<kbd>8</kbd> views</span>
 <span id="edit-status" role="status"></span>
 </footer></div>
 <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
@@ -296,4 +296,5 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>
+<script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script>
 </body></html>"""

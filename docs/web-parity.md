@@ -242,3 +242,15 @@ also 320px), portrait and landscape; content/numbers first.
   figures. Original palette/themes/monospace unchanged.
 - Verified by CSS-contract tests (`tests_new/
   test_web_responsive.py`), not on real hardware.
+
+## Rules tab + Import + AI suggestion (2026-12-15)
+
+| Item | Behaviour |
+|---|---|
+| Nav | …Workflows, **Rules (7)**, **Import (8)**; footer/help 1–8 |
+| Clear filters | **Alt+A** (plain `a` types normally); date range kept |
+| Rules toolbar | Search → rules-file dropdown → Save (visible only when dirty; Ctrl+S); diff preview before save; undo after save; last file remembered per org |
+| Rules editing | Category is plain button-text at rest; click/Enter edits with fuzzy autocomplete; new category badged `new`; Enter/blur-valid commits, blur-invalid reverts, Esc reverts |
+| Rules multi-select | Ctrl/⌘-click, Shift-click range, Shift+↑/↓ extend, touch checkbox/long-press; bulk bar >1 with autocomplete + AI Suggestion |
+| Import | Upload/paste/drag-drop CSV (Prosperity + generic mapped), preview source+confidence, low-confidence flagged, dedupe, confirm, learn-rules opt-in, undo; mapping remembered per bank |
+| AI suggestion | Web button right of category (single, bulk, import rows), CLI `categorize --ai` / `rules suggest` / `import --ai-suggest`, TUI classify `i`; proposal only, never auto-applies, only on request; description+candidates only sent |

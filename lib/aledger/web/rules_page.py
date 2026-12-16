@@ -1,0 +1,126 @@
+"""web.rules_page — Rules tab markup (fragment for #content).
+
+Toolbar order is contractual, left to right: Search, rules-file
+dropdown, Save (rendered hidden; rules.js shows it only while
+dirty, and never for viewers). Secondary actions (Add rule,
+Select, Undo) follow. Rows are built by rules.js from
+GET /api/rules — no rule data is baked into the page, so the
+remembered-per-org file choice stays a client concern.
+Viewer (can_write=False): no Save/Add/Select/Undo in the DOM,
+rows render as plain text (rules.js keys off data-can-write).
+
+Coordinator wiring (shell/handlers/views/static_routes):
+  NAV += ("rules", "Rules", "/rules") after Workflows;
+  PAGE_PATHS["/rules"] = "rules"; views.VIEWS += "rules";
+  render_view: "rules" -> render_rules_content(can_write);
+  footer "1-6 views" -> "1-7"; interact.js VIEWS += "/rules"
+  and digit range 1-7 (shortcut 7);
+  shell_panels HELP: insert RULES_HELP_HTML, views row 1-7;
+  static whitelist += rules.css/rules.js; render_page includes
+  RULES_CSS/RULES_JS only when active == "rules" (both files
+  are inert elsewhere: JS exits without #rules-app);
+  handlers: handle_rules in GET + POST before entry/import;
+  PAGE_PATHS membership gives /rules the login-page treatment.
+"""
+from __future__ import annotations
+
+__all__ = ["render_rules_content", "RULES_HELP_HTML",
+           "RULES_CSS", "RULES_JS"]
+
+RULES_CSS = "/static/rules.css"
+RULES_JS = "/static/rules.js"
+
+# Rows for the shell ? overlay (shell_panels.HELP_HTML).
+RULES_HELP_HTML = """<div class="help-section"><h4>Rules</h4>
+<div class="help-row"><span class="help-key"><kbd>7</kbd></span>
+<span>Rules view</span></div>
+<div class="help-row"><span class="help-key"><kbd>/</kbd></span>
+<span>Search rules (pattern, category, comment)</span></div>
+<div class="help-row"><span class="help-key"><kbd>↑</kbd>/
+<kbd>↓</kbd></span><span>Move between rules</span></div>
+<div class="help-row"><span class="help-key"><kbd>⇧</kbd>+
+<kbd>↑</kbd>/<kbd>↓</kbd></span>
+<span>Extend selection</span></div>
+<div class="help-row"><span class="help-key">Ctrl/⌘-click</span>
+<span>Toggle a rule in the selection; Shift-click selects a
+range</span></div>
+<div class="help-row"><span class="help-key"><kbd>Enter</kbd>
+</span><span>Edit the category (click pattern/category too);
+Enter commits, Esc cancels</span></div>
+<div class="help-row"><span class="help-key"><kbd>Ctrl</kbd>+
+<kbd>S</kbd></span><span>Preview changes and save</span></div>
+<div class="help-row"><span class="help-key"><kbd>Delete</kbd>
+</span><span>Delete selected rule(s)</span></div>
+<div class="help-row"><span class="help-key"><kbd>Esc</kbd></span>
+<span>Cancel edit / clear selection</span></div></div>"""
+
+
+def render_rules_content(can_write: bool = False) -> str:
+    """Rules editor fragment. rules.js fills #rules-list and the
+    file dropdown; everything interactive carries a stable id."""
+    write = "1" if can_write else "0"
+    save = ('<button id="rules-save" class="btn-primary" '
+            'type="button" hidden title="Preview and save '
+            '(Ctrl+S)">Save</button>') if can_write else ""
+    actions = (
+        '<button id="rules-add" type="button" '
+        'title="Add a rule">+ Rule</button>'
+        '<button id="rules-select-mode" type="button" '
+        'aria-pressed="false" title="Select multiple rules">'
+        'Select</button>'
+        '<button id="rules-undo" type="button" hidden '
+        'title="Restore the backup from before the last save">'
+        'Undo save</button>') if can_write else ""
+    bulk = (
+        '<div id="rules-bulk" class="rules-bulk" hidden>'
+        '<span id="rules-bulk-count" role="status"></span>'
+        '<span class="rules-ac-wrap">'
+        '<input id="rules-bulk-category" type="text" '
+        'placeholder="Category for selected" autocomplete="off" '
+        'aria-label="Category for selected rules">'
+        '<span class="rules-ac" id="rules-bulk-ac" hidden>'
+        '</span></span>'
+        '<button id="rules-bulk-apply" type="button">Apply'
+        '</button>'
+        '<button id="rules-bulk-ai" type="button" '
+        'title="Ask AI for a category suggestion (proposal '
+        'only)">AI Suggestion</button>'
+        '<button id="rules-bulk-clear" type="button">Clear'
+        '</button>'
+        '<span id="rules-bulk-proposal" class="rules-proposal">'
+        '</span></div>') if can_write else ""
+    return f"""<section id="rules-app" data-can-write="{write}"
+ aria-label="Rules editor">
+<div class="rules-toolbar" role="toolbar" aria-label="Rules">
+<input id="rules-search" type="search" placeholder="Search rules…"
+ aria-label="Search rules by pattern, category, or comment"
+ autocomplete="off">
+<select id="rules-file" aria-label="Rules file"></select>
+{save}{actions}
+<span id="rules-status" class="rules-status" role="status"
+ aria-live="polite"></span>
+</div>
+<div id="rules-banner" class="rules-banner" role="alert" hidden>
+</div>
+{bulk}
+<div class="rules-head" aria-hidden="true"><span></span>
+<span>Pattern</span><span>Category</span><span>Matches</span>
+<span></span></div>
+<div id="rules-list" role="listbox" aria-multiselectable="true"
+ aria-label="Rules"></div>
+<p id="rules-empty" class="empty" hidden></p>
+<p class="rules-foot" id="rules-foot"></p>
+<div id="rules-diff" class="rules-diff" role="dialog"
+ aria-modal="true" aria-labelledby="rules-diff-title" hidden>
+<div class="rules-diff-box">
+<h3 id="rules-diff-title">Save changes?</h3>
+<div id="rules-diff-body"></div>
+<div class="rules-diff-actions">
+<button id="rules-diff-cancel" type="button">Cancel</button>
+<button id="rules-diff-confirm" class="btn-primary"
+ type="button">Save</button>
+</div></div></div>
+<noscript><p class="empty">The rules editor needs JavaScript;
+rules files stay plain text under the organization rules/
+directory.</p></noscript>
+</section>"""

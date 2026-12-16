@@ -72,11 +72,12 @@ aledger quickstart FILE.csv --organization organization-1
 | `status` | Config, data root, journal path, Ollama endpoint/model |
 | `doctor` | hledger / Ollama / journal checks (Ollama down ≠ model missing) |
 | `check [--organization H]` | Parse journal, verify every transaction balances |
-| `import FILE [--organization H] [--write] [--learn-rules]` | Prosperity CSV preview (dry-run); `--write` imports atomically (backup, dedupe, archive); `--learn-rules` saves learned rules (explicit permission) |
+| `import FILE [--write] [--learn-rules] [--map FIELD=COLUMN] [--date-format FMT] [--bank-account ACCT] [--ai-suggest]` | Bank CSV (Prosperity + generic header-mapped) preview; `--write` imports atomically (backup, dedupe, archive); `--learn-rules` explicit permission; `--ai-suggest` preview-only AI proposals, never applied. Web: Import tab (8) upload/paste, preview, confirm, undo |
 | `rules list\|show\|generate\|edit` | List/show rules files; `generate --from-journal [--write]` learns rules from journal history; `edit` opens `$EDITOR` |
 | `budget init --from D --to D [--period auto] [--write]` | Generate a budget from actuals (fuzzy dates: `last 6 months`, `jan`, `ytd`); `budget show [--month YYYY-MM]` compares budgeted vs actual |
 | `remote status\|balance\|transactions\|organizations\|check\|import` | Workstation client for the container API (`ALEDGER_URL`, default `http://127.0.0.1:8080`) |
-| `categorize DESC` | Rules/keyword account for a description |
+| `categorize DESC [--ai] [--allow-new] [--json]` | Rules/keyword account; `--ai` local-AI proposal only. Also `rules suggest PATTERN`; TUI classify `i`; Web AI Suggestion buttons (Rules single/bulk, Import rows) |
+| Web Rules tab (`7`) | GUI rules editor: Search → file dropdown → Save (dirty only, diff preview, undo); fuzzy autocomplete, new categories, Ctrl/Shift multi-select + bulk categorize, Esc reverts |
 | `categories [--list] [--rename OLD NEW --yes] [--merge OLD NEW --yes]` | Account tree TUI (curses); `--list` prints tree + balances; rename/merge rewrite journal postings + rules (backup, re-parse) |
 | `calendar [--print [YYYY-MM]] [--day YYYY-MM-DD]` | Month-view TUI (curses) with per-day expense totals; `--print` / `--day` are headless |
 | `classify [--list] [--dry-run] [--apply N --account ACCT [--learn] --yes]` | Uncategorized queue TUI (curses) with categoriser suggestion + confidence; `--learn` saves a learned rule only on confirmation |

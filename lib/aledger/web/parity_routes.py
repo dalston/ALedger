@@ -24,7 +24,8 @@ __all__ = ["handle_page", "handle_parity_api", "PAGE_PATHS"]
 PAGE_PATHS = {"/": "dashboards", "/index.html": "dashboards",
               "/budget": "budget", "/burndown": "burndown",
               "/transactions": "transactions",
-              "/calendar": "calendar", "/workflows": "workflows"}
+              "/calendar": "calendar", "/workflows": "workflows",
+              "/rules": "rules", "/import": "import"}
 
 
 def _can_write(handler, user: str, organization: str) -> bool:

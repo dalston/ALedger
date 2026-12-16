@@ -5,7 +5,7 @@ panel server-side, composing with period and search. Plain
 click selects only one account, All Transactions clears the
 selection, Shift+click / Space / Enter toggle, Shift+Enter /
 middle-click open the selection in a new tab, `c` focuses
-the picker, `a` clears all filters except the date range.
+the picker, `Alt+A` clears all filters except the date range.
 Synthetic journal only.
 """
 import os
@@ -242,7 +242,7 @@ def test_picker_markup_links_and_help(tmp_path):
                      "Toggle highlighted account", "middle-click",
                      "Select only that account",
                      "Clear all filters except the date range",
-                     "<kbd>c</kbd>", "<kbd>a</kbd>",
+                     "<kbd>c</kbd>", "<kbd>Alt</kbd>+<kbd>A</kbd>",
                      "toggle account"):
             assert text in html, text
         assert "/static/accounts.css" in html
@@ -279,7 +279,7 @@ def test_accounts_assets_whitelist_and_contract(tmp_path):
         for text in ("auxclick", "shiftKey", "ArrowDown",
                      "ArrowUp", "sessionStorage", "window.open",
                      "isContentEditable", "openAccounts",
-                     'ev.key === "c"', 'ev.key === "a"',
+                     'ev.key === "c"', 'ev.code === "KeyA"',
                      "aria-activedescendant", "textContent"):
             assert text in js or text == "textContent", text
         assert "innerHTML" not in js

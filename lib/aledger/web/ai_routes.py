@@ -1,0 +1,165 @@
+"""web.ai_routes — POST /api/ai/suggest (AI category proposals).
+
+Body: {"description": "..."} XOR {"descriptions": ["...", ...]},
+optional "candidates": ["expenses:...", ...] (default: the
+organization's own expenses:/income: leaf accounts), optional
+"allow_new": bool, optional "per_item": bool (with descriptions:
+one proposal per description instead of one common category),
+optional "organization"/"household" like every other route.
+Response 200: {"organization", "applied": false, "suggestion":
+{suggestion, confidence, source: "ai", rationale, is_new, cached}}
+or, per_item, "suggestions": [...] aligned with the input.
+
+Auth/ACL decision: token/cookie required (401 JSON without), then
+ACL "read" — a viewer MAY request a proposal. Rationale: this is
+read-only compute; it mutates nothing (applied is always false and
+there is no write path in this module), and a viewer can already
+read the descriptions via /api/transactions. Requiring "read" (not
+mere token) still stops the endpoint being a free LLM proxy and
+stops probing another organization's category list. Applying a
+proposal stays on the existing write-gated routes (entry/edit),
+so viewer read-only enforcement is unchanged.
+
+Privacy: only description(s) + candidates reach the local model
+(ai.suggest scrubs amounts/long digit runs; no balances/history).
+Logs are counts only, and only in --verbose. Errors carry a stable
+code + generic message + hint; never the description.
+Error map: bad-input 400, ollama-unreachable / ollama-model-missing
+/ ollama-disabled 503 (code distinguishes them; hint says start vs
+`ollama pull <model>` vs enable), ai-invalid-output 502,
+ollama-error 502. Unknown body fields are rejected (edit_routes
+convention). Suggestions are cached per organization for the server
+session (memory only) so repeats cost no model call.
+
+Integration (handlers.py, coordinator — not owned by this slice):
+in _handle_post, beside the edit_routes dispatch:
+    from .ai_routes import handle_ai
+    if handle_ai(self, parsed, self._org_from):
+        return
+(POST only; other verbs on the path get 405 from handle_ai, so no
+GET/PATCH/DELETE wiring is needed, but adding it there too is
+harmless.) Also add the route to the handlers.py docstring list.
+"""
+from __future__ import annotations
+
+import sys
+from urllib.parse import parse_qs
+
+from ..ai.suggest import (SuggestionCache, SuggestError,
+                          default_candidates, suggest_category,
+                          suggest_each)
+from ..core.logging import redact
+
+__all__ = ["handle_ai", "clear_caches"]
+
+_PATH = "/api/ai/suggest"
+_FIELDS = {"organization", "household", "description",
+           "descriptions", "candidates", "allow_new", "per_item"}
+_STATUS = {"bad-input": 400, "ollama-unreachable": 503,
+           "ollama-model-missing": 503, "ollama-disabled": 503,
+           "ai-invalid-output": 502, "ollama-error": 502}
+# Per-organization session caches (memory only; descriptions are
+# never persisted). Keyed by org so one org's proposals can never
+# be served to another, even with identical candidates.
+_CACHES: dict[str, SuggestionCache] = {}
+
+
+def clear_caches() -> None:
+    """Drop all session suggestion caches (tests / config reload)."""
+    _CACHES.clear()
+
+
+def _validate(data: dict) -> str | None:
+    """Error message or None. Type/shape checks only; the message
+    never echoes a description or candidate value."""
+    unknown = set(data) - _FIELDS
+    if unknown:
+        return f"unknown field(s): {', '.join(sorted(unknown))}"
+    has_one, has_many = "description" in data, "descriptions" in data
+    if has_one == has_many:
+        return "send exactly one of description / descriptions"
+    if has_one and (not isinstance(data["description"], str)
+                    or not data["description"].strip()):
+        return "description is required (non-empty string)"
+    if has_many:
+        descs = data["descriptions"]
+        if not isinstance(descs, list) or not descs or any(
+                not isinstance(d, str) or not d.strip() for d in descs):
+            return "descriptions must be a non-empty list of strings"
+    if "candidates" in data:
+        cands = data["candidates"]
+        if not isinstance(cands, list) or any(
+                not isinstance(c, str) or not c.strip() for c in cands):
+            return "candidates must be a list of account strings"
+    for field in ("allow_new", "per_item"):
+        if field in data and not isinstance(data[field], bool):
+            return f"{field} must be a boolean"
+    if data.get("per_item") and not has_many:
+        return "per_item needs descriptions (list)"
+    return None
+
+
+def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
+    """Handle POST /api/ai/suggest. True when the path matched
+    (response sent), False to fall through. `handler` needs the
+    web.handlers surface (_check_token/_require/_read_json/_json/
+    headers/command/verbose). `client_factory` (tests only) is a
+    zero-arg callable returning a chat(prompt)->str client; default
+    builds one from config per request (cheap; no connection)."""
+    if parsed.path != _PATH:
+        return False
+    if getattr(handler, "command", "") != "POST":
+        handler._json(405, {"error": "method not allowed"})
+        return True
+    if not handler._check_token():
+        return True
+    data, err = handler._read_json()
+    if err:
+        handler._json(400, {"error": err})
+        return True
+    err = _validate(data)
+    if err:
+        handler._json(400, {"error": err, "code": "bad-input"})
+        return True
+    qs = parse_qs(parsed.query)
+    organization = org_from(qs, handler.headers, data)
+    user = handler.headers.get("X-User", "local")
+    try:  # read-only compute: viewer allowed, no-access denied
+        handler._require(user, organization, "read")
+    except PermissionError as exc:
+        handler._json(403, {"error": redact(str(exc))})
+        return True
+    descriptions = data.get("descriptions") or [data["description"]]
+    candidates = data.get("candidates") \
+        or default_candidates(organization)
+    allow_new = bool(data.get("allow_new"))
+    per_item = bool(data.get("per_item"))
+    if getattr(handler, "verbose", False):  # counts only, no text
+        print(f"ai suggest: descriptions={len(descriptions)} "
+              f"candidates={len(candidates)} per_item={per_item} "
+              f"allow_new={allow_new}", file=sys.stderr)
+    cache = _CACHES.setdefault(organization, SuggestionCache())
+    try:
+        client = client_factory() if client_factory else None
+        if per_item:
+            found = suggest_each(descriptions, candidates,
+                                 client=client, allow_new=allow_new,
+                                 cache=cache)
+            payload = {"organization": organization, "applied": False,
+                       "suggestions": [s.to_dict() for s in found]}
+        else:
+            found = suggest_category(descriptions, candidates,
+                                     client=client,
+                                     allow_new=allow_new, cache=cache)
+            payload = {"organization": organization, "applied": False,
+                       "suggestion": found.to_dict()}
+    except SuggestError as exc:
+        handler._json(_STATUS.get(exc.code, 502),
+                      {"error": exc.message, "code": exc.code,
+                       "hint": exc.hint})
+        return True
+    except Exception:  # never leak body/journal content in errors
+        handler._json(500, {"error": "internal_error"})
+        return True
+    handler._json(200, payload)
+    return True

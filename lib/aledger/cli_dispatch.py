@@ -96,8 +96,17 @@ def build_parser() -> argparse.ArgumentParser:
     imp.add_argument("--learn-rules", action="store_true",
                      help="learn rules from this import and save them "
                           "to rules/learned.rules (explicit permission)")
+    from .csv_import.cli_flags import add_import_arguments
+    add_import_arguments(imp)
     cat = sub.add_parser("categorize")
     cat.add_argument("description", nargs="+")
+    add_organization_argument(cat)
+    cat.add_argument("--ai", action="store_true",
+                     help="ask local AI for a category suggestion "
+                          "(proposal only, never applied)")
+    cat.add_argument("--allow-new", action="store_true")
+    cat.add_argument("--candidate", action="append", default=[])
+    cat.add_argument("--json", action="store_true")
     web = sub.add_parser("web")
     web.add_argument("--port", type=int)
     web.add_argument("--no-token", action="store_true")

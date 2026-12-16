@@ -74,6 +74,12 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                     return
             if handle_parity_api(self, parsed, self._org_from):
                 return
+            from .rules_routes import handle_rules
+            if handle_rules(self, parsed, self._org_from):
+                return
+            from .ai_routes import handle_ai
+            if handle_ai(self, parsed, self._org_from):
+                return
             auth = self._auth()
             if auth is None:
                 self._json(401, {"error":
@@ -81,6 +87,9 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                 return
             user, organization = auth
             qs = parse_qs(parsed.query)
+            from .rules_routes import handle_rules
+            if handle_rules(self, parsed, self._org_from):
+                return
             from .edit_routes import handle_edit
             if handle_edit(self, parsed, self._org_from):
                 return

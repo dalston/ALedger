@@ -1,0 +1,178 @@
+/* Rules tab — GUI editor over .rules files.
+   House rules: no borders/rule lines (background step + shadow
+   only), shadows never shift layout, theme vars only so
+   dark/light/slate all work, rem sizes so font +/- scales. */
+#rules-app{max-width:1100px;margin:0 auto;padding:4px 2px 24px}
+.rules-toolbar{display:flex;flex-wrap:wrap;gap:8px;
+  align-items:center;margin-bottom:10px}
+#rules-search{flex:2 1 220px;min-width:0;padding:8px 11px}
+#rules-file{flex:1 1 180px;min-width:0;max-width:340px;
+  padding:8px 10px}
+#rules-save{flex:none;padding:8px 20px}
+#rules-save[hidden]{display:none}
+.rules-toolbar button{flex:none;padding:8px 13px}
+#rules-select-mode[aria-pressed="true"]{background:var(--blue);
+  color:var(--bg);font-weight:700}
+.rules-status{color:var(--fg-muted);font-size:.9rem;
+  margin-left:auto;text-align:right}
+.rules-banner{background:var(--bg-raised);color:var(--fg);
+  border-radius:var(--radius);box-shadow:var(--shadow-sm),
+  inset 3px 0 0 var(--yellow);padding:9px 13px;
+  margin-bottom:10px;font-size:.93rem}
+.rules-banner[hidden]{display:none}
+.rules-banner .rules-banner-item{display:block;color:var(--fg-muted)}
+/* Bulk bar: sticky under the pinned period bar while selecting */
+.rules-bulk{position:sticky;top:0;z-index:5;display:flex;
+  flex-wrap:wrap;gap:8px;align-items:center;
+  background:var(--bg-raised);border-radius:var(--radius-lg);
+  box-shadow:var(--shadow);padding:9px 12px;margin-bottom:10px}
+.rules-bulk[hidden]{display:none}
+#rules-bulk-count{font-weight:700;white-space:nowrap}
+.rules-ac-wrap{position:relative;flex:1 1 220px;min-width:0;
+  display:flex;gap:6px}
+.rules-ac-wrap input{flex:1;min-width:0;padding:8px 10px}
+.rules-proposal{color:var(--fg-muted);font-size:.92rem;
+  display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rules-proposal b{color:var(--fg)}
+/* Autocomplete dropdown (category fields) */
+.rules-ac{position:absolute;left:0;right:0;top:calc(100% + 4px);
+  z-index:30;background:var(--bg-surface);
+  border-radius:var(--radius);box-shadow:var(--shadow-lg);
+  max-height:260px;overflow:auto;padding:4px}
+.rules-ac[hidden]{display:none}
+.rules-ac-item{display:flex;justify-content:space-between;gap:10px;
+  width:100%;text-align:left;background:none;box-shadow:none;
+  padding:7px 9px;border-radius:4px;color:var(--fg)}
+.rules-ac-item:hover,.rules-ac-item.active{background:var(--bg-hover);
+  box-shadow:none}
+.rules-ac-item .rules-ac-new{color:var(--yellow);font-size:.82rem;
+  font-weight:700}
+/* Rows */
+.rules-head,.rules-row{display:grid;align-items:center;gap:10px;
+  grid-template-columns:0 minmax(0,1.35fr) minmax(0,1fr)
+  minmax(0,.85fr) auto}
+#rules-app.select-mode .rules-head,
+#rules-app.select-mode .rules-row{
+  grid-template-columns:34px minmax(0,1.35fr) minmax(0,1fr)
+  minmax(0,.85fr) auto}
+.rules-head{color:var(--fg-muted);font-size:.8rem;
+  text-transform:uppercase;letter-spacing:.5px;padding:2px 12px}
+.rules-row{background:var(--bg-surface);border-radius:var(--radius);
+  box-shadow:var(--shadow-sm);padding:7px 12px;margin-bottom:6px;
+  cursor:pointer;transition:background var(--transition),
+  box-shadow var(--transition)}
+.rules-row:hover{background:var(--bg-hover)}
+.rules-row.selected{background:var(--bg-selected);
+  box-shadow:inset 3px 0 0 var(--blue),var(--shadow-sm)}
+.rules-row.cursor{box-shadow:inset 0 0 0 2px var(--cursor-bg),
+  var(--shadow-sm)}
+.rules-row.selected.cursor{box-shadow:inset 3px 0 0 var(--blue),
+  inset 0 0 0 2px var(--cursor-bg),var(--shadow-sm)}
+.rules-row.conflict{box-shadow:inset 3px 0 0 var(--yellow),
+  var(--shadow-sm)}
+.rules-check{width:20px;height:20px;accent-color:var(--blue);
+  display:none;justify-self:center}
+#rules-app.select-mode .rules-check{display:block}
+.rules-cell{min-width:0}
+.rules-pattern,.rules-category{display:flex;align-items:center;
+  gap:7px;min-width:0}
+/* Category/pattern at rest: plain text on the row background,
+   NOT input-looking (no inset, no shadow) until editing. */
+.rules-value{background:none;box-shadow:none;text-align:left;
+  padding:5px 7px;margin:-5px -7px;border-radius:4px;color:var(--fg);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  max-width:100%}
+.rules-value:hover{background:var(--bg-raised);box-shadow:none}
+.rules-value:focus-visible{box-shadow:var(--ring)}
+.rules-pattern .rules-value{font-family:var(--font-mono);
+  font-size:.95rem}
+span.rules-value{cursor:default}
+span.rules-value:hover{background:none}
+.rules-comment{display:block;color:var(--fg-dim);font-size:.83rem;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rules-new-badge{flex:none;background:var(--yellow);color:var(--bg);
+  font-size:.72rem;font-weight:700;border-radius:999px;
+  padding:1px 7px;text-transform:uppercase;letter-spacing:.4px}
+.rules-edit{flex:1;min-width:0;padding:7px 9px}
+.rules-edit.invalid{box-shadow:0 0 0 2px var(--red)}
+.rules-ai-btn{flex:none;padding:7px 10px;font-size:.88rem}
+.rules-match{color:var(--fg-muted);font-size:.88rem;min-width:0}
+.rules-match b{color:var(--fg);font-variant-numeric:tabular-nums}
+.rules-match .rules-example{display:block;color:var(--fg-dim);
+  font-size:.82rem;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.rules-match.none{color:var(--fg-dim)}
+.rules-actions{display:flex;gap:4px;opacity:0;
+  transition:opacity var(--transition)}
+.rules-row:hover .rules-actions,.rules-row:focus-within
+  .rules-actions{opacity:1}
+.rules-actions button{background:none;box-shadow:none;
+  color:var(--fg-muted);padding:6px 8px;font-size:.9rem}
+.rules-actions button:hover{background:var(--bg-raised);
+  color:var(--fg);box-shadow:none}
+.rules-foot{color:var(--fg-dim);font-size:.88rem;margin-top:10px}
+/* Diff preview popover */
+.rules-diff{position:fixed;inset:0;z-index:400;background:var(--scrim);
+  display:flex;align-items:center;justify-content:center;
+  padding:16px}
+.rules-diff[hidden]{display:none}
+.rules-diff-box{background:var(--bg-surface);
+  border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);
+  max-width:560px;width:100%;max-height:85dvh;overflow:auto;
+  padding:18px 20px}
+.rules-diff-box h3{margin-bottom:8px}
+.rules-diff-counts{font-weight:700;margin-bottom:8px}
+.rules-diff-list{list-style:none;margin:0 0 10px}
+.rules-diff-list li{padding:5px 9px;border-radius:4px;
+  background:var(--bg-inset);margin-bottom:4px;font-size:.92rem;
+  overflow-wrap:anywhere}
+.rules-diff-list .kind{font-weight:700;margin-right:7px}
+.rules-diff-list .kind.added{color:var(--green)}
+.rules-diff-list .kind.removed{color:var(--red)}
+.rules-diff-list .kind.changed{color:var(--yellow)}
+.rules-diff-warn{color:var(--yellow);margin-bottom:10px;
+  font-size:.93rem}
+.rules-diff-actions{display:flex;justify-content:flex-end;gap:8px;
+  margin-top:12px}
+.rules-diff-actions button{padding:9px 18px}
+/* Phone: stacked rows, toolbar wraps Search first, Save stays
+   reachable beside the dropdown, targets >= 44px. */
+@media (max-width:720px){
+  .rules-head{display:none}
+  .rules-row,#rules-app.select-mode .rules-row{
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"pattern actions" "category category"
+    "match match";row-gap:3px;padding:10px 12px}
+  #rules-app.select-mode .rules-row{
+    grid-template-columns:34px minmax(0,1fr) auto;
+    grid-template-areas:"check pattern actions"
+    "check category category" "check match match"}
+  .rules-check{grid-area:check}
+  .rules-pattern{grid-area:pattern}
+  .rules-category{grid-area:category}
+  .rules-match{grid-area:match}
+  .rules-actions{grid-area:actions;opacity:1}
+  #rules-search{flex:1 1 100%}
+  #rules-file{flex:1 1 auto;max-width:none}
+  .rules-status{margin-left:0;flex:1 1 100%;text-align:left}
+  .rules-ac{max-height:40dvh}
+}
+@media (pointer:coarse),(max-width:720px){
+  .rules-toolbar button,#rules-file,#rules-search,
+  .rules-bulk button,.rules-bulk input,.rules-edit,
+  .rules-ai-btn,.rules-diff-actions button{min-height:44px}
+  .rules-value{min-height:44px;display:inline-flex;
+    align-items:center}
+  .rules-actions button{min-width:44px;min-height:44px}
+  .rules-ac-item{min-height:44px;align-items:center}
+  .rules-check{width:26px;height:26px}
+  /* Checkbox affordance always visible on touch. */
+  .rules-check{display:block}
+}
+@media (pointer:coarse) and (min-width:721px){
+  .rules-head,.rules-row{grid-template-columns:34px
+    minmax(0,1.35fr) minmax(0,1fr) minmax(0,.85fr) auto}
+}
+@media (prefers-reduced-motion:reduce){
+  .rules-row,.rules-actions{transition:none}
+}

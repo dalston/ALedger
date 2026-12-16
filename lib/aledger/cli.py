@@ -162,18 +162,27 @@ def _cmd_import(args) -> int:
     rules_path = organization_root(organization) / "rules" / "prosperity.rules"
     rules = parse_rules(rules_path.read_text(encoding="utf-8")) \
         if rules_path.is_file() else parse_rules("")
+    from .csv_import.cli_flags import mapping_from_args
     try:
-        result = import_csv(args.file, jpath, rules,
-                            write=args.write, learn_rules=learn)
+        result = import_csv(
+            args.file, jpath, rules, write=args.write,
+            learn_rules=learn, mapping=mapping_from_args(args),
+            date_format=getattr(args, "date_format", None),
+            bank_account=getattr(args, "bank_account", None) or "assets:bank:checking")
     except ValueError as exc:
         raise AledgerError("bad-csv", redact(str(exc))) from exc
     except FileNotFoundError as exc:
         raise AledgerError("no-csv", redact(str(exc))) from exc
+    if getattr(args, "ai_suggest", False) and not args.write:
+        from .csv_import.cli_flags import annotate_preview_ai
+        annotate_preview_ai(organization, result["preview"])
     for row in result["preview"]:
         dup = ", duplicate" if row["duplicate"] else ""
+        ai = (f" [AI suggestion: {row['ai_suggestion']}]"
+              if row.get("ai_suggestion") else "")
         print(f"{row['date']} {row['description'][:40]:40} "
               f"{row['amount']} -> {row['account']} "
-              f"({row['source']}{dup})")
+              f"({row['source']}{dup}){ai}")
     print(f"{result['rows']} rows: {result['imported']} to import, "
           f"{result['skipped_duplicates']} duplicates skipped, "
           f"{result['uncategorised']} uncategorised")
@@ -193,6 +202,19 @@ def _cmd_import(args) -> int:
 
 
 def _cmd_categorize(args) -> int:
+    if getattr(args, "ai", False):
+        from .ai.suggest import SuggestError, run_suggest_cli
+        try:
+            return run_suggest_cli(
+                " ".join(args.description),
+                organization=_organization(args),
+                candidates=args.candidate or None,
+                allow_new=args.allow_new, json_out=args.json)
+        except SuggestError as exc:
+            code = {"ollama-model-missing": "ollama-model",
+                    "bad-input": "bad-input"}.get(exc.code, "ollama")
+            raise AledgerError(code, exc.message,
+                               hint=exc.hint) from exc
     cat = Categoriser()
     c = cat.categorise(" ".join(args.description))
     print(f"{c.account} ({c.source}, confidence {c.confidence})")

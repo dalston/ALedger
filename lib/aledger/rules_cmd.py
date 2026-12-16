@@ -5,10 +5,16 @@ lives in rules/ and journal/.
   aledger rules show [FILE]
   aledger rules generate --from-journal [--organization H] [--write]
   aledger rules edit [FILE]
+  aledger rules suggest PATTERN [--organization H] [--allow-new]
+                        [--candidate ACCT]... [--json]
 
 Permission: generate --write is the ONLY way this module writes a
 rules file, and only with the explicit --write flag. Without it,
-generate prints the learned rules to stdout. edit opens $EDITOR
+generate prints the learned rules to stdout. suggest asks local
+Ollama (only when run) for a category proposal for PATTERN and
+prints it with a paste-ready rule snippet — it writes NOTHING;
+saving the rule stays an explicit edit / classify accept+learn.
+edit opens $EDITOR
 (default vi); if EDITOR is unset and stdin is not a TTY, it prints
 the path instead of opening an editor.
 """
@@ -146,6 +152,24 @@ def _cmd_edit(args) -> int:
             f"(rules file: {path})") from exc
 
 
+def _cmd_suggest(args) -> int:
+    """`rules suggest PATTERN`: AI proposal + paste-ready snippet.
+    Read-only: no rules file, journal, or learned map is touched.
+    Only the pattern + candidate accounts reach the local model."""
+    from .ai.suggest import SuggestError, run_suggest_cli
+    pattern = " ".join(args.pattern).strip()
+    try:
+        return run_suggest_cli(
+            pattern, organization=_organization(args),
+            candidates=args.candidate or None,
+            allow_new=args.allow_new, json_out=args.json,
+            rule_pattern=pattern)
+    except SuggestError as exc:
+        code = {"ollama-model-missing": "ollama-model",
+                "bad-input": "bad-input"}.get(exc.code, "ollama")
+        raise AledgerError(code, exc.message, hint=exc.hint) from exc
+
+
 def _build_parser() -> argparse.ArgumentParser:
     from .org import add_organization_argument
     p = argparse.ArgumentParser(prog="aledger rules")
@@ -165,6 +189,20 @@ def _build_parser() -> argparse.ArgumentParser:
     edit = sub.add_parser("edit", help="open a rules file in $EDITOR")
     edit.add_argument("file", nargs="?")
     add_organization_argument(edit)
+    sug = sub.add_parser(
+        "suggest", help="AI category proposal for a pattern "
+                        "(local Ollama; proposal only, writes nothing)")
+    sug.add_argument("pattern", nargs="+",
+                     help="description pattern, e.g. ZEBRA MART")
+    add_organization_argument(sug)
+    sug.add_argument("--allow-new", action="store_true",
+                     help="allow proposing a category that does not "
+                          "exist yet (flagged as new)")
+    sug.add_argument("--candidate", action="append", default=[],
+                     metavar="ACCT",
+                     help="candidate account (repeatable; default: "
+                          "the organization's categories)")
+    sug.add_argument("--json", action="store_true")
     return p
 
 
@@ -180,7 +218,8 @@ def main(argv: list[str] | None = None) -> int:
     if is_verbose():
         args.verbose = True
     dispatch = {"list": _cmd_list, "show": _cmd_show,
-                "generate": _cmd_generate, "edit": _cmd_edit}
+                "generate": _cmd_generate, "edit": _cmd_edit,
+                "suggest": _cmd_suggest}
     return dispatch[args.cmd](args)
 
 

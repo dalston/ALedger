@@ -14,7 +14,14 @@ only with --learn in headless mode, or with `l` (confirmed) in the
 TUI — never silently.
 
 Keys: j/k move · a accept suggestion · e edit account · l accept +
-learn rule · s skip · q quit · ? help.
+learn rule · i AI proposal (local Ollama, only when pressed; shows
+source/confidence, then a/Enter accept · e edit · l accept+learn ·
+Esc reject — never auto-applied; after accepting an AI proposal you
+are offered, never forced, a learned rule) · s skip · q quit · ? help.
+AI proposals are cached per description for the session, so moving
+back to a merchant costs no second model call. If Ollama is down or
+the model is missing, `i` shows one coded status line and the queue
+keeps working on rules/keyword suggestions.
 """
 from __future__ import annotations
 
@@ -29,8 +36,29 @@ from . import common, queue
 
 __all__ = ["main"]
 
-HELP = ("j/k move · a accept suggestion · e edit account · "
-        "l accept + learn rule · s skip · q quit · ? help")
+HELP = ("j/k move · a accept · e edit · l accept + learn · "
+        "i AI proposal · s skip · q quit · ? help")
+AI_HELP = ("AI proposal · a/Enter accept · e edit · "
+           "l accept + learn · Esc reject")
+
+
+def ai_proposal_line(suggestion) -> str:
+    """Status-line text for a pending AI proposal (source +
+    confidence + new/cached flags + rationale)."""
+    from ..ai.suggest import format_suggestion
+    return f"AI proposal: {format_suggestion(suggestion)}"
+
+
+def request_ai_suggestion(description: str, organization: str,
+                          cache, client=None, candidates=None):
+    """Ask local Ollama for a proposal for one description.
+    TTY-free (tests inject a fake client); raises SuggestError with
+    a stable code when Ollama is unreachable / the model is missing.
+    Writes nothing — accepting is the screen's explicit confirm."""
+    from ..ai.suggest import default_candidates, suggest_category
+    return suggest_category(
+        description, candidates or default_candidates(organization),
+        client=client, cache=cache)
 
 
 def _organization(args) -> str:
@@ -77,17 +105,17 @@ def _apply(args) -> int:
 
 def _screen(stdscr, organization: str) -> int:
     import curses
+    from ..ai.suggest import SuggestError, SuggestionCache
     curses.curs_set(0)
-    selected = 0
-    message = ""
+    selected, message, proposal = 0, "", None
+    ai_cache = SuggestionCache()  # session-only; no repeat calls
     while True:
         _, items = queue.classify_queue(organization)
         if not items:
             stdscr.erase()
-            common.addstr(stdscr, 0, 0, "Classify — queue empty",
-                          curses.A_BOLD)
+            common.addstr(stdscr, 0, 0, "Classify — queue empty", curses.A_BOLD)
             common.help_line(stdscr, "q quit")
-            common.status(stdscr, "nothing uncategorized")
+            common.status(stdscr, message or "nothing uncategorized")
             stdscr.refresh()
             if stdscr.getch() in (ord("q"), 27):
                 return 0
@@ -95,68 +123,101 @@ def _screen(stdscr, organization: str) -> int:
         selected = max(0, min(selected, len(items) - 1))
         stdscr.erase()
         h, w = stdscr.getmaxyx()
-        common.addstr(stdscr, 0, 0,
-                      f"Classify — {organization} "
+        common.addstr(stdscr, 0, 0, f"Classify — {organization} "
                       f"({len(items)} uncategorized)", curses.A_BOLD)
         top = max(0, selected - (h - 5))
         for i, item in enumerate(items[top:top + h - 4]):
-            y = i + 1
             s = item.suggestion
-            line = (f"[{item.index}] {item.txn.date} "
-                    f"{item.txn.description} -> {s.account} "
-                    f"({s.source}, {s.confidence})")
+            line = (f"[{item.index}] {item.txn.date} {item.txn.description} "
+                    f"-> {s.account} ({s.source}, {s.confidence})")
             attr = curses.A_REVERSE if top + i == selected else 0
-            common.addstr(stdscr, y, 0, common.truncate(line, w - 1), attr)
-        common.help_line(stdscr, HELP)
-        common.status(stdscr, message or "uncategorized transactions "
-                                         "with categoriser suggestions")
+            common.addstr(stdscr, i + 1, 0, common.truncate(line, w - 1), attr)
+        common.help_line(stdscr, AI_HELP if proposal else HELP)
+        common.status(stdscr, ai_proposal_line(proposal) if proposal else
+                      message or "uncategorized transactions with "
+                                 "categoriser suggestions (i = AI proposal)")
         stdscr.refresh()
         key = stdscr.getch()
-        if key in (ord("q"), 27):
+        item = items[selected]
+        if proposal is not None:  # proposal mode: Esc rejects, never quits
+            if key == 27:
+                proposal, message = None, "AI proposal rejected — nothing written"
+                continue
+            if key not in (ord("a"), 10, 13, ord("e"), ord("l")):
+                continue
+            account, learn = proposal.suggestion, key == ord("l")
+            if key == ord("e"):
+                account = common.prompt(
+                    stdscr, f"Account for {item.txn.description[:30]}: ",
+                    proposal.suggestion)
+                if not account:
+                    message = "cancelled"
+                    continue
+            from_ai, proposal = account == proposal.suggestion, None
+        elif key in (ord("q"), 27):
             return 0
-        if key in (ord("j"), curses.KEY_DOWN):
+        elif key in (ord("j"), curses.KEY_DOWN, ord("s")):
             selected += 1
+            continue
         elif key in (ord("k"), curses.KEY_UP):
             selected -= 1
-        elif key == ord("s"):
-            selected += 1
+            continue
         elif key == ord("?"):
             common.status(stdscr, HELP)
             stdscr.getch()
+            continue
+        elif key == ord("i"):  # explicit request only; proposal, not apply
+            common.status(stdscr, "asking local AI… (proposal only)")
+            stdscr.refresh()
+            try:
+                proposal = request_ai_suggestion(
+                    item.txn.description, organization, ai_cache)
+                message = ""
+            except SuggestError as exc:  # graceful: queue keeps working
+                message = f"AI unavailable ({exc.code}): {exc.hint}"
+            except Exception:  # noqa: BLE001 — never crash the queue on AI
+                message = "AI unavailable (ollama-error): try again, or use a/e/l"
+            continue
         elif key in (ord("a"), ord("e"), ord("l")):
-            item = items[selected]
-            if key == ord("a"):
-                account = item.suggestion.account
-                learn = False
-            elif key == ord("l"):
-                account = item.suggestion.account
-                learn = True
-            else:
+            account = item.suggestion.account
+            learn, from_ai = key == ord("l"), False
+            if key == ord("e"):
                 account = common.prompt(
                     stdscr, f"Account for {item.txn.description[:30]}: ",
                     item.suggestion.account)
                 if not account:
                     message = "cancelled"
                     continue
-                learn = False
-            if account == DEFAULT_ACCOUNT:
-                message = "still uncategorized — pick an account"
-                continue
-            confirm_text = (f"Classify as {account}"
-                            + (" + save a learned rule" if learn else "")
-                            + "?")
-            if not common.confirm(stdscr, confirm_text):
-                message = "cancelled"
-                continue
-            try:
-                require_writable(organization)
-                result = queue.apply_classification(
-                    organization, item.index, account, learn=learn)
-            except AledgerError as exc:
-                message = str(exc)
-                continue
-            message = (f"classified -> {account}"
-                       + (" (rule saved)" if result["rule_saved"] else ""))
+        else:
+            continue
+        # Shared explicit-apply path (categoriser or AI proposal):
+        # confirm first, write second. Nothing above this line writes.
+        if account == DEFAULT_ACCOUNT:
+            message = "still uncategorized — pick an account"
+            continue
+        confirm_text = (f"Classify as {account}"
+                        + (" + save a learned rule" if learn else "") + "?")
+        if not common.confirm(stdscr, confirm_text):
+            message = "cancelled — nothing written"
+            continue
+        try:
+            require_writable(organization)
+            result = queue.apply_classification(
+                organization, item.index, account, learn=learn)
+        except (AledgerError, ValueError) as exc:
+            message = str(exc)
+            continue
+        message = (f"classified -> {account}"
+                   + (" (rule saved)" if result["rule_saved"] else ""))
+        if from_ai and not learn and not result["rule_saved"]:
+            # Delight, with consent: remember an accepted AI proposal
+            # as a learned rule ONLY if the user says yes here.
+            if common.confirm(stdscr, "Remember this? Save a learned "
+                                      "rule for similar descriptions?"):
+                saved = queue.save_learned_rule(
+                    organization, item.txn.description, account)
+                message += (" (learned rule saved)" if saved else
+                            " (existing rule already covers it)")
 
 
 def _build_parser() -> argparse.ArgumentParser:

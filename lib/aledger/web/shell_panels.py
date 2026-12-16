@@ -47,13 +47,13 @@ accounts in a new tab (highlighted/clicked if none selected)
 selection</span></div>
 <div class="help-row"><span class="help-key"><kbd>⇧</kbd>-click
 </span><span>Toggle that account in the selection</span></div>
-<div class="help-row"><span class="help-key"><kbd>a</kbd></span>
+<div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>A</kbd></span>
 <span>Clear all filters except the date range</span></div>
 </div>
 <div class="help-section"><h4>Views</h4>
-<div class="help-row"><span class="help-key"><kbd>1</kbd>–<kbd>6</kbd>
+<div class="help-row"><span class="help-key"><kbd>1</kbd>–<kbd>8</kbd>
 </span><span>Dashboards / Budget / Burn-down / Transactions /
-Calendar / Workflows</span></div>
+Calendar / Workflows / Rules / Import</span></div>
 <div class="help-row"><span class="help-key"><kbd>n</kbd></span>
 <span>Quick Entry</span></div>
 <div class="help-row"><span class="help-key"><kbd>?</kbd></span>
@@ -69,6 +69,10 @@ Calendar / Workflows</span></div>
 <kbd>↓</kbd></span><span>Zoom period out / in</span></div></div>
 <button id="help-close" type="button">Close (Esc)</button>
 </div></div>"""
+from .rules_page import RULES_HELP_HTML as _RULES_HELP
+HELP_HTML = HELP_HTML.replace(
+    '<button id="help-close"', _RULES_HELP +
+    '<button id="help-close"')
 
 
 def entry_panel(data: dict) -> str:

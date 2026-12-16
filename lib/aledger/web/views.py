@@ -11,15 +11,16 @@ from urllib.parse import urlencode
 
 from .charts import progress_bar, svg_monthly_bars
 from .shell import esc, page_qs, render_page
+from .import_page import render_import_content
+from .rules_page import render_rules_content
 from .views_extra import calendar_view, workflows_view
 
 __all__ = ["render_view", "VIEWS"]
 
-VIEWS = ("dashboards", "budget", "burndown", "transactions",
-         "calendar", "workflows")
-_PATHS = {"dashboards": "/", "budget": "/budget",
-          "burndown": "/burndown", "transactions": "/transactions",
-          "calendar": "/calendar", "workflows": "/workflows"}
+VIEWS = ("dashboards", "budget", "burndown", "transactions", "calendar", "workflows", "rules", "import")
+_PATHS = {"dashboards": "/", "budget": "/budget","burndown": "/burndown", "transactions": "/transactions",
+          "calendar": "/calendar", "workflows": "/workflows",
+          "rules": "/rules", "import": "/import"}
 
 
 def _filters(data):
@@ -287,10 +288,9 @@ Confirm recategorize</button>
 _RENDERERS = {"dashboards": _dashboards, "budget": _budget,
               "burndown": _burndown, "transactions": _transactions,
               "calendar": lambda d, w: calendar_view(d, w, _search_bar),
-              "workflows": lambda d, w: workflows_view(d, w, _search_bar)}
-_TITLES = {"dashboards": "Dashboards", "budget": "Budget",
-           "burndown": "Burn-down", "transactions": "Transactions",
-           "calendar": "Calendar", "workflows": "Workflows"}
+              "workflows": lambda d, w: workflows_view(d, w, _search_bar), "rules": lambda d, w: render_rules_content(w),
+              "import": render_import_content}
+_TITLES = {"dashboards": "Dashboards", "budget": "Budget", "burndown": "Burn-down", "transactions": "Transactions", "calendar": "Calendar", "workflows": "Workflows", "rules": "Rules", "import": "Import"}
 
 
 def render_view(data: dict, view: str, can_write: bool = False) -> str:

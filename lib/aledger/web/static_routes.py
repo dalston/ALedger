@@ -40,6 +40,15 @@ STATIC_FILES = {
                           "text/javascript; charset=utf-8"),
     "/static/login.js": ("login.js",
                          "text/javascript; charset=utf-8"),
+    "/static/chart-links.js": (
+        "chart-links.js", "text/javascript; charset=utf-8"),
+    "/static/chart-links.css": (
+        "chart-links.css", "text/css; charset=utf-8"),
+    # Per-theme background art (themes.css --bg-image).
+    "/static/bg-dark.svg": ("bg-dark.svg", "image/svg+xml"),
+    "/static/bg-light.svg": ("bg-light.svg", "image/svg+xml"),
+    "/static/bg-forest.svg": (
+        "bg-forest.svg", "image/svg+xml"),
 }
 _cache: dict[str, tuple[bytes, str]] = {}
 

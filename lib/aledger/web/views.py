@@ -4,12 +4,15 @@ Transactions/Calendar/Workflows) inside web.shell.
 Data: web.parity_data.build_page_data. Escaped everywhere;
 per-commodity amounts as supplied; viewer read-only is
 server-enforced (buttons hidden/disabled here is only UX).
+Category/chart links: web.links + static/chart-links.js
+(category + range; search/sort dropped; payees drill by search).
 """
 from __future__ import annotations
 
 from urllib.parse import urlencode
 
-from .charts import progress_bar, svg_monthly_bars
+from .charts import progress_bar, svg_monthly_bars, top_bars as _bars
+from .links import category_link, category_links_row, month_range
 from .shell import esc, page_qs, render_page
 from .import_page import render_import_content
 from .rules_page import render_rules_content
@@ -42,7 +45,7 @@ def _search_bar(data, view):
     for name in _filters(data):
         rest = [f for f in _filters(data) if f != name]
         pills.append(
-            f'<span class="filter-pill">{esc(name)}'
+            f'<span class="filter-pill">{category_link(data, name)}'
             f'<a href="{_link(data, view, account=rest)}" '
             f'title="Remove {esc(name)} from the filter">×</a>'
             f'</span>')
@@ -69,7 +72,7 @@ def _search_bar(data, view):
     return f"""<form class="global-search-bar" method="get"
  action="{_PATHS[view]}">
 <a class="reset-filters-btn" href="{reset}"
- title="Clear all filters except the date range (a)">↺</a>
+ title="Clear all filters except the date range (Alt+A)">↺</a>
 {hidden_html}
 <input id="search-box" type="search" name="search"
  placeholder="Search… (/)" value="{esc(data['search'])}"
@@ -85,23 +88,11 @@ def _widget(title, body, wide=False):
             f'title="Expand">⛶</button></div>{body}</section>')
 
 
-def _bars(rows, empty="No expenses in this period"):
-    if not rows:
-        return f'<div class="empty">{esc(empty)}</div>'
-    return "".join(
-        f'<div class="bar-row"><span>{esc(r["label"])} '
-        f'<span class="badge">{r["count"]}</span></span>'
-        f'<span class="num">{esc(r["amount"])}</span>'
-        f'<span class="bar-track"><span class="bar-fill" '
-        f'style="width:{r["pct"]:.1f}%;display:block;height:100%">'
-        f'</span></span></div>' for r in rows)
-
-
-def _txn_rows(txns, can_write):
+def _txn_rows(data, txns, can_write):
     rows = []
     for t in txns:
         postings = "<br>".join(
-            f'{esc(p["account"])} '
+            f'{category_link(data, p["account"])} '
             f'<span class="num">{esc(p["display"])}</span>'
             for p in t["postings"])
         tags = "".join(f'<span class="tag">{esc(x)}</span>'
@@ -134,13 +125,13 @@ def _txn_rows(txns, can_write):
 def _txn_table(data, txns, can_write):
     if not txns:
         msg = ("No transactions match the current filters — "
-               "press a to clear them (date range is kept)"
+               "press Alt+A to clear them (date range is kept)"
                if _filtering(data) else "No transactions")
         return f'<div class="empty">{esc(msg)}</div>'
     return ('<div class="table-wrap"><table id="txn-table"><thead><tr>'
             '<th></th><th>Date</th><th>Description</th>'
             '<th>Postings</th><th>Actions</th></tr></thead><tbody>'
-            + _txn_rows(txns, can_write) + "</tbody></table></div>")
+             + _txn_rows(data, txns, can_write) + "</tbody></table></div>")
 
 
 def _dashboards(data, can_write):
@@ -154,7 +145,7 @@ def _dashboards(data, can_write):
                            ("expenses_month", "Expenses"),
                            ("net_month", "Net")))
     balances = "".join(
-        f'<div class="bar-row"><span>{esc(acct)}</span>'
+        f'<div class="bar-row"><span>{category_link(data, acct)}</span>'
         f'<span class="num">'
         + "<br>".join(f"{esc(v)} {esc(c)}"
                       for c, v in sorted(comms.items()))
@@ -173,19 +164,19 @@ def _dashboards(data, can_write):
                   f'{esc(s["expenses_month"])}</span> · Net '
                   f'{esc(s["net_month"])}</p>')
         + _widget("Monthly Spending",
-                  svg_monthly_bars(data["monthly"]) or
+                  svg_monthly_bars(data["monthly"], data) or
                   '<div class="empty">No monthly data for the '
                   'current filters</div>', True)
         + _widget("Top Categories", _bars(
-            data["top_categories"],
+            data, data["top_categories"],
             "No expenses match the current filters"
             if _filtering(data)
             else "No expenses in this period"))
         + _widget("Top Payees", _bars(
-            data["top_payees"],
+            data, data["top_payees"],
             "No expenses match the current filters"
             if _filtering(data)
-            else "No expenses in this period")))
+            else "No expenses in this period", kind="payee")))
     return f"""{_search_bar(data, 'dashboards')}
 <div class="dash-tabs"><button class="dash-tab active"
  type="button">Overview</button>
@@ -209,12 +200,14 @@ def _export_qs(data):
 
 
 def _budget(data, can_write):
+    begin, end = month_range(data.get("month") or "") or (None, None)
     rows = "".join(
-        f'<tr><td>{esc(l["account"])}</td><td>{esc(l["period"])}</td>'
+        f'<tr><td>{category_link(data, l["account"], begin=begin, end=end)}</td>'
+        f'<td>{esc(l["period"])}</td>'
         f'<td class="num">{esc(l["budgeted"])}</td>'
         f'<td class="num">{esc(l["actual"])}</td>'
         f'<td class="num">{esc(l["diff"])}</td>'
-        f'<td>{progress_bar(l["pct"])}</td></tr>'
+        f'<td>{category_link(data, l["account"], chart=True, begin=begin, end=end, inner_html=progress_bar(l["pct"]), cls="chart-link progress-link")}</td></tr>'
         for l in data["budget_lines"])
     body = (f'<div class="table-wrap"><table><thead><tr>'
             f'<th>Account</th><th>Period</th><th class="num">'
@@ -241,6 +234,10 @@ in-web budget editing (CLI: <kbd>aledger budget</kbd> /
 
 
 def _burndown(data, can_write):
+    begin, end = month_range(data.get("month") or "") or (None, None)
+    cat_row = category_links_row(
+        data, [l["account"] for l in data.get("budget_lines") or []],
+        begin, end)
     rows = "".join(
         f'<tr><td>{r["day"]}</td><td>{esc(r["commodity"])}</td>'
         f'<td class="num">{esc(r["spent"])}</td>'
@@ -250,8 +247,9 @@ def _burndown(data, can_write):
     return f"""{_search_bar(data, 'burndown')}
 <div class="toolbar"><h2>Burn-down — {esc(data['month'])}</h2></div>
 <p>Cumulative expense spend vs linear budget pace, per commodity.</p>
+{cat_row}
 {('<div class="empty">No transactions match the current '
-  'filters this month — press a to clear them</div>'
+  'filters this month — press Alt+A to clear them</div>'
   if _filtering(data) and not data.get("month_filtered_count")
   else '')}
 <div class="table-wrap"><table><thead><tr><th>Day</th>
@@ -269,7 +267,7 @@ def _transactions(data, can_write):
     return f"""{_search_bar(data, 'transactions')}
 <div class="toolbar"><h2>Transactions</h2>
 <details><summary>Chart ▾</summary>
-<p><kbd>cb</kbd> Bar Chart — Top Categories on Dashboards.</p>
+<p><kbd>cb</kbd> Bar Chart — Top Categories on Dashboards. Chart bars link to Transactions; Shift/Ctrl-click several, release to view them together.</p>
 <p class="not-migrated">Not yet migrated: pie / line / scatter /
 heatmap quick charts.</p></details>
 <button id="recategorize-preview" type="button">

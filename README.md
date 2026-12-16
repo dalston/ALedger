@@ -34,7 +34,7 @@ bin/aledger web                  # web/API on http://127.0.0.1:8080 (token requi
 
 `aledger web` (localhost, Bearer token or login cookie) adopts the
 usability and appearance of the original proof of concept: monospace
-dark/light/slate themes, inverted `hl` header, time-period bar,
+dark/light/forest themes (forest replaces slate; a saved `slate` preference migrates to `forest`), inverted `hl` header, time-period bar,
 Accounts sidebar tree, detail pane (Details/Statistics/Settings/
 Agent), shortcut footer, help overlay (`?`), Quick Entry slide-over
 (`n`), edit-mode toggle, toasts. Full inventory:
@@ -52,7 +52,10 @@ Routes: pages above · `GET /login` sign-in page · `POST /login`
 (JSON `{"token": ...}`, sets an HttpOnly cookie) · `POST /logout` ·
 `GET /static/*` (whitelist assets) · `GET /api/health`
 (`journal_ok`, transaction count, never raises).
-Theme: dark/light/slate cycle in the header, saved as `hl-theme`.
+Theme: dark/light/forest cycle in the header, saved as `hl-theme`.
+Settings has a background-image checkbox beside the theme select
+(per-theme in-repo SVG tile, default on, saved as
+`aledger-background-image`).
 Viewer role is read-only, enforced server-side.
 
 No journal yet? `aledger status` says so and prints the fix:

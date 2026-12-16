@@ -1,5 +1,14 @@
-/* Original POC themes (hl_themes.WEB_THEMES), reimplemented.
-   dark = default :root; light/slate via :root.light / :root.slate.
+/* Themes: dark = default :root; light/forest via
+   :root.light / :root.forest. Forest is a dark-forest palette
+   (deep greens, moss, bark amber, canopy sky) replacing the
+   former slate theme; a stored "slate" preference migrates to
+   "forest" in theme.js. Each theme names a subtle, tileable,
+   in-repo background SVG (--bg-image, static/bg-*.svg); it is
+   applied only under :root.theme-bg (layout.css), which
+   theme.js sets pre-paint from the persisted checkbox
+   preference (default ON: motifs are <=6% opacity, so text
+   contrast stays AA — tests_new/test_web_font.py blends every
+   motif colour over --bg and re-checks).
    Separation is by background step + shadow, never rule lines:
    --bg (page) < --bg-surface (pane) < --bg-raised (control/hover),
    --bg-inset is the sunken step for inputs and wells.
@@ -12,6 +21,7 @@
    Mono is reserved for money/code, where fixed advance plus
    tabular figures keep columns of amounts aligned. */
 :root{
+  --bg-image:url("bg-dark.svg");
   --bg:#1e1e2e;--bg-surface:#252536;--bg-raised:#2d2d44;
   --bg-inset:#1a1a28;
   --fg:#cdd6f4;--fg-dim:#9aa0b8;--fg-muted:#a6adc8;
@@ -32,6 +42,7 @@
   --radius:6px;--radius-lg:10px;--transition:150ms ease;
 }
 :root.light{
+  --bg-image:url("bg-light.svg");
   --bg:#f5f5f5;--bg-surface:#ffffff;--bg-raised:#e8e8ef;
   --bg-inset:#ececf3;
   --fg:#1e1e2e;--fg-dim:#616478;--fg-muted:#585b70;
@@ -44,20 +55,25 @@
   --shadow:0 3px 12px rgba(30,30,46,.15);
   --shadow-lg:0 10px 32px rgba(30,30,46,.22);
 }
-:root.slate{
-  --bg:#282c34;--bg-surface:#2e3340;--bg-raised:#353b48;
-  --bg-inset:#22262e;
-  --fg:#c3cad6;--fg-dim:#a2a9b9;--fg-muted:#aeb6c4;
-  --status-bg:#c3cad6;--status-fg:#282c34;
-  --cursor-bg:#e5c07b;--cursor-fg:#282c34;
-  --green:#98c379;--red:#e89197;--cyan:#57b7c3;--blue:#61afef;
-  --yellow:#e5c07b;--magenta:#d192e4;--orange:#d39f6d;--teal:#57b7c3;
-  --scrim:rgba(12,14,18,.55);--scroll-thumb:#3e4452;
+/* Forest: deep-green page, moss surfaces, bark-amber cursor.
+   Selected account = canopy-sky --blue with --bg text;
+   highlighted = bark-amber --cursor-bg with dark-bark text:
+   complementary (sky/amber) and both AA (see accounts.css). */
+:root.forest{
+  --bg-image:url("bg-forest.svg");
+  --bg:#12241a;--bg-surface:#1a3022;--bg-raised:#243d2b;
+  --bg-inset:#0d1c13;
+  --fg:#e6f0e2;--fg-dim:#b9cdb2;--fg-muted:#c4d8bc;
+  --status-bg:#d8e8cf;--status-fg:#12241a;
+  --cursor-bg:#e8b45a;--cursor-fg:#2a1a08;
+  --green:#9fd67a;--red:#f2a09a;--cyan:#86d8d0;--blue:#8fc7e8;
+  --yellow:#e8c87a;--magenta:#d9a7e0;--orange:#eda76a;--teal:#7fd4c1;
+  --scrim:rgba(6,14,9,.55);--scroll-thumb:#35523f;
   --shadow-sm:0 1px 3px rgba(0,0,0,.36);
   --shadow:0 3px 12px rgba(0,0,0,.38);
   --shadow-lg:0 10px 32px rgba(0,0,0,.5);
 }
-:root,:root.light,:root.slate{
+:root,:root.light,:root.forest{
   --accent:var(--blue);--accent-fg:var(--bg);--muted:var(--fg-muted);
   --card:var(--bg-surface);--bar:var(--bg-raised);
   --bg-hover:var(--bg-raised);--bg-selected:var(--bg-raised);

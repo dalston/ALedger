@@ -30,8 +30,9 @@ HELP_HTML = """<div id="help-overlay" role="dialog"
 <div class="help-row"><span class="help-key"><kbd>Esc</kbd></span>
 <span>Clear search / close overlay</span></div></div>
 <div class="help-section"><h4>Accounts</h4>
-<div class="help-row"><span class="help-key"><kbd>c</kbd></span>
-<span>Focus Accounts; typing filters the account list</span></div>
+<div class="help-row"><span class="help-key"><kbd>a</kbd></span>
+<span>Focus Accounts (outside the panel); inside Accounts,
+a types into Filter accounts</span></div>
 <div class="help-row"><span class="help-key"><kbd>↑</kbd>/
 <kbd>↓</kbd></span><span>Move account highlight (wraps)</span>
 </div>
@@ -49,6 +50,13 @@ selection</span></div>
 </span><span>Toggle that account in the selection</span></div>
 <div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>A</kbd></span>
 <span>Clear all filters except the date range</span></div>
+<div class="help-row"><span class="help-key">Category link</span>
+<span>Category names open Transactions for that category +
+the current range; middle-click opens a new tab</span></div>
+<div class="help-row"><span class="help-key">⇧/Ctrl-click chart</span>
+<span>Click several chart bars/legend/progress bars while
+holding Shift or Ctrl (⌘ on macOS), release to view them
+together in Transactions; Esc cancels</span></div>
 </div>
 <div class="help-section"><h4>Views</h4>
 <div class="help-row"><span class="help-key"><kbd>1</kbd>–<kbd>8</kbd>

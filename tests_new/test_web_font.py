@@ -4,14 +4,21 @@ Proportional friendly-coding Nerd Font stack (local only,
 never bundled/downloaded), 16px default root, rem scaling,
 period-bar -/+ buttons right of Read-Only (writer toggle and
 viewer badge), persisted 14-22px in 1px steps, WCAG AA text
-contrast in dark/light/slate, tabular money in a mono stack.
-CSS/JS-contract tests; no browser here.
+contrast in dark/light/forest (forest replaces slate; a
+stored "slate" migrates to "forest"), per-theme background
+SVG tiles (Settings checkbox, default ON) that keep text AA,
+chart labels in the theme text colour, tabular money in a
+mono stack. CSS/JS-contract tests; no browser here.
 """
+import colorsys
 import re
+from decimal import Decimal
 from pathlib import Path
 
+from aledger.web.charts import svg_monthly_bars
 from aledger.web.login import LOGIN_HTML
-from aledger.web.shell import STATIC_VERSION, _period_bar
+from aledger.web.shell import STATIC_VERSION, _detail, _period_bar
+from aledger.web.static_routes import STATIC_FILES
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "lib" / "aledger" / "web" / "static"
@@ -20,6 +27,7 @@ CSS = {n: (STATIC / n).read_text() for n in (
     "responsive.css")}
 ALL_CSS = "\n".join(CSS.values())
 THEME_JS = (STATIC / "theme.js").read_text()
+APP_JS = (STATIC / "app.js").read_text()
 DATA = {"organization": "org", "period": "month", "offset": 0,
         "begin": "", "end": "", "period_label": "Jan 2026"}
 
@@ -36,9 +44,11 @@ def test_font_stack_local_proportional_no_download():
     mono = re.search(r"--font-mono:([^;]+);", themes).group(1)
     assert '"FiraCode Nerd Font"' in mono
     assert mono.rstrip().endswith("monospace")
-    # Nothing bundled or fetched: no @font-face, no url().
+    # No font bundled/fetched: no @font-face; the only url()s
+    # are the in-repo per-theme background SVGs (offline).
     assert "@font-face" not in ALL_CSS
-    assert "url(" not in ALL_CSS
+    assert set(re.findall(r'url\("([^"]+)"\)', ALL_CSS)) == {
+        "bg-dark.svg", "bg-light.svg", "bg-forest.svg"}
     # Body/controls use sans; mono only for money/code/dates.
     layout = CSS["layout.css"]
     assert "font-family:var(--font-sans);font-size:1rem" in layout
@@ -64,31 +74,46 @@ def test_root_16px_line_height_rem_scaling():
         CSS["responsive.css"]
 
 
-def _lum(hexv):
-    rgb = [int(hexv[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+def _rgb(hexv):
+    return tuple(int(hexv[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def _lum_rgb(rgb):
+    rgb = [c / 255 for c in rgb]
     rgb = [c / 12.92 if c <= 0.03928
            else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
     return .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2]
 
 
 def _contrast(a, b):
-    la, lb = _lum(a), _lum(b)
+    la = _lum_rgb(_rgb(a) if isinstance(a, str) else a)
+    lb = _lum_rgb(_rgb(b) if isinstance(b, str) else b)
     return (max(la, lb) + .05) / (min(la, lb) + .05)
 
 
-def test_aa_contrast_all_themes_all_surfaces():
+def _theme_vars():
     blocks = re.findall(r"(:root(?:\.\w+)?)\{([^}]*)\}",
                         CSS["themes.css"])[:3]
+    return [(sel, dict(re.findall(
+        r"(--[\w-]+):(#[0-9a-f]{6})", body)))
+        for sel, body in blocks]
+
+
+TEXT_VARS = ("--fg", "--fg-dim", "--fg-muted", "--green",
+             "--red", "--cyan", "--blue", "--yellow",
+             "--magenta", "--orange", "--teal")
+
+
+def test_aa_contrast_all_themes_all_surfaces():
+    blocks = _theme_vars()
     assert [b[0] for b in blocks] == [
-        ":root", ":root.light", ":root.slate"]
-    text = ("--fg", "--fg-dim", "--fg-muted", "--green",
-            "--red", "--cyan", "--blue", "--yellow",
-            "--magenta", "--orange", "--teal")
-    for selector, body in blocks:
-        var = dict(re.findall(r"(--[\w-]+):(#[0-9a-f]{6})", body))
+        ":root", ":root.light", ":root.forest"]
+    assert "slate" not in CSS["themes.css"].split(
+        "former slate")[1].split("*/")[1]  # no slate rules
+    for selector, var in blocks:
         surfaces = [var[k] for k in (
             "--bg", "--bg-surface", "--bg-raised", "--bg-inset")]
-        for key in text:
+        for key in TEXT_VARS:
             worst = min(_contrast(var[key], s) for s in surfaces)
             assert worst >= 4.5, (selector, key, round(worst, 2))
         # Inverted / filled pairs: header, cursor/editing,
@@ -99,6 +124,15 @@ def test_aa_contrast_all_themes_all_surfaces():
                          var["--cursor-bg"]) >= 4.5, selector
         assert _contrast(var["--bg"], var["--blue"]) >= 4.5, \
             selector
+    # Forest account states: selected = canopy-sky --blue
+    # (fg --bg), highlighted = bark-amber --cursor-bg (fg
+    # --cursor-fg) — complementary hues, both pairs AA above.
+    forest = blocks[2][1]
+    hues = [colorsys.rgb_to_hsv(
+        *[c / 255 for c in _rgb(forest[k])])[0]
+        for k in ("--blue", "--cursor-bg")]
+    gap = abs(hues[0] - hues[1]) % 1.0
+    assert min(gap, 1 - gap) > 0.25  # >90 degrees apart
 
 
 def test_plus_minus_right_of_read_only_both_roles():
@@ -134,8 +168,107 @@ def test_theme_js_steps_bounds_persistence():
     assert "down.disabled = size <= MIN" in THEME_JS
     assert "up.disabled = size >= MAX" in THEME_JS
     assert "up.focus()" in THEME_JS and "down.focus()" in THEME_JS
-    # Theme behaviour unchanged.
-    assert '"hl-theme"' in THEME_JS and '"slate"' in THEME_JS
+    # Forest + migration: stored "slate" -> "forest", written
+    # back to both keys pre-paint; no slate class ever added.
+    assert '"hl-theme"' in THEME_JS
+    assert 'if (theme === "slate")' in THEME_JS
+    assert 'theme = "forest"' in THEME_JS
+    assert 'localStorage.setItem("hl-theme", theme)' in THEME_JS
+    assert 'theme === "light" || theme === "forest"' in THEME_JS
+    # Background image: default ON (only stored "0" disables),
+    # pre-paint theme-bg class, checkbox sync + immediate
+    # toggle persisting aledger-background-image.
+    assert '"aledger-background-image") !== "0"' in THEME_JS
+    assert 'classList.add("theme-bg")' in THEME_JS
+    assert 'getElementById("cfg-theme-bg")' in THEME_JS
+    assert "bgBox.checked = bgImage" in THEME_JS
+    assert '.toggle("theme-bg", bgImage)' in THEME_JS
+    assert 'bgImage ? "1" : "0"' in THEME_JS
+    # Header cycle dark -> light -> forest; select synced.
+    assert '["dark", "light", "forest"]' in APP_JS
+    assert 'forest: "🌲"' in APP_JS
+    assert 'sel.value = theme' in APP_JS
+    assert '"slate"]' not in APP_JS and "slate:" not in APP_JS
+
+
+def test_background_assets_checkbox_and_media():
+    themes = CSS["themes.css"]
+    for name in ("dark", "light", "forest"):
+        asset = f"bg-{name}.svg"
+        assert f'--bg-image:url("{asset}")' in themes
+        assert STATIC_FILES[f"/static/{asset}"] == (
+            asset, "image/svg+xml")
+        svg = (STATIC / asset).read_text()
+        assert len(svg.splitlines()) <= 300
+        # Offline + static: no script/animation/external ref
+        # (the xmlns namespace URI is not a fetch).
+        assert "<script" not in svg and "<animate" not in svg
+        assert "http" not in svg.replace(
+            "http://www.w3.org/2000/svg", "")
+        assert 'href="#' in svg or "href=" not in svg
+    # Applied only under the pre-paint class; panes opaque.
+    assert ":root.theme-bg body{background-image:" \
+        "var(--bg-image)" in CSS["layout.css"]
+    assert "background-size:480px 480px" in CSS["layout.css"]
+    resp = CSS["responsive.css"]
+    # Distinct phone vs large-monitor presentation.
+    assert "background-size:260px 260px" in resp
+    assert "background-position:-70px top" in resp
+    assert "background-size:720px 720px" in resp
+    assert "background-position:center -140px" in resp
+    # Print excludes backgrounds; reduced motion kills motion
+    # (the art itself never animates).
+    print_css = resp.split("@media print")[1]
+    assert ":root.theme-bg body{background-image:" \
+        "none!important}" in print_css
+    assert "prefers-reduced-motion:reduce" in resp
+    assert "animation" not in CSS["layout.css"] + themes
+    # Settings: forest option, checkbox immediately next to
+    # the select, checked by default (default ON).
+    detail = _detail({**DATA, "stats": [],
+                      "all_transactions": []}, True)
+    assert '<option value="forest">forest</option>' in detail
+    assert "slate" not in detail
+    assert re.search(
+        r'</select><label class="theme-bg-toggle">'
+        r'<input type="checkbox"\s+id="cfg-theme-bg" checked>'
+        r' Background image</label>', detail)
+
+
+def test_background_motifs_keep_text_aa():
+    # Blend every motif colour (fill at its fill-opacity) over
+    # the theme --bg: all text colours stay AA over the art.
+    for (selector, var), name in zip(
+            _theme_vars(), ("dark", "light", "forest")):
+        svg = (STATIC / f"bg-{name}.svg").read_text()
+        motifs = re.findall(
+            r'fill="(#[0-9a-f]{6})" fill-opacity="([\d.]+)"',
+            svg)
+        assert motifs, name
+        bg = _rgb(var["--bg"])
+        for colour, opacity in motifs:
+            alpha = float(opacity)
+            assert alpha <= 0.06, (name, colour, alpha)
+            fg = _rgb(colour)
+            blended = tuple(fg[i] * alpha + bg[i] * (1 - alpha)
+                            for i in range(3))
+            for key in TEXT_VARS:
+                ratio = _contrast(var[key], blended)
+                assert ratio >= 4.5, (
+                    selector, name, colour, key, round(ratio, 2))
+
+
+def test_chart_labels_use_theme_text_colour():
+    html = svg_monthly_bars([{
+        "label": "2026-01", "income": Decimal("10"),
+        "expenses": Decimal("4")}])
+    assert '<svg class="chart" fill="var(--fg)"' in html
+    assert "Income" in html and "2026-01" in html
+    # No hard-coded label fill (grey/black) anywhere in chart.
+    assert not re.search(r'<text[^>]*fill=', html)
+    assert "svg.chart text{fill:var(--fg)}" in \
+        CSS["components.css"]
+    assert "color:var(--fg)" in CSS["components.css"]
 
 
 def test_phone_touch_and_no_overflow_at_max():
@@ -173,7 +306,8 @@ def test_login_inherits_font_and_assets_within_budget():
         assert f"/static/{asset}?v={STATIC_VERSION}" in LOGIN_HTML
     for path in [STATIC / n for n in (
             "themes.css", "layout.css", "components.css",
-            "responsive.css", "theme.js")]:
+            "responsive.css", "theme.js", "app.js",
+            "bg-dark.svg", "bg-light.svg", "bg-forest.svg")]:
         assert len(path.read_text().splitlines()) <= 300, path
     readme = (ROOT / "README.md").read_text()
     assert "zypper install mozilla-fira-fonts" in readme

@@ -9,6 +9,10 @@
 
 /* ---- Large monitors ---- */
 @media (min-width:1601px){
+  /* Large monitor: background tile scales up, anchored high
+     so motifs sit behind the content gaps, not the panes. */
+  :root.theme-bg body{background-size:720px 720px;
+    background-position:center -140px}
   #header,.time-period-bar,#footer{padding-left:24px;
     padding-right:24px}
   #main{grid-template-columns:18.75rem minmax(0,1fr) 22.5rem}
@@ -96,6 +100,10 @@
 
 /* ---- Phone ---- */
 @media (max-width:720px){
+  /* Phone: smaller, offset background tile (denser, quieter
+     behind the single content column). */
+  :root.theme-bg body{background-size:260px 260px;
+    background-position:-70px top}
   /* Wrap rather than overflow at the 22px max font size. */
   #header{padding:6px 9px;gap:6px;flex-wrap:wrap}
   #header .logo{font-size:1.05rem}
@@ -267,6 +275,7 @@
   #drawer-backdrop,.skip-link,#entry-panel,#help-overlay,#toast,
   .print-hide{display:none!important}
   html{font-size:11pt!important}
+  :root.theme-bg body{background-image:none!important}
   html,body{overflow:visible;background:#fff;color:#000;
     font-size:1rem}
   #app{display:block;height:auto}

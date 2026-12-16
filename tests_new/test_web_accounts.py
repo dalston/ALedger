@@ -1,11 +1,12 @@
 """test_web_accounts — Accounts picker + server filtering.
 
-Multi-select ?account= (repeatable) filters every centre
-panel server-side, composing with period and search. Plain
-click selects only one account, All Transactions clears the
-selection, Shift+click / Space / Enter toggle, Shift+Enter /
-middle-click open the selection in a new tab, `c` focuses
-the picker, `Alt+A` clears all filters except the date range.
+Multi-select ?account= (repeatable) filters every centre panel
+server-side, composing with period/search. Plain click selects
+only one account, All Transactions clears, Shift+click / Space /
+Enter toggle, Shift+Enter /
+middle-click open the selection in a new tab, plain `a` focuses
+the picker outside Accounts (inside it types; `c` does not),
+`Alt+A` clears all filters except the date range.
 Synthetic journal only.
 """
 import os
@@ -240,13 +241,15 @@ def test_picker_markup_links_and_help(tmp_path):
         # Help + footer document the model.
         for text in ("Focus Accounts", "Move account highlight",
                      "Toggle highlighted account", "middle-click",
-                     "Select only that account",
+                     "Select only that account", "<kbd>a</kbd>",
                      "Clear all filters except the date range",
-                     "<kbd>c</kbd>", "<kbd>Alt</kbd>+<kbd>A</kbd>",
-                     "toggle account"):
+                     "<kbd>Alt</kbd>+<kbd>A</kbd>", "toggle account"):
             assert text in html, text
-        assert "/static/accounts.css" in html
-        assert "/static/accounts.js" in html
+        assert "<kbd>c</kbd> accounts" not in html
+        assert "inside Accounts" in html  # a types there
+        for asset in ("accounts.css", "accounts.js", "chart-links.js",
+                      "chart-links.css"):
+            assert f"/static/{asset}" in html
     finally:
         srv.shutdown()
 
@@ -276,13 +279,16 @@ def test_accounts_assets_whitelist_and_contract(tmp_path):
         code, _, js = _get(
             srv, "/static/accounts.js", user=None, token=None)
         assert code == 200
-        for text in ("auxclick", "shiftKey", "ArrowDown",
-                     "ArrowUp", "sessionStorage", "window.open",
-                     "isContentEditable", "openAccounts",
-                     'ev.key === "c"', 'ev.code === "KeyA"',
+        for text in ("auxclick", "shiftKey", "ArrowDown", "ArrowUp",
+                     "sessionStorage", "window.open", "openAccounts",
+                     "isContentEditable", 'ev.key === "a"',
+                     'ev.code === "KeyA"', "inAccounts", '"#sidebar"',
                      "aria-activedescendant", "textContent"):
             assert text in js or text == "textContent", text
         assert "innerHTML" not in js
+        # Plain c / Ctrl/Cmd/Alt+a never focus.
+        assert 'ev.key === "c"' not in js
+        assert "ev.ctrlKey || ev.metaKey" in js
         # Existing shortcuts untouched in interact.js.
         _, _, interact = _get(
             srv, "/static/interact.js", user=None, token=None)

@@ -116,7 +116,7 @@ def test_static_assets_whitelist_etag_and_palette(tmp_path):
         assert "text/css" in headers["Content-Type"]
         css = raw.decode()
         for hexvalue in ("#1e1e2e", "#252536", "#cdd6f4",
-                         "#f5f5f5", "#282c34", "JetBrains Mono"):
+                         "#f5f5f5", "#12241a", "JetBrains Mono"):
             assert hexvalue in css
         etag = headers["ETag"]
         code, _, raw = _req(

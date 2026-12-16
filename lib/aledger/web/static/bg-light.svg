@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480"
+ viewBox="0 0 480 480" role="presentation">
+ <!-- Light theme background: faint leaves + soft discs on a
+      seamless 480px tile. Transparent ground; every motif is
+      <=4.5% opacity so text over it stays WCAG AA (blended
+      and re-checked in tests_new/test_web_font.py). No
+      script, no animation, no external references. -->
+ <defs>
+  <path id="leaf" d="M0,-36 C21,-19 21,19 0,36
+   C-21,19 -21,-19 0,-36 Z"/>
+ </defs>
+ <g fill="#2e731f" fill-opacity="0.04">
+  <use href="#leaf" transform="translate(92,108) rotate(28)"/>
+  <use href="#leaf" transform="translate(330,84) rotate(-34)
+   scale(0.8)"/>
+  <use href="#leaf" transform="translate(196,292) rotate(52)
+   scale(1.1)"/>
+  <use href="#leaf" transform="translate(414,356) rotate(-18)"/>
+  <use href="#leaf" transform="translate(66,424) rotate(-48)
+   scale(0.75)"/>
+ </g>
+ <g fill="#585b70" fill-opacity="0.045">
+  <circle cx="226" cy="150" r="26"/>
+  <circle cx="430" cy="196" r="17"/>
+  <circle cx="96" cy="276" r="15"/>
+  <circle cx="316" cy="428" r="23"/>
+  <circle cx="448" cy="52" r="12"/>
+  <circle cx="34" cy="36" r="13"/>
+ </g>
+ <g fill="#0b57ef" fill-opacity="0.035">
+  <circle cx="150" cy="196" r="4"/><circle cx="368" cy="262" r="4"/>
+  <circle cx="262" cy="368" r="4"/><circle cx="52" cy="160" r="3.4"/>
+  <circle cx="428" cy="452" r="3.4"/>
+ </g>
+</svg>

@@ -1,7 +1,7 @@
 /* Rules tab — GUI editor over .rules files.
    House rules: no borders/rule lines (background step + shadow
    only), shadows never shift layout, theme vars only so
-   dark/light/slate all work, rem sizes so font +/- scales. */
+   dark/light/forest all work, rem sizes so font +/- scales. */
 #rules-app{max-width:1100px;margin:0 auto;padding:4px 2px 24px}
 .rules-toolbar{display:flex;flex-wrap:wrap;gap:8px;
   align-items:center;margin-bottom:10px}

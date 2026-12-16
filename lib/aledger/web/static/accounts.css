@@ -1,7 +1,8 @@
 /* Accounts picker states only (loaded last, overrides the
    generic .acct-row rules). Selected and highlighted are
    complementary, theme-aware pairs: selected = theme blue,
-   highlighted (keyboard cursor) = theme cursor yellow/orange,
+   highlighted (keyboard cursor) = theme cursor yellow/orange
+   (forest: canopy-sky selected vs bark-amber highlighted),
    each with its contrasting foreground. Button-like radius and
    subtle shadow; hover deepens the shadow only. No rule lines,
    no layout shift: state changes paint background/shadow only,

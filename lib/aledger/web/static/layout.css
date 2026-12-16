@@ -13,6 +13,16 @@ html,body{height:100%;background:var(--bg);color:var(--fg);
   text-rendering:optimizeLegibility;
   -webkit-font-smoothing:antialiased;
   font-variant-numeric:tabular-nums}
+/* Theme background art (themes.css --bg-image, in-repo SVG):
+   only under the pre-paint .theme-bg class (Settings checkbox,
+   default ON). Panes/widgets keep opaque surface backgrounds,
+   so the tile shows in the content gaps and behind login;
+   motifs are <=6% opacity, text over them stays AA.
+   responsive.css resizes/repositions it for phone vs large
+   monitors and removes it in print. Static art: no motion. */
+:root.theme-bg body{background-image:var(--bg-image);
+  background-size:480px 480px;background-repeat:repeat;
+  background-position:center top}
 code,pre{font-family:var(--font-mono)}
 .visually-hidden{position:absolute;width:1px;height:1px;
   overflow:hidden;clip-path:inset(50%);white-space:nowrap}

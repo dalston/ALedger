@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480"
+ viewBox="0 0 480 480" role="presentation">
+ <!-- Forest theme background: faint trunks, canopy leaves and
+      fireflies on a seamless 480px tile (trunks run the full
+      tile height, so vertical tiling is invisible).
+      Transparent ground; every motif is <=6% opacity so text
+      over it stays WCAG AA (blended and re-checked in
+      tests_new/test_web_font.py). No script, no animation,
+      no external references: offline-safe. -->
+ <defs>
+  <path id="leaf" d="M0,-38 C22,-20 22,20 0,38
+   C-22,20 -22,-20 0,-38 Z"/>
+  <path id="fern" d="M0,-46 C10,-24 10,24 0,46
+   C-10,24 -10,-24 0,-46 Z"/>
+ </defs>
+ <g fill="#eda76a" fill-opacity="0.05">
+  <rect x="52" y="0" width="13" height="480"/>
+  <rect x="238" y="0" width="9" height="480"/>
+  <rect x="408" y="0" width="16" height="480"/>
+ </g>
+ <g fill="#9fd67a" fill-opacity="0.06">
+  <use href="#leaf" transform="translate(140,96) rotate(30)"/>
+  <use href="#leaf" transform="translate(330,150) rotate(-38)
+   scale(0.85)"/>
+  <use href="#leaf" transform="translate(104,330) rotate(-24)
+   scale(1.1)"/>
+  <use href="#leaf" transform="translate(316,392) rotate(44)"/>
+  <use href="#fern" transform="translate(186,222) rotate(16)"/>
+  <use href="#fern" transform="translate(452,272) rotate(-14)
+   scale(0.9)"/>
+ </g>
+ <g fill="#e8c87a" fill-opacity="0.05">
+  <circle cx="196" cy="64" r="3.4"/><circle cx="374" cy="268" r="3"/>
+  <circle cx="150" cy="438" r="3.2"/><circle cx="34" cy="196" r="2.8"/>
+  <circle cx="282" cy="318" r="2.8"/><circle cx="448" cy="448" r="3"/>
+ </g>
+</svg>

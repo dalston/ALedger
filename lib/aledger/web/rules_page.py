@@ -46,7 +46,8 @@ RULES_HELP_HTML = """<div class="help-section"><h4>Rules</h4>
 range</span></div>
 <div class="help-row"><span class="help-key"><kbd>Enter</kbd>
 </span><span>Edit the category (click pattern/category too);
-Enter commits, Esc cancels</span></div>
+Enter commits, Esc cancels. ↗ beside a category opens its
+Transactions for the current range</span></div>
 <div class="help-row"><span class="help-key"><kbd>Ctrl</kbd>+
 <kbd>S</kbd></span><span>Preview changes and save</span></div>
 <div class="help-row"><span class="help-key"><kbd>Delete</kbd>

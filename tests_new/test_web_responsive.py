@@ -163,10 +163,10 @@ def test_aesthetic_no_borders_no_underlines_shadow_focus():
     assert ".widget:focus-within" in css
     assert "#sidebar:focus-within" in css
     assert "transition:box-shadow" in css
-    # Numbers first; original palette retained.
+    # Numbers first; dark/light palette retained, forest bg.
     from aledger.web.dashboard import SHARED_CSS
     assert "max-width:380px" in SHARED_CSS
     assert "font-variant-numeric:tabular-nums" in css
     assert ".num,.amount,.total{text-align:right}" in css
-    for hexvalue in ("#1e1e2e", "#252536", "#cdd6f4", "#282c34"):
+    for hexvalue in ("#1e1e2e", "#252536", "#cdd6f4", "#12241a"):
         assert hexvalue in css

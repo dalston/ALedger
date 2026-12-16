@@ -113,8 +113,9 @@ def _txn_dict(index: int, txn) -> dict:
             "amount": counter["display"] if counter else ""}
 
 
-def _top(txns, key_fn, limit: int = 8) -> list[dict]:
-    """Top expense groups per commodity (USD first, then alpha)."""
+def _top(txns, key_fn, limit=8, account_fn=None) -> list[dict]:
+    """Top expense groups per commodity (USD first, then alpha).
+    ``account`` = drill-down category prefix, "" for payees."""
     totals: dict[tuple[str, str], Decimal] = defaultdict(Decimal)
     counts: dict[tuple[str, str], int] = defaultdict(int)
     for txn in txns:
@@ -126,6 +127,7 @@ def _top(txns, key_fn, limit: int = 8) -> list[dict]:
             totals[key] += eff.amount
             counts[key] += 1
     rows = [{"label": k[0], "commodity": k[1],
+             "account": account_fn(k[0]) if account_fn else "",
              "amount": str(Money(v, k[1])), "raw": v,
              "count": counts[k]}
             for k, v in totals.items() if v > 0]
@@ -282,7 +284,8 @@ def build_page_data(organization: str, qs: dict) -> dict:
         "burndown": burn_rows, "workflows": workflows,
         "top_categories": _top(
             period_txns,
-            lambda t, p: ":".join(p.account.split(":")[:2])),
+            lambda t, p: ":".join(p.account.split(":")[:2]),
+            account_fn=lambda label: label),
         "top_payees": _top(period_txns,
                            lambda t, p: t.description),
         "stats": [{"commodity": c,

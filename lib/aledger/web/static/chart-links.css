@@ -1,0 +1,56 @@
+/* Category + chart-element drill-down links.
+   No underline at rest; hover/focus get underline + a background
+   affordance painted with background/box-shadow only, so nothing
+   shifts layout. Selected (accumulating) chart elements get a
+   stronger background + inset ring; SVG bars get a stroke ring
+   (paint only). Theme vars only: dark/light/forest all work. */
+.category-link,.drill-link{color:inherit;border-radius:4px;
+  text-decoration:none;
+  transition:background var(--transition),
+    box-shadow var(--transition)}
+.category-link:hover,.category-link:focus-visible,
+.drill-link:hover,.drill-link:focus-visible{
+  background:var(--bg-hover);color:var(--fg);
+  text-decoration:underline;text-underline-offset:2px;
+  box-shadow:0 0 0 3px var(--bg-hover)}
+a.bar-row.chart-link,a.bar-row.drill-link{color:inherit;
+  border-radius:var(--radius);text-decoration:none;
+  transition:background var(--transition),
+    box-shadow var(--transition)}
+a.bar-row.chart-link:hover,a.bar-row.chart-link:focus-visible,
+a.bar-row.drill-link:hover,a.bar-row.drill-link:focus-visible{
+  background:var(--bg-hover);text-decoration:none;
+  box-shadow:0 0 0 4px var(--bg-hover),var(--shadow-sm)}
+a.bar-row.chart-link:hover .bar-row-label,
+a.bar-row.chart-link:focus-visible .bar-row-label,
+a.bar-row.drill-link:hover .bar-row-label,
+a.bar-row.drill-link:focus-visible .bar-row-label{
+  text-decoration:underline;text-underline-offset:2px}
+a.chart-link.chart-selected{background:var(--bg-selected);
+  box-shadow:inset 0 0 0 2px var(--blue),var(--shadow)}
+a.bar-row.chart-link.chart-selected{
+  box-shadow:0 0 0 4px var(--bg-selected),
+    inset 0 0 0 2px var(--blue),var(--shadow)}
+a.progress-link{display:block;border-radius:var(--radius);
+  text-decoration:none}
+a.progress-link:hover,a.progress-link:focus-visible{
+  background:var(--bg-hover);text-decoration:none;
+  box-shadow:0 0 0 4px var(--bg-hover),var(--shadow-sm)}
+a.progress-link.chart-selected{
+  box-shadow:0 0 0 4px var(--bg-selected),
+    inset 0 0 0 2px var(--blue),var(--shadow)}
+svg a.chart-link{cursor:pointer}
+svg a.chart-link:hover rect.bar,svg a.chart-link:focus-visible rect.bar{
+  stroke:var(--fg);stroke-width:2}
+svg a.chart-link.chart-selected rect.bar{
+  stroke:var(--yellow);stroke-width:3;
+  filter:drop-shadow(0 0 3px var(--yellow))}
+svg a.chart-link:focus-visible{outline:none}
+.filter-pill .category-link{color:inherit}
+.rules-category-link{flex:none;padding:2px 6px;font-size:.9rem;
+  color:var(--fg-muted)}
+.rules-category-link:hover,.rules-category-link:focus-visible{
+  color:var(--fg)}
+.burndown-categories{display:flex;flex-wrap:wrap;gap:6px 14px;
+  align-items:baseline;margin:10px 0}
+.burndown-categories .label{color:var(--fg-muted)}

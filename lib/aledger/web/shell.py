@@ -18,7 +18,7 @@ from .shell_panels import HELP_HTML, account_sidebar, entry_panel
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "rules1"
+STATIC_VERSION = "forest1-links1"
 NAV = (("dashboards", "Dashboards", "/"), ("budget", "Budget", "/budget"),
        ("burndown", "Burn-down", "/burndown"),("transactions", "Transactions", "/transactions"),
        ("calendar", "Calendar", "/calendar"),
@@ -225,12 +225,12 @@ Transactions</div><div class="detail-panel-body">
  for t in data['all_transactions'][:20]) or
  '<div class="empty">No transactions</div>'}
 </div></div></section>
-<section data-detail-panel="settings" hidden>
-<label class="field"><span>Color Theme</span>
+<section data-detail-panel="settings" hidden><div class="field"><span>Color Theme</span><span class="theme-controls">
 <select id="cfg-theme"><option value="dark">dark</option>
-<option value="light">light</option>
-<option value="slate">slate</option></select></label>
-<p>Switch between dark, light, and slate color themes.</p>
+<option value="light">light</option><option value="forest">forest</option>
+</select><label class="theme-bg-toggle"><input type="checkbox"
+ id="cfg-theme-bg" checked> Background image</label></span></div>
+<p>Dark, light, or forest; background image on by default.</p>
 <p class="not-migrated">Not yet migrated: saving AI endpoint /
 model / date-format settings from the web (edit
 $ALEDGER_DATA/config/aledger.yaml).</p>
@@ -260,7 +260,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <link rel="stylesheet" href="/static/components.css?v={v}">
 <link rel="stylesheet" href="/static/responsive.css?v={v}">
 <link rel="stylesheet" href="/static/accounts.css?v={v}">
-<link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}">
+<link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}">
 <script src="/static/theme.js?v={v}"></script></head>
 <body data-view="{esc(active)}"
  data-organization="{esc(data['organization'])}"
@@ -277,7 +277,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <footer id="footer">
 <span><kbd>j</kbd><kbd>k</kbd> navigate</span>
 <span><kbd>/</kbd> search</span>
-<span><kbd>c</kbd> accounts</span>
+<span><kbd>a</kbd> accounts</span><span>⇧/Ctrl-click chart bars, release to view</span>
 <span><kbd>Space</kbd> toggle account</span>
 <span><kbd>Alt</kbd>+<kbd>A</kbd> clear filters</span>
 <span><kbd>Enter</kbd> select</span>
@@ -296,5 +296,5 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>
-<script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script>
+<script src="/static/chart-links.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script>
 </body></html>"""

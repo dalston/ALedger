@@ -21,12 +21,12 @@ Sources inventoried:
 | Monospace UI, 13px/1.5, JetBrains Mono → Fira Code → Cascadia → SF Mono → Consolas | Same stack (`static/themes.css`) |
 | Dark theme default: bg `#1e1e2e`, surface `#252536`, raised `#2d2d44`, fg `#cdd6f4`, muted `#9399b2`, dim `#6c7086`, border `#45475a` | Exact |
 | Light theme: bg `#f5f5f5`, surface `#fff`, fg `#1e1e2e`, blue `#1e66f5`, green `#40a02b`, red `#d20f39` | Exact |
-| Slate theme: bg `#282c34`, surface `#2e3340`, fg `#abb2bf`, blue `#61afef`, green `#98c379`, red `#e06c75` | Exact |
+| Slate theme (original) | Replaced by **forest**: deep-green bg `#12241a`, moss surface `#1a3022`, raised `#243d2b`, fg `#e6f0e2`, canopy-sky blue `#8fc7e8`, leaf green `#9fd67a`, bark-amber cursor `#e8b45a`. A stored `slate` preference migrates to `forest` (theme.js, written back). Cycle dark → light → forest |
 | Accents green/red/cyan/blue/yellow/magenta/orange/teal per theme | Exact |
 | Radius 6px / 10px, transition 150ms | Exact |
 | Inverted status header (status-bg/fg), `hl` logo, 6px 16px | Exact, logo `hl ALedger` |
 | Nav order: Dashboards, Budget, Burn-down, Transactions, Calendar, Workflows | Exact, same labels/order, real URLs |
-| Print 🖶 + theme-cycle ☾/☽/◑ buttons in header | Exact |
+| Print 🖶 + theme-cycle ☾/☽/🌲 buttons in header | Yes; forest icon replaces slate ◑ |
 | Time-period bar: ◀ period-label range date-inputs ▶, zoom | Yes; period day/week/month/quarter/year/all, offset, explicit begin/end |
 | 3-column shell: Accounts sidebar `clamp(180px,18vw,260px)`, content, detail `clamp(220px,20vw,300px)`, 100vh grid | Exact |
 | Accounts sidebar: header + 🔒/➕/➖, `Filter accounts…`, tree with balances | Yes; click filters by account, expand/collapse, lock toggle |
@@ -68,11 +68,11 @@ clearly marked “Not yet migrated”, never silently omitted).
 | Category rename from sidebar | 🟡 | Rename Category panel in detail pane (journal + rules rewritten) |
 | Tags | ✅ | Shown as pills; add/remove via Tag button |
 | Chart dropdown: bar/pie/line/scatter/heatmap (`cb/cp/cl/cs/ch`) | 🟡 | Bar (Top Categories) ✅; pie/line/scatter/heatmap ⬜ marked |
-| Chart click → selection detail, chart transactions list | ⬜ | — |
+| Chart click → Transactions drill-down | ✅ | Category/chart links + Shift/Ctrl accumulate-then-release (below); selection-detail pane ⬜ |
 | Calendar month grid, per-day totals, Prev/Today/Next, day select | ✅ | `/calendar`; day → Transactions for that day |
 | Calendar forecast overlay | ⬜ | Disabled button, marked |
 | Statistics detail tab | ✅ | Per-commodity income/expenses/net for period |
-| Settings detail tab: theme select | ✅ | dark/light/slate, persisted `hl-theme` |
+| Settings detail tab: theme select + background-image checkbox beside it | ✅ | dark/light/forest, persisted `hl-theme`; checkbox persisted `aledger-background-image`, **default ON**, immediate toggle, pre-paint class (no flash) |
 | Settings: AI endpoint/model/timeout, web port, date format, default period, Save/Reset | ⬜ | Marked; edit `$ALEDGER_DATA/config/aledger.yaml` |
 | Agent chat tab: ask, cancel, messages | 🟡 | Ask ✅ `POST /api/agent` (aggregate context, local Ollama); cancel/streaming ⬜ |
 | Workflows list, run, run output | 🟡 | List + Run ✅ (allowlisted, editor/owner, by name only) |
@@ -152,18 +152,18 @@ Picker interaction (all views; drawer opens on phone/tablet):
 
 | Input | Action |
 |---|---|
-| `c` | Focus Accounts panel, opening the drawer ≤900px; typing then goes to Filter accounts |
+| `a` | Focus/open Accounts panel (drawer ≤900px), only when not already in Accounts and not typing in input/textarea/select/contentEditable; inside Accounts `a` types into Filter accounts. Plain `c` no longer focuses; Ctrl/Cmd/Alt+`a` never focuses |
 | `↑` / `↓` in picker | Move the highlight over visible rows, wrapping |
 | `Space` / `Enter` | Toggle highlighted account in/out of the selection (focus + highlight restored after reload) |
 | `⇧Enter` / middle-click | New tab with the current selection, or the highlighted/clicked account when none is selected |
 | Plain click | Select only that account; All Transactions clears the selection (search + date range kept) |
 | `⇧`-click | Toggle that account in the selection |
-| `a` | Clear all filters (accounts, search, sort, page) except the date range |
-| Filter pills | One per selected account (+ search); × removes only that one |
+| `Alt+A` | Clear all filters (accounts, search, sort, page) except the date range |
+| Filter pills | One per selected account (+ search); name links to its Transactions, × removes only that one |
 
 - Selected = theme blue, highlighted = theme cursor
   yellow/orange, complementary pairs with contrasting
-  foregrounds in dark/light/slate; both at once keeps the
+  foregrounds in dark/light/forest (forest: canopy-sky selected vs bark-amber highlighted); both at once keeps the
   cursor fill with an inset blue ring. Button-like radius,
   subtle shadow, hover deepens shadow only, no rule lines,
   no layout shift. `listbox`/`option`/`aria-selected`,
@@ -179,6 +179,47 @@ Picker interaction (all views; drawer opens on phone/tablet):
   actually moves, and preserves account/search state; nav,
   sidebar, search form, pagination, and the date form all
   carry the filter state.
+
+## Category + chart-element links (2026-12-15)
+
+One URL rule (`web/links.py`, mirrored for Rules rows by
+`hlCategoryLink` in `static/chart-links.js`): a category link
+goes to Transactions with that category as a repeatable
+`account=` prefix **and the current time range**
+(organization + period/offset + explicit begin/end/month).
+Search, sort, page, and any previous account selection are
+dropped — the link focuses category + range, so a stale search
+cannot silently narrow or empty the drill-down. Budget and
+burn-down links use their budget month as explicit begin/end;
+monthly-chart bars use their own month, the legend the current
+range. Real `<a href>` everywhere: middle-click opens a new
+tab natively, Enter activates, no underline except
+hover/focus, background/shadow affordance only (no layout
+shift). Covered: dashboard Top Categories, Bank Account
+Balances, filter pills, budget lines, burn-down budget
+categories, transaction-row postings, Rules rows (↗ beside the
+edit button; the name itself for viewers) and the Rules
+default account. Top Payees are not categories: their bars
+drill down by `search=<payee>` + range instead, with native
+modifier-click behaviour.
+
+Chart elements (Top Categories bars, monthly income/expense
+bars + legend, budget progress bars) are chart links
+(`static/chart-links.js` + `chart-links.css`, whitelist-served):
+
+| Input | Action |
+|---|---|
+| Plain click / Enter / middle-click | Native link: that category + range (middle = new tab) |
+| Shift+click or Ctrl+click (⌘ macOS) | Toggle the element in a multi-selection, no navigation; selected = background + inset ring (SVG: stroke ring), live-region count |
+| Release last held modifier | Navigate once to Transactions with all accumulated categories as repeatable `account=`; explicit element ranges widen to their union (one URL, one range) |
+| Esc while accumulating | Cancel, no navigation |
+| Release with empty selection | No-op |
+| Modifier released before the click lands | The click is plain and navigates immediately |
+| Keyup outside window / tab hidden | Blur/visibility clears the selection without navigating |
+
+Accounts picker behaviour is unchanged (plain click
+select-only, Shift+click toggle, middle-click new tab) — its
+rows are not chart links.
 
 ## Future work (after parity — do not build in this pass)
 
@@ -239,7 +280,16 @@ also 320px), portrait and landscape; content/numbers first.
   focused pane (`:focus-within`) gets a subtly stronger
   shadow — box-shadow only, so emphasis never shifts layout;
   tabular right-aligned money, muted labels, larger key
-  figures. Original palette/themes/monospace unchanged.
+  figures. Dark/light palettes unchanged; slate replaced by forest (above).
+- **Theme backgrounds:** per-theme in-repo SVG tile
+  (`static/bg-dark.svg` / `bg-light.svg` / `bg-forest.svg`,
+  whitelist-served, offline, no animation) under the opaque
+  panes; motifs ≤6% opacity so text over them stays WCAG AA
+  (contrast test blends every motif colour over `--bg`).
+  Phone tile 260px offset, large-monitor 720px raised;
+  print excludes backgrounds; `prefers-reduced-motion`
+  needs nothing (static art). Chart labels use the theme
+  default text colour (`svg.chart text{fill:var(--fg)}`).
 - Verified by CSS-contract tests (`tests_new/
   test_web_responsive.py`), not on real hardware.
 
@@ -248,9 +298,9 @@ also 320px), portrait and landscape; content/numbers first.
 | Item | Behaviour |
 |---|---|
 | Nav | …Workflows, **Rules (7)**, **Import (8)**; footer/help 1–8 |
-| Clear filters | **Alt+A** (plain `a` types normally); date range kept |
+| Clear filters | **Alt+A**; plain `a` focuses Accounts outside the panel, types inside it; date range kept |
 | Rules toolbar | Search → rules-file dropdown → Save (visible only when dirty; Ctrl+S); diff preview before save; undo after save; last file remembered per org |
-| Rules editing | Category is plain button-text at rest; click/Enter edits with fuzzy autocomplete; new category badged `new`; Enter/blur-valid commits, blur-invalid reverts, Esc reverts |
+| Rules editing | Category is plain button-text at rest with a ↗ Transactions link beside it (viewers: the name itself is the link); click/Enter edits with fuzzy autocomplete; new category badged `new`; Enter/blur-valid commits, blur-invalid reverts, Esc reverts |
 | Rules multi-select | Ctrl/⌘-click, Shift-click range, Shift+↑/↓ extend, touch checkbox/long-press; bulk bar >1 with autocomplete + AI Suggestion |
 | Import | Upload/paste/drag-drop CSV (Prosperity + generic mapped), preview source+confidence, low-confidence flagged, dedupe, confirm, learn-rules opt-in, undo; mapping remembered per bank |
 | AI suggestion | Web button right of category (single, bulk, import rows), CLI `categorize --ai` / `rules suggest` / `import --ai-suggest`, TUI classify `i`; proposal only, never auto-applies, only on request; description+candidates only sent |

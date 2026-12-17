@@ -16,6 +16,7 @@ from .html import esc  # noqa: F401  (canonical)
 import html
 from urllib.parse import urlencode
 
+from .nav import NAV, nav_html  # noqa: F401  (NAV re-export)
 from .shell_org import org_picker
 from .shell_panels import HELP_HTML, account_sidebar, entry_panel
 from .shell_settings import GEAR_HTML, settings_panel
@@ -24,13 +25,8 @@ from .txn_actions import mini_txn_rows
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "colors1"
-NAV = (("dashboards", "Dashboards", "/"), ("budget", "Budget", "/budget"),
-       ("burndown", "Burn-down", "/burndown"),
-       ("transactions", "Transactions", "/transactions"),
-       ("calendar", "Calendar", "/calendar"), ("workflows", "Workflows", "/workflows"),
-       ("rules", "Rules", "/rules"), ("import", "Import", "/import"),
-       ("journal", "Journal", "/journal"))
+STATIC_VERSION = "files1"
+# NAV/nav_html live in web.nav (shared with Files + degraded).
 # Font-size +/- right of Read-Only; theme.js wires + persists.
 _FONT_CONTROLS = (
     '<span class="font-controls" role="group" aria-label="Font size">'
@@ -80,11 +76,9 @@ _qs = page_qs
 
 def _header(data: dict, active: str,
             can_write: bool = False) -> str:
-    # Journal (9) is raw-file access: owner/editor only, so
+    # Files (9) is raw-file access: owner/editor only, so
     # viewers get no nav entry at all (server also 403s).
-    entries = NAV if can_write else NAV[:-1]
-    nav = "".join(f'<a class="nav-btn{" active" if key == active else ""}" '
-        f'data-view="{key}" href="{path}{_qs(data)}">{label}</a>' for key, label, path in entries)
+    nav = nav_html(active, _qs(data), can_write)
     status = (f'{esc(data["org_display"])} · {data["txn_count"]} transactions · '
               f'journal: {"ok" if data["journal_ok"] else "error"}')
     return f"""<header id="header">

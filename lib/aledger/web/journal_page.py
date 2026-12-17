@@ -1,4 +1,6 @@
-"""web.journal_page — Journal Editing IDE page + generated vimrc.
+"""web.journal_page — Files Editing IDE page + generated vimrc.
+(View renamed Journal -> Files Dec 17, 2026; module/element
+names keep "journal".)
 
 vim.wasm sourcing decision (researched Dec 17, 2026):
 rhysd/vim.wasm, npm package `vim-wasm`, latest release 0.0.13
@@ -6,7 +8,8 @@ rhysd/vim.wasm, npm package `vim-wasm`, latest release 0.0.13
 vim.wasm 709 KB + vim.data 1.3 MB (+ vim.js worker, vimwasm.js
 ES module) — multi-MB, so NOT vendored in-repo. Pinned CDN
 (jsDelivr, exact version) served through the same-origin proxy
-route /journal/vim-wasm/<file> (journal_routes): a Web Worker
+route /files/vim-wasm/<file> (journal_routes; /journal/*
+proxy paths kept as aliases): a Web Worker
 script must be same-origin, and COEP require-corp would block
 a cross-origin worker/wasm anyway. A vendored copy dropped in
 web/static/vim-wasm/ takes precedence over the CDN (offline).
@@ -22,6 +25,7 @@ import json
 
 from .degraded import banner_html
 from .html import esc
+from .nav import nav_html
 from .shell import STATIC_VERSION
 
 __all__ = ["VIM_WASM_VERSION", "VIM_WASM_CDN", "VIM_WASM_FILES",
@@ -173,31 +177,22 @@ def render_journal_page(organization: str, can_write: bool,
         "initialLine": initial_line,
         "vimWasm": {"version": VIM_WASM_VERSION,
                     "cdn": VIM_WASM_CDN,
-                    "proxyBase": "/journal/vim-wasm"},
+                    "proxyBase": "/files/vim-wasm"},
     }).replace("</", "<\\/")
     v = STATIC_VERSION
     banner = banner_html() if ignore else ""
-    nav = "".join(
-        f'<a class="nav-btn" href="{p}?organization='
-        f'{esc(organization)}">{label}</a>'
-        for label, p in (
-            ("Dashboards", "/"), ("Budget", "/budget"),
-            ("Burn-down", "/burndown"),
-            ("Transactions", "/transactions"),
-            ("Calendar", "/calendar"),
-            ("Workflows", "/workflows"), ("Rules", "/rules"),
-            ("Import", "/import")))
+    nav = nav_html("files", f"?organization={organization}")
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hl — Journal Editor · {esc(organization)}</title>
+<title>hl — Files Editor · {esc(organization)}</title>
 <link rel="stylesheet" href="/static/themes.css?v={v}">
 <link rel="stylesheet" href="/static/layout.css?v={v}">
 <link rel="stylesheet" href="/static/components.css?v={v}">
 <link rel="stylesheet" href="/static/responsive.css?v={v}">
 <link rel="stylesheet" href="/static/journal.css?v={v}"><link rel="stylesheet" href="/static/columns.css?v={v}">
 <script src="/static/theme.js?v={v}"></script></head>
-<body data-view="journal"
+<body data-view="files"
  data-organization="{esc(organization)}"
  data-can-write="{'1' if can_write else '0'}">
 <div id="app" class="journal-app">
@@ -206,17 +201,15 @@ def render_journal_page(organization: str, can_write: bool,
 <button id="nav-toggle" class="menu-toggle" type="button"
  aria-expanded="false" aria-controls="primary-nav"
  aria-label="Open navigation">☰ Menu</button>
-<nav class="nav" id="primary-nav" aria-label="Primary">{nav}
-<a class="nav-btn active" data-view="journal" href="/journal"
- aria-current="page">Journal</a></nav>
-<span class="status-info">Journal Editor ·
+<nav class="nav" id="primary-nav" aria-label="Primary">{nav}</nav>
+<span class="status-info">Files Editor ·
 {esc(organization)}</span>
 <button class="nav-btn" id="theme-toggle" type="button"
  title="Cycle color theme">☾</button>
 </header>
 {banner}
 <div id="journal-toolbar" role="toolbar"
- aria-label="Journal editor">
+ aria-label="Files editor">
 <button id="journal-tree-toggle" type="button"
  aria-expanded="false" aria-controls="journal-tree">Files</button>
 <span id="journal-path" class="journal-path">no file open</span>

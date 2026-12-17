@@ -1,4 +1,4 @@
-"""Journal Editor web slice: page/API contract, ACL, degraded.
+"""Files Editor web slice (was Journal): page/API contract, ACL, degraded.
 
 services.files / services.lint are slice A; mocked here via
 sys.modules (routes import them lazily). At merge, the real
@@ -124,10 +124,19 @@ def _req(srv, path, method="GET", user="local", body=None,
 
 
 def test_journal_page_markup_and_headers(srv):
-    code, headers, body = _req(
+    # Old URL redirects to canonical /files, query preserved.
+    code, headers, _ = _req(
         srv, "/journal?organization=organization-1",
         headers={"Accept": "text/html"})
+    assert code == 303
+    assert headers["Location"] == \
+        "/files?organization=organization-1"
+    code, headers, body = _req(
+        srv, "/files?organization=organization-1",
+        headers={"Accept": "text/html"})
     assert code == 200
+    assert "Files Editor" in body
+    assert 'data-view="files"' in body
     assert headers["Cross-Origin-Opener-Policy"] == "same-origin"
     assert headers["Cross-Origin-Embedder-Policy"] == \
         "require-corp"
@@ -145,7 +154,7 @@ def test_journal_page_markup_and_headers(srv):
 
 def test_viewer_denied_everywhere(srv):
     for path, method, body in (
-            ("/journal?organization=organization-1", "GET", None),
+            ("/files?organization=organization-1", "GET", None),
             ("/api/files/tree?organization=organization-1",
              "GET", None),
             (f"/api/files/read?path={MAIN}"
@@ -205,16 +214,16 @@ def test_archived_org_files_read_only(srv):
 def test_error_page_buttons_and_ignore_flow(srv):
     page = error_html(422, "bad-journal", "line 2: cannot parse",
                       "fix it").decode()
-    assert "Open Journal Editor" in page
+    assert "Open Files Editor" in page
     assert "Ignore errors and continue" in page
-    assert 'action="/journal/ignore"' in page
+    assert 'action="/files/ignore"' in page
     # Broken journal: dashboard 422s (HTML) without the flag.
     code, _, body = _req(
         srv, "/?organization=organization-1",
         headers={"Accept": "text/html"})
-    assert code == 422 and "Open Journal Editor" in body
+    assert code == 422 and "Open Files Editor" in body
     # Ignore: session cookie (no Max-Age), redirect home.
-    code, headers, _ = _req(srv, "/journal/ignore",
+    code, headers, _ = _req(srv, "/files/ignore",
                             method="POST")
     assert code in (200, 303)
     cookie = headers.get("Set-Cookie", "")
@@ -226,14 +235,14 @@ def test_error_page_buttons_and_ignore_flow(srv):
                          headers=flag)
     assert code == 200
     assert "Degraded" in body and "Revoke ignore" in body
-    assert "Open Journal Editor" in body
+    assert "Open Files Editor" in body
     code, _, raw = _req(
         srv, "/api/balance?organization=organization-1",
         headers={"Cookie": "aledger-ignore-errors=1"})
     data = json.loads(raw)
     assert code == 200 and data["degraded"] is True
     # Editor stays reachable regardless of journal state/flag.
-    code, _, _ = _req(srv, "/journal?organization=organization-1",
+    code, _, _ = _req(srv, "/files?organization=organization-1",
                       headers=flag)
     assert code == 200
     # Logout clears the ignore flag too.
@@ -250,11 +259,12 @@ def test_nav_entry_only_for_writers(srv, tmp_path):
     code, _, body = _req(
         srv, "/?organization=organization-1",
         headers={"Accept": "text/html"})
-    assert code == 200 and 'data-view="journal"' in body
+    assert code == 200 and 'data-view="files"' in body
+    assert 'aria-label="Files"' in body
     code, _, body = _req(
         srv, "/?organization=organization-1", user="view",
         headers={"Accept": "text/html"})
-    assert code == 200 and 'data-view="journal"' not in body
+    assert code == 200 and 'data-view="files"' not in body
 
 
 def test_vimrc_contract():

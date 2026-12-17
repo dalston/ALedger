@@ -3,7 +3,9 @@
 Pure text generation (testable headless, --print-vimscript): file
 tree left (netrw Lexplore, secrets hidden), quickfix bottom from
 services.lint format_quickfix lines (cgetexpr), auto-jump to first
-error (cc N), :make/:AledgerLint re-lint, BufWritePost re-lint,
+error (cc N), :make/:AledgerLint re-lint, BufWritePost re-lint
+  (lint --fix: date order auto-fixed on save, buffer reloaded
+  via autoread/checktime when the reorder changed it),
 backup/swap/undo in the cache dir. No editor launch here.
 """
 from __future__ import annotations
@@ -51,11 +53,15 @@ def build_vimscript(*, root: Path, main_file: Path, items: list,
         f"let &directory = {_vim_str(str(cache / 'swap') + '//')}",
         "set undofile",
         f"let &undodir = {_vim_str(str(cache / 'undo') + '//')}",
-        # :make / :AledgerLint re-run the shared lint service.
-        "let &makeprg = 'aledger lint --quickfix'",
+        # :make / :AledgerLint re-run the shared lint service
+        # with --fix, so saving in the console editor orders
+        # transactions by date exactly like the Files editor.
+        "let &makeprg = 'aledger lint --fix --quickfix'",
+        "set autoread",
         r"let &errorformat = '%f:%l:%c: %t%*[^:]: %m'",
         "function! AledgerLint() abort",
         "  let l:lines = systemlist(&makeprg)",
+        "  checktime",
         "  call setqflist([], 'r', {'title': 'aledger lint',"
         " 'lines': l:lines, 'efm': &errorformat})",
         "  if !empty(getqflist())",

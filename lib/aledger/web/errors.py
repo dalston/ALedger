@@ -98,9 +98,9 @@ def _journal_actions(code: str) -> str:
     if code not in ("bad-journal", "bad-rules"):
         return ""
     return ('<p class="error-actions">'
-            '<a class="btn-primary" href="/journal">'
-            "Open Journal Editor</a> "
-            '<form method="post" action="/journal/ignore">'
+            '<a class="btn-primary" href="/files">'
+            "Open Files Editor</a> "
+            '<form method="post" action="/files/ignore">'
             '<button type="submit">Ignore errors and continue'
             "</button></form></p>"
             "<p>Ignoring lasts for this browser session only; "

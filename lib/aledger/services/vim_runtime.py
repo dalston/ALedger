@@ -1,6 +1,6 @@
 """services.vim_runtime — locate share/vim runtime assets.
 
-Shared by CLI `aledger edit` and Web Journal view (vim.wasm):
+Shared by CLI `aledger edit` and Web Files view (vim.wasm):
 syntax/ftdetect/ftplugin for hledger journals + ALedger rules.
 Depends on: stdlib only. Used by: edit_cmd, web.journal_page.
 """

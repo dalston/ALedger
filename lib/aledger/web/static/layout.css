@@ -83,6 +83,20 @@ kbd{background:var(--bg-raised);border-radius:3px;padding:0 4px;
   font-weight:600;box-shadow:none;white-space:nowrap}
 #header .nav-btn:hover{background:rgba(127,127,127,.25);
   box-shadow:none}
+/* Nav glyphs (Nerd Font) show only at narrow widths
+   (responsive.css); labels carry the accessible name. */
+#header .nav-btn{position:relative}
+.nav-glyph{display:none;font-size:1.05rem;line-height:1}
+/* Narrow (above phone dropdown): nine text labels wrap the
+   header, so nav switches to glyphs. Labels stay in the
+   accessibility tree (visually-hidden, never display:none);
+   links carry aria-label/title (web.nav). responsive.css
+   restores glyph+text inside the phone dropdown. */
+@media (max-width:1280px){
+  #header .nav-btn{padding:4px 9px}
+  .nav-glyph{display:inline-block}
+  .nav-label{position:absolute;width:1px;height:1px;
+    overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 #header .nav-btn.active{background:var(--bg);color:var(--fg);
   box-shadow:var(--shadow-sm)}
 #header .status-info{font-weight:400;font-size:.85rem;

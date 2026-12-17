@@ -9,12 +9,12 @@ Purpose: multi-diagnostic scan of .journal text (the parser in
   (`~ monthly` periodic blocks) get account/amount checks without
   the balance requirement.
 Checks: unparseable/orphan lines, bad or missing dates, future
-  dates (info), out-of-order dates (info), empty description,
-  no/single-posting transactions, unbalanced per commodity
-  (Decimal, `@` cost counts at cost), >1 balancing posting,
-  invalid accounts, unparseable amounts, amount separated by a
-  single space, uncategorized postings (warning), zero amounts
-  (info), duplicate includes, indented comment lines (the parser
+  dates (info), empty description, no/single-posting
+  transactions, unbalanced per commodity (Decimal, `@` cost
+  counts at cost), >1 balancing posting, invalid accounts,
+  unparseable amounts, amount separated by a single space,
+  uncategorized postings (warning), duplicate includes,
+  indented comment lines (the parser
   reads them as postings), undeclared accounts when `account`
   declarations exist (warning, hledger --strict style), and
   non-USD commodities with no `commodity`/`D` declaration
@@ -70,7 +70,6 @@ class _Scan:
         self.file, self.today = relpath, today
         self.items: list[dict] = []
         self.txn: dict | None = None  # current txn / periodic block
-        self.prev_date: date | None = None
         self.declared_accounts: set[str] = set()
         self.declared_commodities: set[str] = set()
         self.used_accounts: dict[str, int] = {}
@@ -83,7 +82,8 @@ class _Scan:
 
     def finish_txn(self):
         txn, self.txn = self.txn, None
-        if txn is None or txn["periodic"]:
+        if txn is None or txn["periodic"] \
+                or txn.get("automated"):
             return
         postings = txn["postings"]
         if not postings:
@@ -130,6 +130,17 @@ class _Scan:
                          "use e.g. '~ monthly' or '~ every month'")
             self.txn = {"line": lineno, "periodic": True,
                         "postings": [], "bad": False}
+            return True
+        if line.startswith("= ") or line == "=":
+            self.finish_txn()
+            if line == "=":
+                self.add(lineno, 1, "warning", "journal-automated",
+                         "automated-transaction rule has no query",
+                         "use '= QUERY' followed by indented "
+                         "postings")
+            self.txn = {"line": lineno, "periodic": False,
+                        "automated": True, "postings": [],
+                        "bad": False}
             return True
         m = _INCLUDE_RE.match(line)
         if m or line == "include":
@@ -197,10 +208,8 @@ class _Scan:
             if day > self.today:
                 self.add(lineno, 1, "info", "journal-future-date",
                          "transaction date is in the future")
-            if self.prev_date and day < self.prev_date:
-                self.add(lineno, 1, "info", "journal-date-order",
-                         "transaction is out of chronological order")
-            self.prev_date = day
+            # Out-of-order dates: deliberately no diagnostic;
+            # lint_fix reorders on save / `lint --fix` (info).
         self.txn = {"line": lineno, "periodic": False,
                     "postings": [], "bad": day is None}
 

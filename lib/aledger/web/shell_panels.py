@@ -112,7 +112,7 @@ Undo last entry)</span></div></div>
 <div class="help-section"><h4>Views</h4>
 <div class="help-row"><span class="help-key"><kbd>1</kbd>–<kbd>9</kbd>
 </span><span>Dashboards / Budget / Burn-down / Transactions /
-Calendar / Workflows / Rules / Import / Journal (owner/editor only)</span></div>
+Calendar / Workflows / Rules / Import / Files (owner/editor only)</span></div>
 <div class="help-row"><span class="help-key"><kbd>n</kbd></span>
 <span>Quick Entry</span></div>
 <div class="help-row"><span class="help-key"><kbd>?</kbd></span>

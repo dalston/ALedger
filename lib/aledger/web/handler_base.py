@@ -140,7 +140,7 @@ class HandlerBase:
         # Editor/API file routes are exempt (always reachable).
         if body["code"] in ("bad-journal", "bad-rules") \
                 and not path.startswith(
-                    ("/journal", "/api/files", "/api/lint")):
+                    ("/files", "/journal", "/api/files", "/api/lint")):
             from .degraded import (degraded_html, degraded_json,
                                    ignore_errors)
             if ignore_errors(self.headers):

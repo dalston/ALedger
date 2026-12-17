@@ -1,4 +1,6 @@
-# Journal editing — web + console IDE
+# Files editing — web + console IDE
+
+(Journal editing: view renamed Journal -> Files Dec 17, 2026.)
 
 No-prose reference. Copy-paste blocks only.
 
@@ -9,6 +11,7 @@ aledger edit                  # nvim (fallback vim): tree + quickfix
 aledger edit FILE             # FILE under $ALEDGER_DATA
 aledger edit --organization H # narrow root to one organization
 aledger lint                  # lint only (see --help)
+aledger lint --fix            # auto-fix date order, then lint
 aledger edit --lint-only      # quickfix lines; exit 1 on errors
 aledger edit --print-vimscript  # generated session script; exit 0
 aledger edit --ignore-errors  # degraded session (below)
@@ -27,24 +30,25 @@ aledger edit --no-ignore-errors # revoke flag, no editor
 | Session files | cache dir (`~/.cache/aledger`): script, backup, swap, undo |
 | Secrets | `.web-token`, `users.yaml`, `.env`, `*.pem`, `*.key`: hidden, refused |
 
-## Web Journal view
+## Web Files view
 
 ```bash
 aledger web
-# Browser: http://127.0.0.1:8080/ -> Journal view
+# Browser: http://127.0.0.1:8080/files (old /journal redirects there)
 ```
 
 | Item | Value |
 |---|---|
-| Shortcut | `9` (nav: Journal) |
+| Shortcut | `9` (nav: Files; narrow widths: Nerd Font glyphs, labels in tooltip/aria) |
+| URL | `/files` canonical; `/journal` 303-redirects (query kept); `/journal/ignore\|revoke\|vimrc\|vim-wasm/*` aliases |
 | Editor | vim.wasm (rhysd/vim.wasm, unmodified) or fallback editor |
 | Layout | file tree left + editor + quickfix bottom (same as console) |
-| vim.wasm sourcing | npm `vim-wasm@0.0.13` (Vim licence, ~2 MB), pinned jsDelivr CDN via same-origin proxy `/journal/vim-wasm/*`; vendored copy in `web/static/vim-wasm/` takes precedence (offline); optional `ALEDGER_VIM_WASM_SHA256_<FILE>` pins enforced |
-| Headers | COOP/COEP/CORP on `/journal*` routes only (SharedArrayBuffer) |
+| vim.wasm sourcing | npm `vim-wasm@0.0.13` (Vim licence, ~2 MB), pinned jsDelivr CDN via same-origin proxy `/files/vim-wasm/*`; vendored copy in `web/static/vim-wasm/` takes precedence (offline); optional `ALEDGER_VIM_WASM_SHA256_<FILE>` pins enforced |
+| Headers | COOP/COEP/CORP on `/files*` (+ `/journal*` alias) routes only (SharedArrayBuffer) |
 | Fallback | no SharedArrayBuffer / CDN failure / phone: built-in editor, line numbers, highlighting, vim subset (modes, hjkl, dd/yy/p, marks, registers, `:w`), banner states why |
 | ACL | raw file access = organization owner/editor only; viewer: no nav entry, 403 |
 | Secrets | shown locked in tree, never read/written (see SECURITY.md) |
-| Save | atomic + timestamped `.bak` + re-lint; broken save allowed, errors banner + quickfix refresh |
+| Save | date-order auto-fix (below) + atomic + timestamped `.bak` + re-lint; broken save allowed verbatim, errors banner + quickfix refresh |
 | Ignore errors | error page button / session cookie; degraded banner + Revoke; cleared on logout, never persisted |
 
 ## Shortcuts (console + web vim)
@@ -74,7 +78,7 @@ Messages never embed amounts, descriptions, or raw lines.
 
 | File | Checks (codes) |
 |---|---|
-| `*.journal` | `journal-parse`, `journal-unbalanced`, `journal-bad-date`, `journal-bad-account`, `journal-bad-amount`, `journal-amount-spacing`, `journal-orphan-posting`, `journal-no-postings`, `journal-single-posting`, `journal-balancing-postings`, `journal-duplicate-include`, `journal-include-missing/outside`, `journal-uncategorized` (warning), `journal-undeclared-account/commodity` (warning), `journal-future-date`/`journal-date-order`/`journal-zero-amount` (info) |
+| `*.journal` | `journal-parse`, `journal-unbalanced`, `journal-bad-date`, `journal-bad-account`, `journal-bad-amount`, `journal-amount-spacing`, `journal-orphan-posting`, `journal-no-postings`, `journal-single-posting`, `journal-balancing-postings`, `journal-duplicate-include`, `journal-include-missing/outside`, `journal-uncategorized` (warning), `journal-undeclared-account/commodity` (warning), `journal-future-date` (info) |
 | budget `*.journal` | same + `journal-period`, `journal-budget-amount` (`~` blocks, no balance requirement) |
 | `*.rules` | `rules-parse`, `rules-bad-pattern`, `rules-bad-account`, `rules-duplicate`, `rules-shadowed`, `rules-duplicate-default`, `rules-unknown-header/field`, `rules-fields`, `rules-date-format`, `rules-no-default` (info) |
 | `*.yaml` | `yaml-parse`, `yaml-duplicate-key`, `yaml-unknown-key` (known config files), `yaml-shape` |
@@ -82,6 +86,22 @@ Messages never embed amounts, descriptions, or raw lines.
 | `*.json`/`*.toml` | `json-parse`, `toml-parse` |
 | `*.md` | none (no linting) |
 | locked/binary | `locked-file`, `binary-content` |
+
+Never lint findings: `$0.00` postings/transactions; out-of-order dates.
+
+## Date-order auto-fix
+
+David: "categories" ordered by date — interpreted as transactions/entries.
+
+| Item | Behaviour |
+|---|---|
+| When | Files editor save · `aledger lint --fix` · console save (`:make`/BufWritePost runs `lint --fix`, buffer reloads) |
+| Order | stable sort by date within runs between pinned segments (directives/includes/standalone comments); nothing crosses a pinned segment (`apply account`/`alias`/`D` scoping safe) |
+| Undated | periodic `~` / automated `=` entries group at end of their run, stable |
+| Comments | directly above a header: move with it; standalone/section: pinned |
+| Report | info `journal-reordered`: "reordered N transactions" — never error/warning |
+| Safety | backup first + atomic write; re-lint + line-multiset + re-parse/balance verify before write; any lint error (corrupt input) or verify failure: file untouched (save still allowed verbatim) |
+| Already ordered | byte-identical, no write, no backup |
 
 ## `--ignore-errors` semantics
 

@@ -3,7 +3,13 @@
 Purpose: lint the data tree (default) or named paths, for shell
   and vim-quickfix use. All checks live in services.lint; this
   module only resolves paths and formats output.
-Usage: aledger lint [PATH...] [--quickfix] [--json] [--root DIR]
+Usage: aledger lint [PATH...] [--fix] [--quickfix] [--json]
+  [--root DIR]. --fix first auto-fixes journal date order
+  (services.lint fix_tree/fix_text: stable sort by date,
+  undated entries last, backup-first atomic write, info
+  "reordered N transactions"; corrupt files untouched), then
+  reports the post-fix lint. Zero amounts and out-of-order
+  dates are never errors.
   PATH may be relative to the data root, a directory under it
   (linted as a subtree), or an existing file outside it (linted
   by content; locked basenames still refused). No PATH lints
@@ -22,6 +28,7 @@ import json
 import sys
 from pathlib import Path
 
+from .core.atomic import atomic_write, backup_file
 from .core.errors import AledgerError, extract_verbose, set_verbose
 from .core.paths import data_root
 from .services import files, lint
@@ -37,6 +44,9 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("paths", nargs="*", metavar="PATH",
                    help="files/dirs to lint (default: whole "
                         "data tree)")
+    p.add_argument("--fix", action="store_true",
+                   help="auto-fix journal date order first "
+                        "(backup kept), then report lint")
     p.add_argument("--quickfix", action="store_true",
                    help="vim quickfix format: "
                         "file:line:col: severity: message")
@@ -47,12 +57,10 @@ def _parser() -> argparse.ArgumentParser:
     return p
 
 
-def _lint_outside(path: Path) -> list[dict]:
-    """Existing file outside the data root: lint by content.
-    The editor confinement does not apply to a path the user
-    named in their own shell, but locked basenames and the size
-    cap still do."""
-    display = str(path)
+def _read_outside(path: Path) -> str:
+    """Existing file outside the data root, read by content.
+    Editor confinement does not apply to a path the user named
+    in their own shell; locked basenames + size cap still do."""
     if files.is_locked_relpath(path.name):
         raise AledgerError("locked-file",
                            "file is locked and cannot be linted")
@@ -60,19 +68,33 @@ def _lint_outside(path: Path) -> list[dict]:
         raise AledgerError("file-too-large",
                            "file exceeds the editor size cap")
     try:
-        text = path.read_bytes().decode("utf-8")
+        return path.read_bytes().decode("utf-8")
     except UnicodeDecodeError:
         raise AledgerError("binary-file",
                            "file is not valid UTF-8 text") from None
+
+
+def _lint_outside(path: Path, fix: bool = False) -> list[dict]:
+    text = _read_outside(path)
+    fixed = lint.fix_text(path.name, text) if fix else None
+    if fixed and fixed["changed"]:
+        backup_file(path)  # backup first, then atomic write
+        atomic_write(path, fixed["text"],
+                     mode=path.stat().st_mode & 0o777)
+        text = fixed["text"]
     items = lint.lint_text(path.name, text)
+    if fixed:
+        items += fixed["diagnostics"]
     for item in items:
-        item["file"] = display
+        item["file"] = str(path)
     return items
 
 
-def _collect(root: Path, paths: list[str]) -> list[dict]:
+def _collect(root: Path, paths: list[str],
+             fix: bool = False) -> list[dict]:
     if not paths:
-        return lint.lint_tree(root)
+        return lint.fix_tree(root)["lint"] if fix \
+            else lint.lint_tree(root)
     items: list[dict] = []
     inside: list[str] = []
     for raw in paths:
@@ -83,20 +105,21 @@ def _collect(root: Path, paths: list[str]) -> list[dict]:
         if resolved == root or root in resolved.parents:
             inside.append(resolved.relative_to(root).as_posix()
                           if resolved != root else ".")
-        elif (root / raw).exists():
+        elif not candidate.is_absolute() and (root / raw).exists():
             inside.append(raw)
         elif resolved.is_file():
-            items.extend(_lint_outside(resolved))
+            items.extend(_lint_outside(resolved, fix))
         elif resolved.is_dir():
             for sub in sorted(resolved.rglob("*")):
                 if sub.is_file() and \
                         files.is_lintable_relpath(sub.name):
-                    items.extend(_lint_outside(sub))
+                    items.extend(_lint_outside(sub, fix))
         else:
             raise AledgerError("not-found",
                                f"no such path: {raw}")
     if inside:
-        items.extend(lint.lint_tree(root, inside))
+        items.extend(lint.fix_tree(root, inside)["lint"] if fix
+                     else lint.lint_tree(root, inside))
     return items
 
 
@@ -114,7 +137,7 @@ def main(argv: list[str] | None = None) -> int:
         raise AledgerError("not-found",
                            "data root does not exist; run "
                            "`aledger init --example` first")
-    items = _collect(root, args.paths)
+    items = _collect(root, args.paths, args.fix)
     counts = lint.summarize(items)
     if args.json:
         print(json.dumps(items, indent=2))

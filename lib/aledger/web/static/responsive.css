@@ -98,6 +98,10 @@
   #primary-nav .nav-btn.active,#header .nav .nav-btn.active{
     background:var(--bg-raised);color:var(--yellow);
     box-shadow:inset 3px 0 0 var(--yellow)}
+  /* Dropdown has room: glyph + full text label again
+     (undoes layout.css narrow icon mode). */
+  .nav-label{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal}
+  .nav-glyph{margin-right:9px}
 }
 
 /* ---- Phone ---- */
@@ -273,9 +277,7 @@
 
 /* ---- Motion + print ---- */
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{transition:none!important;
-    animation:none!important;scroll-behavior:auto!important}
-}
+  *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media print{
   #header,.time-period-bar,#time-period-bar,#sidebar,#detail,
   #footer,#primary-nav,.menu-toggle,#nav-toggle,.panel-toggles,
@@ -284,13 +286,11 @@
   .print-hide{display:none!important}
   html{font-size:11pt!important}
   :root.theme-bg body{background-image:none!important}
-  html,body{overflow:visible;background:#fff;color:#000;
-    font-size:1rem}
+  html,body{overflow:visible;background:#fff;color:#000;font-size:1rem}
   #app{display:block;height:auto}
   #main{display:block}
   #content{overflow:visible;padding:0;box-shadow:none}
-  .widget,.card,.table-wrap,.cal-day{box-shadow:none;
-    background:#fff}
+  .widget,.card,.table-wrap,.cal-day{box-shadow:none;background:#fff}
   .table-wrap{overflow:visible;max-height:none}
   .table-wrap table{min-width:0}
   th{position:static;background:#eee;color:#000}

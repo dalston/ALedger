@@ -1,7 +1,7 @@
 """web.degraded — "ignore errors and continue" session flag.
 
 When the journal does not parse, the HTML error page offers
-Open Journal Editor / Ignore errors and continue. Ignore sets
+Open Files Editor / Ignore errors and continue. Ignore sets
 a SESSION cookie (no Max-Age/Expires: dies with the browser
 session, cleared on logout, never persisted across logins).
 While set, journal-dependent pages/APIs render a degraded
@@ -13,6 +13,7 @@ regardless of journal state.
 from __future__ import annotations
 
 from .html import esc
+from .nav import nav_html
 
 __all__ = ["IGNORE_COOKIE", "ignore_errors", "set_cookie",
            "clear_cookie", "banner_html", "degraded_html",
@@ -44,8 +45,8 @@ def banner_html() -> str:
     return ('<div class="degraded-banner" role="alert">'
             "<strong>Degraded:</strong> journal errors are being "
             "ignored for this session; figures may be missing. "
-            '<a href="/journal">Fix now in Journal Editor</a> · '
-            '<form method="post" action="/journal/revoke" '
+            '<a href="/files">Fix now in Files Editor</a> · '
+            '<form method="post" action="/files/revoke" '
             'class="degraded-revoke">'
             '<button type="submit">Revoke ignore</button>'
             "</form></div>")
@@ -63,15 +64,7 @@ def degraded_html(code: str, message: str, hint: str) -> bytes:
         f'<link rel="stylesheet" href="/static/{n}.css">'
         for n in ("themes", "layout", "components",
                   "responsive", "journal"))
-    nav = "".join(
-        f'<a class="nav-btn" href="{p}">{label}</a>'
-        for label, p in (
-            ("Dashboards", "/"), ("Budget", "/budget"),
-            ("Burn-down", "/burndown"),
-            ("Transactions", "/transactions"),
-            ("Calendar", "/calendar"),
-            ("Workflows", "/workflows"), ("Rules", "/rules"),
-            ("Import", "/import"), ("Journal", "/journal")))
+    nav = nav_html()
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -88,6 +81,6 @@ def degraded_html(code: str, message: str, hint: str) -> bytes:
 <p>This page needs the journal, which does not parse yet.
 Nothing was changed. Fix the reported line in the editor,
 then revoke the ignore flag.</p>
-<p><a href="/journal">Open Journal Editor</a> ·
+<p><a href="/files">Open Files Editor</a> ·
 <a href="/api/health">Health check</a></p>
 </section></main></div></body></html>""".encode()

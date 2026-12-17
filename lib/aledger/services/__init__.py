@@ -10,6 +10,8 @@ Public API (lazy, import submodules directly in new code):
   classify       uncategorized queue/apply/learned rule
   recategorize   bulk plan/apply/hash-only history
   import_files   org import/ listing/reading/archive/restore
+  files          confined editor file access (tree/read/write)
+  lint           shared lint engine + quickfix (editor/CLI)
 Depends on: core, journal, rules, categorize, entry (tags only).
 Depended on by: cli, tui, web, mcp. Never imports an interface.
 Invariants: module target 120-250 lines, hard cap 300; Decimal
@@ -19,7 +21,7 @@ from __future__ import annotations
 
 __all__ = ["journal_store", "accounts", "filtering",
            "filtered_views", "classify", "recategorize",
-           "import_files"]
+           "import_files", "files", "lint"]
 
 
 def __getattr__(name: str):

@@ -34,6 +34,7 @@ PASSTHROUGH: dict[str, tuple[str, tuple[str, ...]]] = {
     "mcp-server": ("aledger.mcp.server", ()),
     "bank": ("aledger.bank.cli", ()),
     "receipt": ("aledger.receipts.cli", ()),
+    "lint": ("aledger.lint_cmd", ()),
 }
 for _h in ("reconcile", "dedupe", "overlap", "merge", "preprocess",
            "latest", "journal-diff", "rules-diff", "ofx"):

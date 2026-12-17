@@ -77,6 +77,10 @@ ERROR_CODES: dict[str, tuple[str, int]] = {
     "io-error": ("check the path exists and is writable; if a "
                  "container wrote it as another user, fix ownership: "
                  "`sudo chown -R $(id -u):$(id -g) $ALEDGER_DATA`", 1),
+    "bad-path": ("use a path inside $ALEDGER_DATA", 1),
+    "locked-file": ("secret files are never editor-opened", 1),
+    "binary-file": ("only text files are editable", 1),
+    "file-too-large": ("split it or edit outside ALedger", 1),
     "no-tty": ("use the headless flag (--list / --print / --dry-run)", 1),
     "no-curses": ("use the headless flag (--list / --print / --dry-run)", 1),
     "broken-install": ("run `git fetch origin && git checkout "

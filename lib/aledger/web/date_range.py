@@ -1,4 +1,5 @@
-"""web.date_range — effective period-bar range from query state.
+"""web.date_range — period presets + effective range from
+query state (period_range/shift_period live here too).
 
 Purpose: one resolution rule for every parity view. The
   editable range field submits ?range=<fuzzy text> alongside

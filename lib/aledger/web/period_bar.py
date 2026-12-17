@@ -44,14 +44,9 @@ def _range_control(data: dict, path: str) -> str:
               _hidden("end", data.get("end") or "")]
     if data.get("uncategorized_only"):
         hidden.append(_hidden("uncategorized", "1"))
-    if data.get("search"):
-        hidden.append(_hidden("search", data["search"]))
-    if data.get("sort") and data["sort"] != "date":
-        hidden.append(_hidden("sort", data["sort"]))
-    accounts = data.get("account_filters") or (
-        [data["account_filter"]] if data.get("account_filter")
-        else [])
-    hidden += [_hidden("account", a) for a in accounts]
+    # search/sort/account are NOT rendered hidden: date-range.js
+    # syncs them from the live URL on submit (search updates the
+    # URL as you type), so they compose without stale copies.
     return f"""<span class="tp-range">
 <button class="tp-range-btn" id="tp-range" type="button"
  title="Edit date range (Alt+D) — {_HINT}"

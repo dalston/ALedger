@@ -1,0 +1,46 @@
+/* Transaction-line action icons + hovertext tooltip.
+   Icons are discoverable: subtle at rest, full strength on
+   row hover / focus-within / button hover+focus. No border
+   lines; 44px touch targets; no layout shift (fixed size). */
+.icon-btn{display:inline-flex;align-items:center;
+ justify-content:center;width:44px;height:44px;min-width:44px;
+ padding:0;border:0;border-radius:10px;background:transparent;
+ color:var(--fg);opacity:.62;cursor:pointer;vertical-align:middle}
+.icon-btn .action-icon{width:20px;height:20px;pointer-events:none}
+tr:hover .icon-btn,.mini-txn:hover .icon-btn,
+tr:focus-within .icon-btn,.mini-txn:focus-within .icon-btn,
+.rules-row:hover .icon-btn{opacity:1}
+.icon-btn:hover{opacity:1;background:var(--bg-hover);
+ box-shadow:0 2px 8px var(--shadow,rgba(0,0,0,.25))}
+.icon-btn:focus-visible{opacity:1;outline:none;
+ box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--blue)}
+.icon-btn:disabled{opacity:.28;cursor:default;box-shadow:none}
+.icon-btn[data-action="delete"]:hover,
+.icon-btn[data-action="delete"]:focus-visible{color:var(--red,#e06c75)}
+.txn-actions{display:inline-flex;gap:2px;white-space:nowrap}
+.mini-txn{display:flex;align-items:center;gap:.6em}
+.mini-txn .txn-actions{margin-left:auto}
+/* Hovertext: one fixed tooltip (txn-actions.js positions it,
+   clamped to the viewport; shown on hover AND keyboard focus). */
+#action-tip{position:fixed;z-index:200;pointer-events:none;
+ max-width:min(320px,90vw);padding:.45em .7em;border-radius:8px;
+ background:var(--bg-raised);color:var(--fg);
+ box-shadow:0 6px 20px var(--shadow,rgba(0,0,0,.35));
+ font-size:.92em;line-height:1.35;opacity:0;transition:opacity .12s}
+#action-tip.show{opacity:1}
+@media (prefers-reduced-motion:reduce){#action-tip{transition:none}}
+/* Delete confirmation dialog (Cancel default-focused). */
+#delete-dialog{border:0;border-radius:14px;padding:1.2em 1.4em;
+ max-width:min(480px,92vw);background:var(--bg-surface);
+ color:var(--fg);box-shadow:0 18px 50px var(--shadow,rgba(0,0,0,.45))}
+#delete-dialog::backdrop{background:rgba(0,0,0,.45)}
+#delete-dialog h3{margin:.1em 0 .5em}
+#delete-dialog .delete-what{margin:.4em 0 1em;overflow-wrap:anywhere}
+#delete-dialog .delete-btns{display:flex;gap:.7em;
+ justify-content:flex-end;flex-wrap:wrap}
+#delete-dialog button{min-height:44px;padding:.5em 1.1em;
+ border:0;border-radius:10px;cursor:pointer;
+ background:var(--bg-raised);color:var(--fg)}
+#delete-dialog button:focus-visible{outline:none;
+ box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--blue)}
+#delete-dialog .btn-danger{background:var(--red,#c0392b);color:#fff}

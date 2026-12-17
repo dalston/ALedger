@@ -92,7 +92,7 @@ bin/aledger org create <id> [--name N] [--description T] | list [--all] | show <
 bin/aledger categorize DESC [--ai]    # rules/keyword; --ai = AI proposal only (also rules suggest, import --ai-suggest, classify TUI i)
 bin/aledger accounts [--list]       # account-tree TUI (legacy: categories); --rename/--merge OLD NEW --yes (headless)
 bin/aledger calendar [--print [YYYY-MM]] [--day YYYY-MM-DD]  # month-view TUI
-bin/aledger classify [--list]         # uncategorized queue TUI; --apply N --account ACCT [--learn] --yes
+bin/aledger classify [--list]         # uncategorized queue TUI; Delete prompted, Alt+Shift+Delete bypass, u undo; --apply N --account ACCT [--learn] --yes
 bin/aledger forecast [--months 3] [--json]
 bin/aledger budget rollover --from 2026-06 --to 2026-07
 bin/aledger recategorize [--yes] [--all] [--learn] [--json]  # dry-run default

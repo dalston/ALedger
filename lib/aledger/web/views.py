@@ -16,6 +16,7 @@ from .shell import esc, page_qs, render_page
 from .import_page import render_import_content
 from .rules_page import render_rules_content
 from ..services.filtering import is_uncategorized_account
+from .txn_actions import txn_actions_html
 from .views_extra import (calendar_view, transactions_view,
                           workflows_view)
 
@@ -120,17 +121,9 @@ def _txn_rows(data, txns, can_write):
         postings = "<br>".join(posting_html(p)
                                for p in t["postings"])
         tags = "".join(f'<span class="tag">{esc(x)}</span>' for x in t["tags"])
-        actions = ""
-        if can_write:
-            actions = (
-                f'<span class="txn-actions" data-index="{t["index"]}" '
-                f'data-description="{esc(t["description"])}" '
-                f'data-account="{esc(t["account"])}" '
-                f'data-date="{esc(t["date"])}">'
-                f'<button type="button" data-action="edit">Edit</button>'
-                f'<button type="button" data-action="tag">Tag</button>'
-                f'<button type="button" data-action="delete">'
-                f'Delete</button></span>')
+        # Icon actions (hovertext = action + shortcut);
+        # viewer sees none, Read-Only disables (app.js).
+        actions = txn_actions_html(t) if can_write else ""
         rows.append(
             f'<tr tabindex="0" aria-selected="false" '
             f'data-index="{t["index"]}" '

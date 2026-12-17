@@ -85,6 +85,20 @@ Alt+,) returns to the previous tab</span></div>
 Rules rows and Import Include); Ctrl-click toggles, Shift-click
 selects a range. Checkboxes appear on hover, when selected, or
 while anything is selected</span></div></div>
+<div class="help-section"><h4>Transaction Actions</h4>
+<div class="help-row"><span class="help-key">Icons</span>
+<span>Row actions are icons; hover or focus shows the action
+and its shortcut (Edit ✎ · Tag · Delete · AI Suggestion ✦)</span></div>
+<div class="help-row"><span class="help-key"><kbd>E</kbd> /
+<kbd>T</kbd> / <kbd>I</kbd></span>
+<span>Edit / Tag / AI Suggestion for the highlighted
+transaction (edit mode; I where an AI action exists)</span></div>
+<div class="help-row"><span class="help-key"><kbd>Delete</kbd></span>
+<span>Delete highlighted transaction — always prompted,
+Cancel is the safe default, Esc cancels</span></div>
+<div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>Delete</kbd></span>
+<span>Delete immediately with NO prompt (still undoable:
+Undo last entry)</span></div></div>
 <div class="help-section"><h4>Views</h4>
 <div class="help-row"><span class="help-key"><kbd>1</kbd>–<kbd>9</kbd>
 </span><span>Dashboards / Budget / Burn-down / Transactions /

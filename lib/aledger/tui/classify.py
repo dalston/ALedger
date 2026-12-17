@@ -1,23 +1,8 @@
-"""tui.classify — `aledger classify`: work the uncategorized queue.
-
-  aledger classify                          # interactive queue (curses)
-  aledger classify --list                   # headless: queue + suggestions
-  aledger classify --dry-run                # same as --list, no writes
-  aledger classify --apply N --account ACCT [--learn] --yes
-
-Queue = single-counter expenses:uncategorized transactions, each
-with a rules -> learned -> keyword suggestion. Accepting writes
-text-level (backup + atomic + re-parse). Learned rules only with
---learn or confirmed `l` — never silently.
-
-Keys: j/k move · Space toggle selection (multi-select; A accepts
-all selected suggestions after confirm) · a accept suggestion ·
-e edit account · l accept + learn rule · i AI proposal (Ollama, only when pressed; a/Enter
-accept · e edit · l accept+learn · Esc reject, never auto-applied;
-learned rule offered, never forced) · s skip · q quit · ? help.
-AI proposals cache per description; Ollama failure shows one coded
-status line and the queue keeps working.
-"""
+"""tui.classify — `aledger classify`: uncategorized queue.
+Headless: --list/--dry-run, --apply N --account ACCT [--learn] --yes.
+Keys: j/k · Space select · A accept selected · a/e/l/i/s ·
+Delete prompted (Alt+Shift+Delete bypass) · u undo · q · ? legend.
+Writes are backup+atomic+re-parse; learned rules never silent."""
 from __future__ import annotations
 
 from ..cli_helpers import organization_arg
@@ -29,29 +14,26 @@ from ..core.errors import (AledgerError, extract_verbose, guard,
                            is_verbose, set_verbose)
 from ..org import require_writable, resolve_organization
 from ..rules import DEFAULT_ACCOUNT
-from . import common, queue
+from . import classify_actions, common, queue
 
 __all__ = ["main"]
 
 HELP = ("j/k move · Space select · A accept selected · a accept · "
-        "e edit · l accept + learn · i AI proposal · s skip · q quit · ? help")
+        "e edit · l learn · i AI proposal · s skip · Del delete · "
+        "u undo · q quit · ? help")
 AI_HELP = ("AI proposal · a/Enter accept · e edit · "
            "l accept + learn · Esc reject")
 
 
 def ai_proposal_line(suggestion) -> str:
-    """Status-line text for a pending AI proposal (source +
-    confidence + new/cached flags + rationale)."""
     from ..ai.suggest import format_suggestion
     return f"AI proposal: {format_suggestion(suggestion)}"
 
 
 def request_ai_suggestion(description: str, organization: str,
                           cache, client=None, candidates=None):
-    """Ask local Ollama for a proposal for one description.
-    TTY-free (tests inject a fake client); raises SuggestError with
-    a stable code when Ollama is unreachable / the model is missing.
-    Writes nothing — accepting is the screen's explicit confirm."""
+    """Ollama proposal (TTY-free, fake-client testable); writes
+    nothing — accepting is the screen's explicit confirm."""
     from ..ai.suggest import default_candidates, suggest_category
     return suggest_category(
         description, candidates or default_candidates(organization),
@@ -154,8 +136,19 @@ def _screen(stdscr, organization: str) -> int:
                     message = "cancelled"
                     continue
             from_ai, proposal = account == proposal.suggestion, None
+        elif key == 27 and classify_actions.peek_bypass(stdscr):
+            message = classify_actions.delete_item(
+                stdscr, organization, item, bypass=True)
+            continue
         elif key in (ord("q"), 27):
             return 0
+        elif classify_actions.is_delete_key(key):
+            message = classify_actions.delete_item(
+                stdscr, organization, item)
+            continue
+        elif key == ord("u"):
+            message = classify_actions.undo_delete(organization)
+            continue
         elif key in (ord("j"), curses.KEY_DOWN, ord("s")):
             selected += 1
             continue
@@ -163,7 +156,7 @@ def _screen(stdscr, organization: str) -> int:
             selected -= 1
             continue
         elif key == ord("?"):
-            common.status(stdscr, HELP)
+            common.status(stdscr, classify_actions.ACTION_LEGEND)
             stdscr.getch()
             continue
         elif key == ord("i"):  # explicit request only; proposal, not apply

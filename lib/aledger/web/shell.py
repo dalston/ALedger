@@ -19,11 +19,12 @@ from urllib.parse import urlencode
 from .shell_org import org_picker
 from .shell_panels import HELP_HTML, account_sidebar, entry_panel
 from .shell_settings import GEAR_HTML, settings_panel
+from .txn_actions import mini_txn_rows
 
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "orgcrud1"
+STATIC_VERSION = "txnactions1"
 NAV = (("dashboards", "Dashboards", "/"), ("budget", "Budget", "/budget"),
        ("burndown", "Burn-down", "/burndown"),
        ("transactions", "Transactions", "/transactions"),
@@ -219,11 +220,7 @@ Rename</button></form>
 <section data-detail-panel="chart-txns" hidden>
 <div class="detail-panel"><div class="detail-panel-header">
 Transactions</div><div class="detail-panel-body">
-{''.join(f'<div class="mini-txn"><span>{esc(t["date"])}</span>'
- f'<span>{esc(t["description"])}</span>'
- f'<span class="num">{esc(t["amount"])}</span></div>'
- for t in data['all_transactions'][:20]) or
- '<div class="empty">No transactions</div>'}
+{mini_txn_rows(data['all_transactions'][:20], can_write)}
 </div></div></section>
 <section data-detail-panel="agent" hidden>
 <div id="agent-messages"></div>
@@ -251,6 +248,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <link rel="stylesheet" href="/static/responsive.css?v={v}">
 <link rel="stylesheet" href="/static/accounts.css?v={v}">
 <link rel="stylesheet" href="/static/selection.css?v={v}">
+<link rel="stylesheet" href="/static/actions.css?v={v}">
 <link rel="stylesheet" href="/static/settings.css?v={v}">
 <link rel="stylesheet" href="/static/org-picker.css?v={v}">
 <link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}"><link rel="stylesheet" href="/static/journal.css?v={v}">
@@ -275,7 +273,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <span><kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>A</kbd> clear filters</span>
 <span><kbd>Alt</kbd>+<kbd>[</kbd>/<kbd>]</kbd>/<kbd>|</kbd> panels</span>
 <span><kbd>Alt</kbd>+<kbd>,</kbd> settings</span>
-<span><kbd>Enter</kbd> select</span>
+<span><kbd>E</kbd> edit · <kbd>T</kbd> tag · <kbd>Delete</kbd> delete (prompted)</span>
 <span><kbd>g</kbd><kbd>G</kbd> top/bottom</span>
 <span><kbd>Esc</kbd> clear</span>
 <span><kbd>?</kbd> help</span>
@@ -292,6 +290,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/selection.js?v={v}" defer></script>
 <script src="/static/settings.js?v={v}" defer></script>
 <script src="/static/org-picker.js?v={v}" defer></script>
+<script src="/static/txn-actions.js?v={v}" defer></script>
 <script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>

@@ -123,7 +123,7 @@ def _cmd_check(args) -> int:
 
 
 def _cmd_balance(args) -> int:
-    from .web.util import balances
+    from .services.accounts import balances
     org = _organization(args)
     data = balances(org, getattr(args, "account", "") or "")
     if getattr(args, "json", False):

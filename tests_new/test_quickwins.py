@@ -12,7 +12,8 @@ import json
 import sys
 
 from aledger.budget_cmd import main as budget_main
-from aledger.forecast_cmd import _bold, main as forecast_main
+from aledger.cli_helpers import bold as _bold
+from aledger.forecast_cmd import main as forecast_main
 from aledger.journal import parse_file
 from aledger.recategorize_cmd import main as recategorize_main
 

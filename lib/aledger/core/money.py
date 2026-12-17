@@ -13,7 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
-__all__ = ["Money", "parse_money", "DEFAULT_COMMODITY", "EXPONENTS"]
+__all__ = ["Money", "parse_money", "format_balances",
+           "plain_amount", "DEFAULT_COMMODITY", "EXPONENTS"]
 
 DEFAULT_COMMODITY = "USD"
 # Decimal places per commodity (BTC 8, most fiat 2, JPY 0).
@@ -74,3 +75,17 @@ def parse_money(text: str, commodity: str = DEFAULT_COMMODITY) -> Money:
         return Money(Decimal(cleaned), commodity)
     except (InvalidOperation, ValueError) as exc:
         raise ValueError(f"invalid amount {text!r}") from exc
+
+
+def format_balances(balances: dict[str, Decimal]) -> str:
+    """'USD $1,234.56 · ILS ₪100.00' — one part per commodity,
+    never summed across commodities. Display format (Money style)."""
+    return " · ".join(str(Money(amount, commodity))
+                      for commodity, amount in sorted(balances.items()))
+
+
+def plain_amount(amount: Decimal | None) -> str:
+    """Machine format: plain Decimal string, '' for None.
+    Use for JSON/CSV/API amounts; use Money/format_balances for
+    human display. Naming the two styles is the policy."""
+    return "" if amount is None else str(amount)

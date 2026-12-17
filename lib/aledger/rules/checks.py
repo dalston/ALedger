@@ -1,19 +1,17 @@
 """rules.checks — validation, conflicts, diff for rule edits.
 
 Pure functions over RuleItem-shaped objects (pattern/account/id);
-no file or HTTP knowledge. Category syntax mirrors
-tui.logic.validate_account (duplicated: tui imports rules, so
-rules must not import tui).
+no file or HTTP knowledge. Category syntax is core.accounts
+(the one definition, shared with services.validate_account).
 """
 from __future__ import annotations
 
 import re
 
+from ..core.accounts import is_valid_account
+
 __all__ = ["validate_pattern", "validate_category",
            "find_conflicts", "diff_rules"]
-
-_ACCOUNT_RE = re.compile(
-    r"^[A-Za-z0-9][A-Za-z0-9 _\-]*(:[A-Za-z0-9][A-Za-z0-9 _\-]*)*$")
 
 
 def validate_pattern(pattern) -> str | None:
@@ -40,7 +38,7 @@ def validate_category(account) -> str | None:
     """Error or None (colon-path account syntax)."""
     if not isinstance(account, str) or not account.strip():
         return "category is required"
-    if not _ACCOUNT_RE.match(account.strip()):
+    if not is_valid_account(account.strip()):
         return ("invalid category (use colon-separated segments, "
                 "e.g. expenses:food:grocery)")
     return None

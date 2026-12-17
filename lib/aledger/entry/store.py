@@ -17,7 +17,7 @@ from ..core.atomic import atomic_write
 from ..core.errors import AledgerError
 from ..journal import JournalError, parse_file, parse_journal
 from ..org import is_archived
-from ..tui.logic import load_journal
+from ..services.journal_store import load_journal
 from .journal_text import block_bounds, comment_tags
 from .undo import push_undo
 

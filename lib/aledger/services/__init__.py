@@ -1,0 +1,29 @@
+"""services — shared back-end libraries for CLI/TUI/Web/API.
+
+Purpose: one canonical implementation per domain concern; every
+  interface is a thin adapter over these modules.
+Public API (lazy, import submodules directly in new code):
+  journal_store  load/backup/validate/counter-account/blocks
+  accounts       rename/merge/tree/balances
+  filtering      account/search/uncategorized predicates + compose
+  filtered_views dashboard/budget/calendar filtered computations
+  classify       uncategorized queue/apply/learned rule
+  recategorize   bulk plan/apply/hash-only history
+Depends on: core, journal, rules, categorize, entry (tags only).
+Depended on by: cli, tui, web, mcp. Never imports an interface.
+Invariants: module target 120-250 lines, hard cap 300; Decimal
+  money; per-commodity; backup -> atomic -> re-parse on writes.
+"""
+from __future__ import annotations
+
+__all__ = ["journal_store", "accounts", "filtering",
+           "filtered_views", "classify", "recategorize"]
+
+
+def __getattr__(name: str):
+    """Lazy submodule access: `services.accounts` without importing
+    the whole layer (keeps context + startup small, avoids cycles)."""
+    if name in __all__:
+        from importlib import import_module
+        return import_module(f".{name}", __name__)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

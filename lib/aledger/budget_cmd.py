@@ -27,6 +27,7 @@ import json
 import os
 import shutil
 import sys
+from .cli_helpers import bold
 from datetime import date
 
 from .budget import (PERIODS, budget_from_actuals, recommend_period,
@@ -50,11 +51,6 @@ def _organization(args) -> str:
     return resolve_organization(args)
 
 
-def _bold(text: str) -> str:
-    """Bold when colour is allowed: TTY stdout and NO_COLOR unset."""
-    if sys.stdout.isatty() and "NO_COLOR" not in os.environ:
-        return f"\033[1m{text}\033[0m"
-    return text
 
 
 def _cmd_init(args) -> int:
@@ -148,7 +144,7 @@ def _cmd_rollover(args) -> int:
         print(json.dumps(result, indent=2))
         return 0
     verb = "would copy" if args.dry_run else "copied"
-    print(_bold(f"Budget rollover {result['from']} -> {result['to']}"))
+    print(bold(f"Budget rollover {result['from']} -> {result['to']}"))
     print(f"{verb} {result['entries']} entries")
     print(f"source: {result['source']}")
     print(f"target: {result['target']}")

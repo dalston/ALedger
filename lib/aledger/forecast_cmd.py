@@ -24,6 +24,7 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 
+from .cli_helpers import bold
 from .core.errors import AledgerError, guard, set_verbose
 from .core.paths import journal_file
 from .forecast import forecast_monthly
@@ -35,11 +36,6 @@ _PREFIX_RE = re.compile(
     r"^[A-Za-z0-9][A-Za-z0-9 _\-]*(:[A-Za-z0-9][A-Za-z0-9 _\-]*)*:?$")
 
 
-def _bold(text: str) -> str:
-    """Bold when colour is allowed: TTY stdout and NO_COLOR unset."""
-    if sys.stdout.isatty() and "NO_COLOR" not in os.environ:
-        return f"\033[1m{text}\033[0m"
-    return text
 
 
 def _window(months: int, today: date) -> set[tuple[int, int]]:
@@ -166,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
                                     sorted(totals.items())},
         }, indent=2))
         return 0
-    print(_bold(f"Forecast — mean of last {args.months} full month(s) "
+    print(bold(f"Forecast — mean of last {args.months} full month(s) "
                 f"for {args.prefix} (as of {today.isoformat()})"))
     if not rows:
         print("No forecast data in that window.")

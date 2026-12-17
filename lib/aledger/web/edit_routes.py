@@ -10,13 +10,13 @@ Recategorize body: {"dry_run": bool (default true), "confirm": bool,
 "all": bool}. Applying requires BOTH "dry_run": false and
 "confirm": true — a bare dry_run:false is a 400, never a write.
 A dry-run preview is read-only, so a viewer may preview but not
-apply. Logic is recategorize_cmd's (plan_changes + its apply /
+apply. Logic is services.recategorize's (plan_changes + its apply /
 correction-history helpers): rules -> learned -> keyword, keyword
 only fills expenses:uncategorized, split transactions untouched,
 backup -> atomic write -> re-parse. Responses carry counts, dates
 and account names only — never descriptions or amounts.
 
-Rename body: {"old": "...", "new": "..."} via tui.logic
+Rename body: {"old": "...", "new": "..."} via services.accounts
 .rename_account (journal postings + rules files, prefix-aware, so
 renaming expenses:food also moves expenses:food:grocery). The
 backup path is not returned (no filesystem paths in responses).
@@ -52,11 +52,14 @@ from ..core.paths import journal_file, organization_root
 from ..entry.journal_text import comment_tags
 from ..journal import parse_file
 from ..org import require_writable
-from ..recategorize_cmd import (_append_history, _apply,
-                               _history_record, plan_changes)
+from ..services.accounts import rename_account
+from ..services.recategorize import (append_history as _append_history,
+                                     apply_changes as _apply,
+                                     history_record as _history_record,
+                                     plan_changes)
 from ..rules import learn_mappings
-from ..tui.logic import (backup_journal, load_journal, load_rules,
-                         rename_account, validate_account)
+from ..services.journal_store import (backup_journal, load_journal,
+                                     load_rules, validate_account)
 
 __all__ = ["handle_edit"]
 

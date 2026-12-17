@@ -25,7 +25,8 @@ from ..core.paths import journal_file
 from ..entry.journal_text import comment_tags
 from ..journal import parse_file
 from ..reports import burndown
-from ..tui.logic import build_tree, flatten_tree, format_balances
+from ..core.money import format_balances
+from ..services.accounts import build_tree, flatten_tree
 from .account_filter import (budget_filtered, calendar_filtered,
     dashboard_filtered,
     parse_account_filters, parse_uncategorized, search_matches,

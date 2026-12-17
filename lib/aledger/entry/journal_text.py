@@ -22,7 +22,7 @@ from decimal import Decimal, InvalidOperation
 from ..core.errors import AledgerError
 from ..core.money import EXPONENTS
 from ..journal import Transaction
-from ..tui.logic import validate_account  # noqa: F401  (re-exported)
+from ..services.journal_store import validate_account  # noqa: F401  (re-exported)
 
 __all__ = ["block_bounds", "split_header", "render_header",
            "comment_tags", "add_tag_to_comment",

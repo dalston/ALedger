@@ -10,20 +10,12 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
+from ..core.dates import parse_month  # noqa: F401  (canonical)
 from . import BudgetLine, parse_budget, write_budget_file
 
 __all__ = ["parse_month", "rollover_budget"]
 
 
-_MONTH_RE = re.compile(r"^(\d{4})-(\d{2})$")
-
-
-def parse_month(text: str) -> tuple[int, int]:
-    """'YYYY-MM' -> (year, month). Raises ValueError on bad input."""
-    m = _MONTH_RE.match(text or "")
-    if not m or not 1 <= int(m.group(2)) <= 12:
-        raise ValueError(f"invalid month {text!r}; use YYYY-MM")
-    return int(m.group(1)), int(m.group(2))
 
 
 def _render_rollover(lines: list[BudgetLine], from_month: str,

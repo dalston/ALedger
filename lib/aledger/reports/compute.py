@@ -18,13 +18,13 @@ Invariants:
 """
 from __future__ import annotations
 
-import calendar
-import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
 from ..budget import BudgetLine
+from ..core.dates import (month_bounds, month_key,  # noqa: F401
+                          parse_month, year_bounds)  # re-exported
 from ..core.money import Money
 from ..journal import Transaction
 
@@ -33,7 +33,6 @@ __all__ = ["AccountRow", "BalanceRow", "MonthSummary", "BurndownRow",
            "build_report", "monthly_summaries", "burndown",
            "budget_monthly_totals"]
 
-_MONTH_RE = re.compile(r"^(\d{4})-(\d{2})$")
 _ZERO = Decimal(0)
 
 
@@ -74,32 +73,6 @@ class BurndownRow:
     budget: Decimal | None         # monthly budget, if known
     pace: Decimal | None           # linear pace: budget*day/days
     remaining: Decimal | None      # budget - cumulative
-
-
-def parse_month(text: str) -> tuple[int, int]:
-    """'YYYY-MM' -> (year, month). Raises ValueError otherwise."""
-    m = _MONTH_RE.match(text or "")
-    if not m:
-        raise ValueError(f"bad month {text!r}; use YYYY-MM")
-    year, month = int(m.group(1)), int(m.group(2))
-    if year < 1 or not 1 <= month <= 12:
-        raise ValueError(f"bad month {text!r}; use YYYY-MM")
-    return year, month
-
-
-def month_key(d: date) -> str:
-    return f"{d.year:04d}-{d.month:02d}"
-
-
-def month_bounds(year: int, month: int) -> tuple[date, date]:
-    last = calendar.monthrange(year, month)[1]
-    return date(year, month, 1), date(year, month, last)
-
-
-def year_bounds(year: int) -> tuple[date, date]:
-    if not 1 <= year <= 9999:
-        raise ValueError(f"bad year {year!r}; use YYYY")
-    return date(year, 1, 1), date(year, 12, 31)
 
 
 def _postings(txn: Transaction) -> list[tuple[str, Money]]:

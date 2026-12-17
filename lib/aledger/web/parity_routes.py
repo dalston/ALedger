@@ -190,8 +190,8 @@ def _categorize(handler, user, organization, data) -> None:
         return
     try:
         from ..org import is_archived
-        from ..tui.logic import counter_account, load_journal
-        from ..tui.queue import apply_classification
+        from ..services.journal_store import counter_account, load_journal
+        from ..services.classify import apply_classification
         if is_archived(organization):
             raise AledgerError("archived", "archived")
         _path, _text, txns = load_journal(organization)

@@ -5,11 +5,23 @@ used by cli.py only. Kept out of cli.py so it stays <=300 lines.
 """
 from __future__ import annotations
 
+import os
+import sys
+
 from .core.config import web_token_source
 from .core.errors import is_verbose, vlog
 from .core.paths import config_file, data_root, journal_file
 
-__all__ = ["NO_JOURNAL_HINT", "migration_offer", "verbose_context"]
+__all__ = ["NO_JOURNAL_HINT", "bold", "migration_offer",
+           "verbose_context"]
+
+
+def bold(text: str) -> str:
+    """Bold when colour is allowed: TTY stdout and NO_COLOR unset.
+    The one CLI colour helper; *_cmd modules import this."""
+    if sys.stdout.isatty() and "NO_COLOR" not in os.environ:
+        return f"\033[1m{text}\033[0m"
+    return text
 
 NO_JOURNAL_HINT = ("Get started with: aledger init --example\n"
                    "  or import a bank CSV: "

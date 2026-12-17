@@ -91,6 +91,10 @@ STATIC_FILES = {
                             "text/css; charset=utf-8"),
     "/static/journal.js": ("journal.js",
                            "text/javascript; charset=utf-8"),
+    "/static/journal-core.js": (
+        "journal-core.js", "text/javascript; charset=utf-8"),
+    "/static/journal-cursor.js": (
+        "journal-cursor.js", "text/javascript; charset=utf-8"),
     "/static/journal-editor.js": (
         "journal-editor.js", "text/javascript; charset=utf-8"),
     "/static/journal-vim.js": (

@@ -41,11 +41,54 @@ aledger web
 | Layout | file tree left + editor + quickfix bottom (same as console) |
 | vim.wasm sourcing | npm `vim-wasm@0.0.13` (Vim licence, ~2 MB), pinned jsDelivr CDN via same-origin proxy `/journal/vim-wasm/*`; vendored copy in `web/static/vim-wasm/` takes precedence (offline); optional `ALEDGER_VIM_WASM_SHA256_<FILE>` pins enforced |
 | Headers | COOP/COEP/CORP on `/journal*` routes only (SharedArrayBuffer) |
-| Fallback | no SharedArrayBuffer / CDN failure / phone: built-in editor, line numbers, highlighting, vim subset (modes, hjkl, dd/yy/p, marks, registers, `:w`), banner states why |
+| Fallback | no SharedArrayBuffer / CDN failure / phone: built-in editor, aligned line numbers (bold current line), square block cursor, highlighting, vim subset (normal/insert/visual `v`/`V`, hjkl, dd/yy/p, marks, registers, `:w`), banner states why |
 | ACL | raw file access = organization owner/editor only; viewer: no nav entry, 403 |
 | Secrets | shown locked in tree, never read/written (see SECURITY.md) |
 | Save | atomic + timestamped `.bak` + re-lint; broken save allowed, errors banner + quickfix refresh |
 | Ignore errors | error page button / session cookie; degraded banner + Revoke; cleared on logout, never persisted |
+
+## Web editor keys, cursor, line numbers
+
+| Item | Behaviour |
+|---|---|
+| Line numbers | gutter/highlight/text share one font-size + integer line-height (`--journal-*` in `journal.css`); each number is a block exactly one line tall, so numbers stay beside their lines at any depth/scroll. vim.wasm: `number` + `cursorline` |
+| Cursor | square block in every mode. Fallback: overlay block (solid normal/visual, outlined insert), native caret hidden. vim.wasm: `guicursor=...:block` in the generated vimrc |
+| Current line | its gutter number is bold (fallback `.cur-line`; vim.wasm `CursorLineNr` bold, no line wash) |
+| Visual | `v` charwise, `V` linewise, `Ctrl+V` block (vim.wasm; fallback maps it to charwise). Fallback operators: `y` yank, `d`/`x` delete, `c` change, `o` swap ends, `Esc`/`v`/`V` exit; registers (`"ay`) work |
+| Focus | vim.wasm reads keys on its hidden input: click the editor (or open a file) and it refocuses. If keys seem dead after clicking tree/toolbar, click the editor once |
+| Global shortcuts | journal page loads no global-shortcut scripts (`keys.js`/`app.js`/`interact.js`); nothing steals keys while the editor is focused |
+
+### Ctrl keys in the browser (vim.wasm + fallback)
+
+vim.wasm **does** support Ctrl: it reads DOM `keydown` events
+(`ctrlKey` included) on its hidden input and forwards them to
+Vim. While the editor is focused, ALedger `preventDefault()`s
+the Ctrl combos Vim uses — without stopping propagation, so
+Vim still receives them and the browser does not act instead:
+
+| Captured (browser action suppressed, Vim gets the key) | Browser action avoided |
+|---|---|
+| `Ctrl+R` redo, `Ctrl+V` visual-block, `Ctrl+D`/`Ctrl+U` half-page, `Ctrl+O`/`Ctrl+I` jump list, `Ctrl+[` Esc | reload, paste, bookmark, view-source, open-file |
+| `Ctrl+A`/`Ctrl+X` increment/decrement, `Ctrl+E`/`Ctrl+Y` scroll, `Ctrl+F`/`Ctrl+B` page, `Ctrl+G`, `Ctrl+H`, `Ctrl+J`, `Ctrl+K`, `Ctrl+L`, `Ctrl+P` completion, `Ctrl+S` save | select-all, cut, find, address bar, print, save-page |
+
+**Cannot be captured** — the browser/OS reserve these before
+(or regardless of) `keydown`; `preventDefault()` has nothing
+to act on. This is a browser limit, not a vim.wasm limit:
+
+| Reserved | Taken by |
+|---|---|
+| `Ctrl+W` (Vim window prefix), `Ctrl+T`, `Ctrl+N`, `+Shift` variants | close tab / new tab / new window (Chrome/Edge/Firefox; exact set varies by browser/OS) |
+| `Ctrl+Tab`, `Ctrl+PageUp/PageDown` | tab switching |
+| `Ctrl+Shift+I/J/C`, `F11`, `F12` | devtools / fullscreen |
+| OS combos (`Alt+Tab`, `Ctrl+Alt+Del`, …) | operating system |
+
+Workarounds for `Ctrl+W` window commands in web Vim: use
+`:wincmd h/l/j/k`, `:split`/`:vsplit`, or click the window.
+(The Keyboard Lock API could trap reserved combos, Chromium
+fullscreen only; deliberately not used — it would also trap
+the way out of the tab.) In the fallback editor the same
+policy applies, plus `Ctrl+R` redo and `Ctrl+D`/`Ctrl+U`
+half-page are implemented there.
 
 ## Shortcuts (console + web vim)
 

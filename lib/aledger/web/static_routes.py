@@ -26,6 +26,10 @@ STATIC_FILES = {
         "selection.css", "text/css; charset=utf-8"),
     "/static/actions.css": (
         "actions.css", "text/css; charset=utf-8"),
+    "/static/calendar.css": (
+        "calendar.css", "text/css; charset=utf-8"),
+    "/static/calendar.js": (
+        "calendar.js", "text/javascript; charset=utf-8"),
     "/static/txn-actions.js": (
         "txn-actions.js", "text/javascript; charset=utf-8"),
     "/static/settings.css": (

@@ -24,7 +24,7 @@ from .txn_actions import mini_txn_rows
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "colors1"
+STATIC_VERSION = "calendar1"
 NAV = (("dashboards", "Dashboards", "/"), ("budget", "Budget", "/budget"),
        ("burndown", "Burn-down", "/burndown"),
        ("transactions", "Transactions", "/transactions"),
@@ -218,8 +218,7 @@ Rename</button></form>
 </div></div></section>
 <section data-detail-panel="stats" hidden>{stats}</section>
 <section data-detail-panel="chart-txns" hidden>
-<div class="detail-panel"><div class="detail-panel-header">
-Transactions</div><div class="detail-panel-body">
+<div class="detail-panel"><div class="detail-panel-header" id="panel-txns-head">Transactions</div><div class="detail-panel-body" id="panel-txns-body">
 {mini_txn_rows(data['all_transactions'][:20], can_write)}
 </div></div></section>
 <section data-detail-panel="agent" hidden>
@@ -248,7 +247,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <link rel="stylesheet" href="/static/responsive.css?v={v}">
 <link rel="stylesheet" href="/static/accounts.css?v={v}">
 <link rel="stylesheet" href="/static/selection.css?v={v}">
-<link rel="stylesheet" href="/static/actions.css?v={v}">
+<link rel="stylesheet" href="/static/actions.css?v={v}"><link rel="stylesheet" href="/static/calendar.css?v={v}">
 <link rel="stylesheet" href="/static/settings.css?v={v}">
 <link rel="stylesheet" href="/static/org-picker.css?v={v}">
 <link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}"><link rel="stylesheet" href="/static/journal.css?v={v}"><link rel="stylesheet" href="/static/account-colors.css?v={v}"><link rel="stylesheet" href="/static/columns.css?v={v}">
@@ -293,7 +292,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/settings.js?v={v}" defer></script>
 <script src="/static/org-picker.js?v={v}" defer></script>
 <script src="/static/txn-actions.js?v={v}" defer></script>
-<script src="/static/interact.js?v={v}" defer></script>
+<script src="/static/calendar.js?v={v}" defer></script><script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>
 <script src="/static/chart-links.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script>

@@ -22,8 +22,8 @@ from ..entry.journal_text import comment_tags
 from ..journal import parse_file
 from ..reports import burndown
 from ..services.accounts import build_tree, flatten_tree
+from ..services.calendar import calendar_for_display
 from ..services.filtered_views import (budget_filtered,
-                                       calendar_filtered,
                                        dashboard_filtered)
 from ..services.filtering import (parse_account_filters,
                                   parse_uncategorized, search_matches,
@@ -243,12 +243,12 @@ def build_page_data(organization: str, qs: dict) -> dict:
         workflows = list_workflows()
     except Exception:
         workflows = []
-    try:
-        calendar_data = calendar_filtered(
-            indexed, month, filters, search, uncat_only)
+    try:  # <8d columns / >=8d grid / month fallback
+        calendar_data = calendar_for_display(
+            indexed, month, begin, end, bool(qs.get("month")),
+            filters, search, uncat_only)
     except Exception:
-        calendar_data = {"month": month, "days": [], "totals": {},
-                         "transaction_count": 0}
+        calendar_data = {"month": month, "days": [], "totals": {}, "transaction_count": 0, "layout": "grid", "weekdays": (0, 1, 2, 3, 4)}
     # Recent/detail lists: account + search filtered, but not
     # period-bound — "recent" means latest matching, any date.
     recent = sorted(

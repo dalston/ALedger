@@ -73,20 +73,33 @@ def txn_actions_html(t: dict) -> str:
 
 
 def mini_txn_rows(txns, can_write: bool) -> str:
-    """Right-panel Transactions tab rows (same icon actions)."""
+    """Right-panel Transactions tab rows (same icon actions).
+
+    Two-row layout (actions.css): description + amount on the
+    first row, date/account chip + the 44px icon row on the
+    second, so three touch targets never crowd the text in
+    the narrow panel. The account chip carries data-account
+    so account colours match every other view. Viewer
+    (can_write False) sees no mutating icons at all."""
     if not txns:
         return '<div class="empty">No transactions</div>'
     rows = []
     for t in txns:
         actions = txn_actions_html(t) if can_write else ""
+        account = t.get("account") or ""
+        chip = (f'<span class="mini-acct" '
+                f'data-account="{esc(account)}">'
+                f'{esc(account)}</span>' if account else "")
         rows.append(
             f'<div class="mini-txn" tabindex="0" '
             f'data-index="{t["index"]}" '
             f'data-date="{esc(t["date"])}" '
             f'data-description="{esc(t["description"])}" '
             f'data-amount="{esc(t.get("amount") or "")}">'
-            f'<span>{esc(t["date"])}</span>'
-            f'<span>{esc(t["description"])}</span>'
-            f'<span class="num">{esc(t.get("amount") or "")}</span>'
-            f'{actions}</div>')
+            f'<span class="mini-desc">{esc(t["description"])}</span>'
+            f'<span class="num mini-amount">'
+            f'{esc(t.get("amount") or "")}</span>'
+            f'<span class="mini-meta">'
+            f'<span class="mini-date">{esc(t["date"])}</span>'
+            f'{chip}</span>{actions}</div>')
     return "".join(rows)

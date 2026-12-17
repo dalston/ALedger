@@ -18,8 +18,6 @@ tr:focus-within .icon-btn,.mini-txn:focus-within .icon-btn,
 .icon-btn[data-action="delete"]:hover,
 .icon-btn[data-action="delete"]:focus-visible{color:var(--red,#e06c75)}
 .txn-actions{display:inline-flex;gap:2px;white-space:nowrap}
-.mini-txn{display:flex;align-items:center;gap:.6em}
-.mini-txn .txn-actions{margin-left:auto}
 /* Hovertext: one fixed tooltip (txn-actions.js positions it,
    clamped to the viewport; shown on hover AND keyboard focus). */
 #action-tip{position:fixed;z-index:200;pointer-events:none;
@@ -44,3 +42,37 @@ tr:focus-within .icon-btn,.mini-txn:focus-within .icon-btn,
 #delete-dialog button:focus-visible{outline:none;
  box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--blue)}
 #delete-dialog .btn-danger{background:var(--red,#c0392b);color:#fff}
+/* Right-panel Transactions rows: two-row layout so the three
+   44px icon targets never crowd the text in the narrow panel.
+   Row 1: description (wraps to 2 lines) + amount right.
+   Row 2: date + account chip left, icon row right-aligned.
+   Glyph 20px centred in a 44x44 target, 4px gaps, subtle at
+   rest (opacity .62), full on row hover/focus-within/button
+   hover+focus (rules above); no layout shift, no borders. */
+.mini-txn{display:grid;align-items:center;column-gap:.6em;
+ grid-template-columns:minmax(0,1fr) auto;
+ grid-template-areas:"desc amount" "meta actions";
+ padding:6px 7px;border-radius:var(--radius);font-size:.92rem}
+.mini-txn:nth-child(even){background:rgba(127,127,127,.07)}
+.mini-txn:hover{background:var(--bg-hover)}
+.mini-txn:focus-visible{outline:none;box-shadow:var(--ring)}
+.mini-txn.selected{background:var(--bg-selected);
+ box-shadow:inset 3px 0 0 var(--blue)}
+.mini-desc{grid-area:desc;min-width:0;overflow-wrap:anywhere;
+ display:-webkit-box;-webkit-line-clamp:2;
+ -webkit-box-orient:vertical;overflow:hidden}
+.mini-amount{grid-area:amount;text-align:right;flex:none;
+ font-weight:600}
+.mini-meta{grid-area:meta;display:flex;align-items:center;
+ gap:.5em;min-width:0;color:var(--fg-dim);font-size:.85em}
+.mini-date{flex:none;font-variant-numeric:tabular-nums}
+.mini-acct{min-width:0;overflow:hidden;text-overflow:ellipsis;
+ white-space:nowrap;border-radius:999px;padding:.05em .55em;
+ background:var(--acct-bg,transparent);
+ color:var(--acct-fg,var(--fg-muted))}
+.mini-txn .txn-actions{grid-area:actions;display:inline-flex;
+ gap:4px;justify-self:end;margin-left:0}
+.mini-txn .icon-btn{width:44px;height:44px;min-width:44px;
+ min-height:44px;border-radius:12px}
+@media print{.mini-txn .txn-actions{display:none}
+ .mini-acct{background:transparent;color:inherit;padding:0}}

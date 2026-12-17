@@ -10,9 +10,8 @@ Invariants: Decimal money; per-commodity, never summed across
 """
 from __future__ import annotations
 
-import calendar as _cal
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 from ..budget import show_budget
@@ -29,53 +28,13 @@ from ..services.filtering import (parse_account_filters,
                                   parse_uncategorized, search_matches,
                                   txn_is_uncategorized, txn_matches)
 from .dashboard_data import build_dashboard_data
+from .date_range import (period_range, resolve_date_range,
+                         shift_period as _shift)
 
 __all__ = ["build_page_data", "period_range", "PERIODS"]
 
 PERIODS = ("day", "week", "month", "quarter", "year", "all")
 PAGE_SIZE = 100  # original POC page size
-
-def _parse_date(text: str | None) -> date | None:
-    if not text: return None
-    try: return date.fromisoformat(text.strip())
-    except ValueError: return None
-
-def period_range(period: str, anchor: date,
-                 begin: str | None = None,
-                 end: str | None = None) -> tuple[date | None, date | None]:
-    """(begin, end) for a POC time-period selection. Explicit
-    begin/end win; `anchor` is the latest journal date (or
-    today), so example/historical journals show their data."""
-    lo, hi = _parse_date(begin), _parse_date(end)
-    if lo or hi: return lo, hi
-    if period == "day": return anchor, anchor
-    if period == "week":
-        monday = anchor - timedelta(days=anchor.weekday())
-        return monday, monday + timedelta(days=6)  # noqa
-    if period == "month":
-        last = _cal.monthrange(anchor.year, anchor.month)[1]
-        return (date(anchor.year, anchor.month, 1),
-                date(anchor.year, anchor.month, last))
-    if period == "quarter":
-        first = 3 * ((anchor.month - 1) // 3) + 1
-        last_m = first + 2
-        last = _cal.monthrange(anchor.year, last_m)[1]
-        return (date(anchor.year, first, 1),
-                date(anchor.year, last_m, last))
-    if period == "year": return (date(anchor.year, 1, 1),
-                                  date(anchor.year, 12, 31))
-    return None, None  # all
-
-def _shift(period: str, anchor: date, steps: int) -> date:
-    if period == "day": return anchor + timedelta(days=steps)
-    if period == "week": return anchor + timedelta(weeks=steps)
-    if period == "year":
-        return anchor.replace(year=anchor.year + steps)
-    months = steps * (3 if period == "quarter" else 1)
-    total = anchor.year * 12 + anchor.month - 1 + months
-    year, month = divmod(total, 12)
-    day = min(anchor.day, _cal.monthrange(year, month + 1)[1])
-    return date(year, month + 1, day)
 
 def _txn_dict(index: int, txn) -> dict:
     postings = []
@@ -143,8 +102,14 @@ def build_page_data(organization: str, qs: dict) -> dict:
     offset = max(-120, min(offset, 120))
     shifted = _shift(period, anchor, offset) \
         if period != "all" else anchor
-    begin, end = period_range(period, shifted,
-                              qs.get("begin"), qs.get("end"))
+    # Effective range: ?range=<fuzzy> (period-bar field) wins,
+    # then explicit begin/end, then the period/offset preset.
+    # Invalid fuzzy text keeps the previous range + error.
+    resolved = resolve_date_range(
+        qs, period_range(period, shifted))
+    begin, end = resolved["begin"], resolved["end"]
+    if resolved["range_custom"] and begin is None and end is None:
+        period, offset = "all", 0  # links keep All Time
     # Account sidebar tree (ancestor rollups, per commodity).
     account_rows = [{
         "name": node.name, "depth": depth,
@@ -261,11 +226,13 @@ def build_page_data(organization: str, qs: dict) -> dict:
         "period": period, "offset": offset,
         "begin": begin.isoformat() if begin else "",
         "end": end.isoformat() if end else "",
-        "begin_input": qs.get("begin") or "",
-        "end_input": qs.get("end") or "", "month_input":
+        "begin_input": resolved["begin_input"],
+        "end_input": resolved["end_input"], "month_input":
         qs.get("month") or "",
-        "period_label": ("All Time" if begin is None else
-                         f"{begin.isoformat()} – {end.isoformat()}"),
+        "range_input": resolved["range_input"],
+        "range_error": resolved["range_error"],
+        "range_custom": resolved["range_custom"],
+        "period_label": resolved["period_label"],
         "account_rows": account_rows, "accounts": accounts,
         "account_filters": filters, "search": search_raw,
         "search_error": search_error,

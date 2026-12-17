@@ -16,6 +16,7 @@ from .html import esc  # noqa: F401  (canonical)
 import html
 from urllib.parse import urlencode
 
+from .period_bar import period_bar
 from .shell_org import org_picker
 from .shell_panels import HELP_HTML, account_sidebar, entry_panel
 from .shell_settings import GEAR_HTML, settings_panel
@@ -24,7 +25,7 @@ from .txn_actions import mini_txn_rows
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "colors1"
+STATIC_VERSION = "daterange1"
 NAV = (("dashboards", "Dashboards", "/"), ("budget", "Budget", "/budget"),
        ("burndown", "Burn-down", "/burndown"),
        ("transactions", "Transactions", "/transactions"),
@@ -107,61 +108,8 @@ def _header(data: dict, active: str,
 
 
 def _period_bar(data: dict, active: str, can_write: bool) -> str:
-    path = dict((k, p) for k, _l, p in NAV)[active]
-    periods = "".join(f'<button type="button" data-period="{p}">{p}</button>'
-        for p in ("day", "week", "month", "quarter", "year", "all"))
-    edit = ('<button class="edit-mode-btn" id="edit-mode-btn" '
-            'type="button" title="Toggle edit mode">Read-Only</button>'
-            if can_write else
-            '<span class="badge read-only-badge" '
-            'title="Viewer role">Read-Only</span>')
-    # Transactions only: Uncategorized-only toggle BUTTON (not a
-    # checkbox), immediately right of Read-Only, font -/+ after
-    # it. Default off; ?uncategorized=1; "u" toggles (JS). The
-    # badge counts uncategorized in period+accounts+search.
-    uncat = ""
-    if active == "transactions":
-        on = bool(data.get("uncategorized_only"))
-        n = data.get("uncategorized_count", 0)
-        uncat = (
-            '<button class="uncat-toggle" '
-            'id="uncategorized-toggle" type="button" '
-            f'aria-pressed="{"true" if on else "false"}" '
-            'title="Show only uncategorized transactions (u)">'
-            'Uncategorized only '
-            f'<span class="uncat-count" id="uncategorized-count" '
-            f'data-count="{n}">{n}</span></button>')
-    return f"""<div id="time-period-bar" class="time-period-bar">
-<span class="panel-toggles">
-<button id="accounts-toggle" type="button" aria-expanded="false"
- aria-controls="sidebar">Accounts</button>
-<button id="detail-toggle" type="button" aria-expanded="false"
- aria-controls="detail">Details</button></span>
-<span class="tp-nav"><a class="tp-btn" title="Previous period (Shift+←)"
- href="{path}{_qs(data, offset=data['offset'] - 1)}">◀</a></span>
-<span class="tp-period-wrap">
-<button class="tp-label" id="tp-label" type="button"
- title="Click to change period">{esc(data['period'])}</button>
-<span class="tp-period-select" id="tp-period-select">{periods}</span>
-</span>
-<span class="tp-range" id="tp-range">{esc(data['period_label'])}</span>
-<form class="tp-date-group" method="get" action="{path}">
-<input type="hidden" name="organization" value="{esc(data['organization'])}">
-<input type="hidden" name="period" value="{esc(data['period'])}">{'<input type="hidden" name="uncategorized" value="1">' if data.get("uncategorized_only") else ""}
-<input class="tp-date-input" type="text" name="begin"
- placeholder="YYYY-MM-DD" title="Begin date" autocomplete="off"
- value="{esc(data['begin'])}">
-<span>–</span>
-<input class="tp-date-input" type="text" name="end"
- placeholder="YYYY-MM-DD" title="End date" autocomplete="off"
- value="{esc(data['end'])}">
-<button class="tp-btn" type="submit">Go</button></form>
-<span class="tp-nav">
-<a class="tp-btn" title="Next period (Shift+→)"
- href="{path}{_qs(data, offset=data['offset'] + 1)}">▶</a></span>
-<button class="tp-btn" id="entry-open" type="button"
- title="Quick Entry (n)">+ Entry</button>
-{edit}{uncat}{_FONT_CONTROLS}{GEAR_HTML}</div>"""
+    return period_bar(data, active, can_write, NAV, _qs,
+                      _FONT_CONTROLS, GEAR_HTML)
 
 
 def _detail(data: dict, can_write: bool) -> str:
@@ -251,7 +199,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <link rel="stylesheet" href="/static/actions.css?v={v}">
 <link rel="stylesheet" href="/static/settings.css?v={v}">
 <link rel="stylesheet" href="/static/org-picker.css?v={v}">
-<link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}"><link rel="stylesheet" href="/static/journal.css?v={v}"><link rel="stylesheet" href="/static/account-colors.css?v={v}"><link rel="stylesheet" href="/static/columns.css?v={v}">
+<link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}"><link rel="stylesheet" href="/static/journal.css?v={v}"><link rel="stylesheet" href="/static/account-colors.css?v={v}"><link rel="stylesheet" href="/static/columns.css?v={v}"><link rel="stylesheet" href="/static/date-range.css?v={v}">
 <script src="/static/theme.js?v={v}"></script></head>
 <body data-view="{esc(active)}"
  data-organization="{esc(data['organization'])}"
@@ -277,7 +225,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <span><kbd>g</kbd><kbd>G</kbd> top/bottom</span>
 <span><kbd>Esc</kbd> clear</span>
 <span><kbd>?</kbd> help</span>
-<span><kbd>⇧</kbd><kbd>↑↓←→</kbd> period</span>
+<span><kbd>⇧</kbd><kbd>↑↓←→</kbd> period</span><span><kbd>Alt</kbd>+<kbd>D</kbd> date range</span>
 <span><kbd>1</kbd>–<kbd>9</kbd> views</span>
 <span id="edit-status" role="status"></span>
 </footer></div>
@@ -296,5 +244,5 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>
-<script src="/static/chart-links.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script>
+<script src="/static/chart-links.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script><script src="/static/date-range.js?v={v}" defer></script>
 </body></html>"""

@@ -95,6 +95,10 @@ STATIC_FILES = {
         "journal-editor.js", "text/javascript; charset=utf-8"),
     "/static/journal-vim.js": (
         "journal-vim.js", "text/javascript; charset=utf-8"),
+    "/static/date-range.css": (
+        "date-range.css", "text/css; charset=utf-8"),
+    "/static/date-range.js": (
+        "date-range.js", "text/javascript; charset=utf-8"),
 }
 _cache: dict[str, tuple[bytes, str]] = {}
 

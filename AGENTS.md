@@ -80,6 +80,8 @@
 bin/aledger status                    # config, data root, journal, Ollama
 bin/aledger doctor                    # package self-check + hledger/Ollama/journal
 bin/aledger check [--organization H]     # parse + balance-check journal
+bin/aledger edit [FILE] [--ignore-errors] [--lint-only]  # journal IDE: nvim/vim tree+quickfix+syntax (docs/journal-editing.md)
+bin/aledger lint                         # journal/rules lint, quickfix format
 bin/aledger import FILE [--organization H] [--write] [--learn-rules]
 bin/aledger quickstart FILE.csv [--organization H] [--yes] [--learn-rules]
 bin/aledger rules list|show|generate|edit

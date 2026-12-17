@@ -14,6 +14,26 @@
 | systemd | Installed unit is NOT enabled on boot |
 | MCP | stdio only, sandboxed to `$ALEDGER_DATA` (see threat model below) |
 
+## Journal editing (`aledger edit`, web Journal view) — threat notes
+
+Raw file access is the widest surface in the product: tree, editor,
+and quickfix over `$ALEDGER_DATA`. Controls:
+
+| Control | Behaviour |
+|---|---|
+| ACL (web) | Journal view raw read/write: organization owner/editor only; viewer read-only, enforced server-side. No cross-organization paths. |
+| Path confinement | Every path resolves inside the organization root (web) / data root or `--organization` root (console). Absolute paths outside, `..`, and symlink escapes are refused before read/write. Console `aledger edit FILE` outside the root is a coded `bad-input` error. |
+| Secret exclusion | `.web-token`, `users.yaml`, `.env`, `*.pem`, `*.key` never appear in tree or quickfix and are never served/opened: console refuses the FILE argument; inside vim they open read-only with a warning; web returns 403/404 without content. |
+| Writes (web) | Through the shared file service only: atomic (temp + fsync + rename), mode 0600, backup before write. |
+| Writes (console) | Vim writes in place (not atomic); session sets `backup` + `backupcopy=yes` (original inode/mode preserved), backups/swap/undo in the cache dir (`~/.cache/aledger`), never the data dir. A crash mid-write can truncate; recover from the cache backup. |
+| Lint/quickfix | Messages carry file/line/col/code only — never journal line content, descriptions, or amounts. |
+| `--ignore-errors` | Session flag file in the cache dir; visible in-editor; removed on exit / `--no-ignore-errors`. Suppresses auto-jump only, never lint output or ACL. |
+| vim runtime | `share/vim/` is in-repo, self-contained, no plugin downloads, no absolute paths; same files feed console nvim/vim and web vim.wasm. |
+
+Residual: console editing is local trust (whoever runs `aledger
+edit` already has shell + data-dir access); confinement there is
+accident-prevention, not a boundary. The web ACL is the boundary.
+
 ## MCP server (`aledger mcp-server`, `lib/aledger/mcp/`) — threat model
 
 Transport: newline-delimited JSON-RPC 2.0 over **stdio only** — no

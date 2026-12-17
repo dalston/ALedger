@@ -17,6 +17,7 @@ __all__ = ["PASSTHROUGH", "try_dispatch", "build_parser"]
 PASSTHROUGH: dict[str, tuple[str, tuple[str, ...]]] = {
     "init": ("aledger.initcmd", ("init",)),
     "quickstart": ("aledger.quickstart", ("quickstart",)),
+    "edit": ("aledger.edit_cmd", ()),
     "budget": ("aledger.budget_cmd", ()),
     "rules": ("aledger.rules_cmd", ()),
     "remote": ("aledger.remote_cmd", ()),

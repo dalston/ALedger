@@ -150,6 +150,8 @@ def build_page_data(organization: str, qs: dict) -> dict:
         "name": node.name, "depth": depth,
         "label": node.name.rsplit(":", 1)[-1],
         "balances": format_balances(node.balances),
+        "amounts": ",".join(f"{v}:{c}" for c, v in
+                            sorted(node.balances.items())),
         "has_children": bool(node.children), "count": node.count}
         for node, depth in flatten_tree(build_tree(txns))]
     accounts = sorted({p.account for t in txns for p in t.postings})

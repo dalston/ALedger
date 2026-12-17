@@ -95,6 +95,7 @@ def render_rules_content(can_write: bool = False) -> str:
  aria-label="Rules editor">
 <div class="rules-toolbar" role="toolbar" aria-label="Rules">
 <input id="rules-search" type="search" placeholder="Search rules…"
+ title="Fuzzy · &quot;exact phrase&quot; · /regex/ · -exclude · $matches"
  aria-label="Search rules by pattern, account, or comment"
  autocomplete="off">
 <select id="rules-file" aria-label="Rules file"></select>

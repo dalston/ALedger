@@ -258,8 +258,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--yes", action="store_true",
                    help="confirm a headless --apply write")
     p.add_argument("--search", metavar="QUERY", default="",
-                   help="filter queue: fuzzy terms, \"phrase\", "
-                        "/regex/ (spaces = AND)")
+                   help="filter queue: fuzzy, \"phrase\", /regex/, "
+                        "-exclude, $amount (spaces = AND)")
     p.add_argument("--verbose", action="store_true")
     add_organization_argument(p)
     return p

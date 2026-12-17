@@ -52,6 +52,9 @@ def render_dashboard(org: str, balances: dict[str, dict[str, str]],
                 "balances": " · ".join(
                     f"{v} {c}" for c, v in
                     sorted(balances.get(name, {}).items())),
+                "amounts": ",".join(
+                    f"{v}:{c}" for c, v in
+                    sorted(balances.get(name, {}).items())),
                 "has_children": depth < len(parts) - 1, "count": 0})
     txns = []
     for t in transactions:

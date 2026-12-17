@@ -28,11 +28,15 @@ HELP_HTML = """<div id="help-overlay" role="dialog"
 <div class="help-row"><span class="help-key"><kbd>Esc</kbd></span>
 <span>Clear search / close overlay</span></div>
 <div class="help-row"><span class="help-key">Search syntax</span>
-<span>Live filtering. <code>walmrt</code> fuzzy · <code>amzn mktp</code>
-both terms (spaces = AND) · <code>"amazon mktp"</code> exact phrase ·
-<code>/wal.*t|target/</code> extended regex (flags i,m,s,c after;
-i on by default). Fields: description, accounts, comments/tags,
-date, amount</span></div>
+<span>Live filtering, every search field, case-insensitive.
+<code>walmrt</code> fuzzy · <code>amzn mktp</code> spaces = AND ·
+<code>"amazon mktp"</code> exact phrase ·
+<code>/wal.*t|target/</code> extended regex (flags i,m,s,c) ·
+<code>PAY -PAYPAL</code> exclude (-"phrase", -/regex/ too) ·
+<code>$5.99</code> amount either sign, <code>-$5.99</code> signed,
+<code>--$5.99</code> exclude amount. Combined:
+<code>walmrt -$5.99 -"gift card"</code>. Fields: description,
+accounts, comments/tags, date, amount columns</span></div>
 <div class="help-row"><span class="help-key"><kbd>u</kbd></span>
 <span>Transactions: toggle Uncategorized only (button right of
 Read-Only; count = current period/filters). Alt+Shift+A clears it
@@ -200,6 +204,7 @@ def account_sidebar(data: dict, active: str, nav, qs) -> str:
             f'id="acct-opt-{i}" role="option" tabindex="-1" '
             f'aria-selected="{"true" if selected else "false"}" '
             f'data-account="{esc(row["name"])}" '
+            f'data-amounts="{esc(row.get("amounts", ""))}" '
             f'style="padding-left:{6 + row["depth"] * 14}px" '
             f'href="{href}" title="{esc(row["name"])}">'
             f'<span class="toggle">{toggle}</span>'
@@ -224,7 +229,7 @@ def account_sidebar(data: dict, active: str, nav, qs) -> str:
  title="Collapse one level">➖</button></span></div>
 <div class="sidebar-search">
 <input type="text" id="acct-search" placeholder="Filter accounts…"
- role="combobox" aria-expanded="true" aria-controls="account-list"
+ title="Fuzzy · \"exact phrase\" · /regex/ · -exclude · $balance"  role="combobox" aria-expanded="true" aria-controls="account-list"
  aria-activedescendant="{highlighted}" autocomplete="off"
  aria-label="Filter accounts"></div>
 <div id="account-list" role="listbox" aria-multiselectable="true"

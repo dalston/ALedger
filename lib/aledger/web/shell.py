@@ -24,7 +24,7 @@ from .txn_actions import mini_txn_rows
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "search1"
+STATIC_VERSION = "search2"
 NAV = (("dashboards", "Dashboards", "/"), ("budget", "Budget", "/budget"),
        ("burndown", "Burn-down", "/burndown"),
        ("transactions", "Transactions", "/transactions"),
@@ -286,6 +286,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 {entry_panel(data)}
 <div id="toast" role="status"></div>
 <script src="/static/keys.js?v={v}" defer></script>
+<script src="/static/search-core.js?v={v}" defer></script>
 <script src="/static/search.js?v={v}" defer></script>
 <script src="/static/app.js?v={v}" defer></script>
 <script src="/static/selection.js?v={v}" defer></script>

@@ -142,11 +142,22 @@ Live filtering in the search box (`/` focuses, `Esc` clears):
 walmrt              fuzzy term (approximate substring)
 amzn mktp           unquoted spaces split terms; ALL must match
 "amazon mktp"       exact phrase ('...' also)
- /wal.*t|target/    extended regex; flags i,m,s,c after (i default)
+/wal.*t|target/     extended regex; flags i,m,s,c after (i default)
+PAY -PAYPAL         -term excludes to next unquoted space
+                    (-"exact phrase", -/regex/ also; --term too)
+$5.99               amount column, absolute value either sign
+-$5.99 / +$5.99     amount column, exact signed value
+--$5.99             exclude that amount (-$ is signed, above)
+walmrt -$5.99 -"gift card"   combined
 ```
 
+Case-insensitive, live/dynamic in every search field: global
+search (all views), Rules search ($ = match count), Accounts
+filter ($ = balance), account autocomplete (special syntax
+filters the list), TUI classify (`/`), `classify --search`,
+`?search=`. ₪/€/£/BTC/USD amount terms too. Lone `-`/`$` while
+typing is ignored; invalid regex/amount keeps last valid results.
 Fields: description, accounts, comments/tags, date, amount.
-Same language: Web, TUI classify (`/`), `classify --search`, `?search=`.
 
 ## Docker
 

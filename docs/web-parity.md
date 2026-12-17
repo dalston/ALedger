@@ -36,7 +36,7 @@ Sources inventoried:
 | Toast notifications | Yes (`#toast`, errors red) |
 | Quick Entry slide-over, 420px, receipt drop zone, preview, Save (Ctrl+Enter), Save & Continue | Yes; receipt upload is shell-only (below) |
 | Edit-mode toggle: Read-Only ↔ Editing | Yes; viewer role forced read-only server-side |
-| Global search `Search… (/)` + reset ↺ + filter pills | Yes, on every view; live filtering (150ms debounce, no reload, URL updated). Query language: `walmrt` fuzzy · `amzn mktp` spaces=AND · `"exact phrase"` · `/wal.*t\|target/` extended regex (flags i,m,s,c; i default). Invalid regex: message + last valid results kept, never match-all |
+| Global search `Search… (/)` + reset ↺ + filter pills | Yes, on every view; live filtering (150ms debounce, no reload, URL updated). Query language (every search field: global, Rules, Accounts filter, autocomplete, TUI): `walmrt` fuzzy · `amzn mktp` spaces=AND · `"exact phrase"` · `/wal.*t\|target/` extended regex (flags i,m,s,c; i default) · `PAY -PAYPAL` negative terms (-"phrase", -/regex/, --term) · `$5.99` amount absolute, `-$5.99` signed, `--$5.99` exclude amount. Invalid regex/amount: message + last valid results kept, never match-all |
 | Responsive: detail hides ≤1100px, sidebar hides ≤720px, mobile-open overlays | Yes |
 | Print stylesheet: chrome hidden, tables paginate | Yes |
 | Scrollbar styling, tabular numbers, pos green / neg red | Yes |

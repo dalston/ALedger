@@ -85,7 +85,7 @@ def _search_bar(data, view):
 <input id="search-box" type="search" name="search"
  placeholder="Search… (/)" value="{esc(data['search'])}"
  aria-label="Search transactions"
- title="Fuzzy terms, &quot;exact phrase&quot;, /regex/ — spaces = AND. e.g. walmrt · amzn mktp · /wal.*t|target/"
+ title="Fuzzy · &quot;exact phrase&quot; · /regex/ · -exclude · $amount — spaces = AND. e.g. PAY -PAYPAL · $5.99 · -$5.99"
  {'aria-invalid="true"' if data.get('search_error') else ''}>
 <span class="filter-tags">{''.join(pills)}</span>
 <button type="submit">Search</button>

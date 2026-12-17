@@ -1,8 +1,8 @@
 """tui.classify_search — '/' search for the classify queue.
 
-Same query language as Web (services.search): fuzzy terms,
-"exact phrase", /regex/; unquoted spaces = AND. Invalid regex
-keeps the previous filter, never match-all.
+Same query language as Web (services.search): fuzzy,
+"exact phrase", /regex/, -exclude, $amount; spaces = AND.
+Invalid regex/amount keeps previous filter, never match-all.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def prompt_search(stdscr, current: str, common):
     """'/' prompt; validates regex, returns None to keep old."""
     from ..services.search import SearchError, compile_query
     raw = common.prompt(
-        stdscr, "Search (fuzzy, \"phrase\", /regex/): ", current)
+        stdscr, "Search (fuzzy -exclude $amt): ", current)
     if raw is None:
         return None
     try:

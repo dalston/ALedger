@@ -21,7 +21,11 @@ from decimal import Decimal
 from pathlib import Path
 
 from ..categorize import KEYWORD_TABLE, Categoriser
-from ..core.atomic import atomic_write
+from ..core.atomic import atomic_write, backup_file
+
+
+def _backup(journal_path: Path) -> Path | None:
+    return backup_file(journal_path, style="stamp-bak")
 from ..journal import Posting, Transaction, parse_file, \
     render_transaction
 from ..rules import DEFAULT_ACCOUNT, Rules, generate_rules_text, \
@@ -147,20 +151,6 @@ def preview_import(text: str, journal_path, rules: Rules, *,
                    "low_confidence": low,
                    "uncategorised": uncategorised,
                    "to_import": len(out) - duplicates}}
-
-
-def _backup(journal_path: Path) -> Path | None:
-    if not journal_path.is_file():
-        return None
-    ts = datetime.now().strftime("%Y%m%d-%H%M%S")
-    backup = journal_path.with_name(f"{journal_path.name}.{ts}.bak")
-    n = 1
-    while backup.exists():
-        backup = journal_path.with_name(
-            f"{journal_path.name}.{ts}-{n}.bak")
-        n += 1
-    shutil.copy2(journal_path, backup)
-    return backup
 
 
 def _append(journal_path: Path, txns: list[Transaction]) -> str:

@@ -18,7 +18,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from ..categorize import Categoriser
-from ..core.atomic import atomic_write
+from ..core.atomic import atomic_write, backup_file
 from ..core.money import Money
 from ..journal import Posting, Transaction, parse_file, \
     render_transaction
@@ -177,10 +177,7 @@ def import_csv(path: str | Path, journal_path: str | Path,
         return result
     if new_txns:
         if journal_path.is_file():
-            ts = datetime.now().strftime("%Y%m%d-%H%M%S")
-            backup = journal_path.with_name(
-                f"{journal_path.name}.{ts}.bak")
-            shutil.copy2(journal_path, backup)
+            backup = backup_file(journal_path, style="stamp-bak")
             result["backup"] = str(backup)
         existing = journal_path.read_text(encoding="utf-8") \
             if journal_path.is_file() else ""

@@ -13,6 +13,12 @@ from pathlib import Path
 
 from ..categorize import Categoriser
 from ..core.atomic import atomic_write
+from ..core.atomic import backup_file as _core_backup_file
+
+
+def backup_file(path: Path) -> Path | None:
+    """Timestamped copy beside the original (None if absent)."""
+    return _core_backup_file(path, style="stamp-bak")
 from ..core.errors import AledgerError
 from ..core.money import Money
 from ..csv_import import (DEFAULT_BANK_ACCOUNT, PROSPERITY_FIELDS,
@@ -252,20 +258,6 @@ _DIRECTIVE_RE = re.compile(
 def has_directives(text: str) -> bool:
     """True if journal text has directives/includes a rewrite drops."""
     return bool(_DIRECTIVE_RE.search(text))
-
-
-def backup_file(path: Path) -> Path | None:
-    """Timestamped copy beside the original (None if absent)."""
-    if not path.is_file():
-        return None
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    backup = path.with_name(f"{path.name}.{stamp}.bak")
-    n = 1
-    while backup.exists():
-        backup = path.with_name(f"{path.name}.{stamp}-{n}.bak")
-        n += 1
-    shutil.copy2(path, backup)
-    return backup
 
 
 def _write_verified(path: Path, text: str, expected_txns: int) -> Path | None:

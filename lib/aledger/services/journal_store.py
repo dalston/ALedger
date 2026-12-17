@@ -15,12 +15,11 @@ Invariants: writes elsewhere are backup -> atomic -> re-parse;
 from __future__ import annotations
 
 import re
-import shutil
 from datetime import datetime
 from pathlib import Path
 
 from ..core.accounts import is_valid_account
-from ..core.dates import backup_stamp
+from ..core.atomic import backup_file
 from ..core.errors import AledgerError
 from ..core.paths import journal_file, organization_root
 from ..journal import Transaction, parse_journal
@@ -67,9 +66,8 @@ def validate_account(account: str) -> None:
 
 def backup_journal(path: Path) -> Path:
     """Copy the journal to main.journal.bak-YYYYMMDD-HHMMSS."""
-    stamp = backup_stamp()
-    backup = path.with_name(f"{path.name}.bak-{stamp}")
-    shutil.copy2(path, backup)
+    backup = backup_file(path)
+    assert backup is not None
     return backup
 
 

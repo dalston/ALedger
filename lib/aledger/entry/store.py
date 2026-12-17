@@ -13,7 +13,13 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from ..core.atomic import atomic_write
+from ..core.atomic import atomic_write, backup_file
+
+
+def _backup(path: Path) -> Path:
+    backup = backup_file(path, microseconds=True)
+    assert backup is not None
+    return backup
 from ..core.errors import AledgerError
 from ..journal import JournalError, parse_file, parse_journal
 from ..org import is_archived
@@ -72,13 +78,6 @@ def join_lines(lines: list[str], original: str) -> str:
     if original.endswith("\n") and not text.endswith("\n"):
         text += "\n"
     return text
-
-
-def _backup(path: Path) -> Path:
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    backup = path.with_name(f"{path.name}.bak-{stamp}")
-    shutil.copy2(path, backup)
-    return backup
 
 
 def commit(organization: str, path: Path, new_text: str,

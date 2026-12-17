@@ -16,7 +16,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from ..core.atomic import atomic_write
+from ..core.atomic import atomic_write, backup_file as _backup
 from ..core.paths import journal_file, organization_root
 from ..journal import parse_file
 from ..org import require_writable
@@ -87,17 +87,6 @@ def _journal(organization: str):
 
 def _backups(path: Path) -> list[Path]:
     return sorted(path.parent.glob(path.name + ".bak-*"))
-
-
-def _backup(path: Path) -> Path:
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    backup = path.with_name(f"{path.name}.bak-{stamp}")
-    n = 1
-    while backup.exists():
-        backup = path.with_name(f"{path.name}.bak-{stamp}-{n}")
-        n += 1
-    shutil.copy2(path, backup)
-    return backup
 
 
 def _require_writable(organization: str) -> None:

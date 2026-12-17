@@ -10,6 +10,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
+from ..core.atomic import backup_file
 from ..core.dates import parse_month  # noqa: F401  (canonical)
 from . import BudgetLine, parse_budget, write_budget_file
 
@@ -88,9 +89,7 @@ def rollover_budget(journal_dir: str | Path, from_month: str,
     if dry_run:
         return result
     if overwritten:
-        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        backup = target.with_name(f"{target.name}.bak-{stamp}")
-        shutil.copy2(target, backup)
+        backup = backup_file(target)
         result["backup"] = str(backup)
     write_budget_file(target, _render_rollover(
         lines, from_month, to_month, source.name))

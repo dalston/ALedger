@@ -102,3 +102,22 @@ New code imports canonical homes directly.
 - Module >300 lines, or a 20-line module forcing extra reads
 - Private cross-package imports (`other._thing`) — make it public in its canonical home
 - Speculative abstraction: registry/protocol only where a real second implementation is expected (bank profile, AI provider, view)
+
+## Audit findings deferred as behaviour-changing slices
+
+Found by the Dec 16 audit; each needs pinning tests + David-visible
+behaviour decision, so not folded silently into this refactor:
+
+| Divergence | Detail | Proposed home |
+|---|---|---|
+| Rules-file loading order | web import: prosperity first, learned last; classify/recategorize: A–Z (learned wins); CLI/OFX import: prosperity only | `rules/loading.py`: one `load_org_rules(org)` |
+| Learned-map keying | merchant keys vs exact-description keys; queue learned-miss for store-number variants; csv tier only in preview/confirm engine | `categorize/learned.py` + engine tier fold-in |
+| Import engines ×3 + dedupe identity ×3 | path-based `import_csv`, text preview/confirm/undo, OFX plan; set vs multiset dedupe | `csv_import/service.py` over `pipeline/compare` identity |
+| Learned-rules writers ×4 | overwrite vs merge vs append clobber semantics | `rules/learn.py`: merge/append, overwrite explicit-only |
+| AI wrappers | per-surface cache/error mapping; Ollama client construction ×2; embeddings separate shape | `ai/client.py`, `ai/service.py` |
+| Org ACL persistence | grant-on-create web-only; delete done twice; no `update_organization` in core | `auth/store.py`, `org.update_organization` |
+| Web route prologue + error mapping | per-route `_STATUS`/message policy, raw `str(exc)` leaks in org routes | `web/guard.py`, `web/errors.py` |
+| Token resolution | server create vs remote read copies; cookie name literal ×2 | `auth/token.py` |
+| Journal commit safety ladder | entry commit (pre-parse+restore+undo) vs classify/rename (no pre-parse/restore/undo) vs import append (no re-parse) | `services/journal_store.commit()` for all writers |
+| Archived-org gate | ~10 call-site wrappers; service writers don't check; MCP write bypasses | check inside service write functions |
+| Modules 250–300 lines (32) | cap-shaped; split candidates listed in audit (ai/suggest, csv_import/generic, pipeline/ops, web/parity_data, …) | split on next touch of each module |

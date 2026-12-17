@@ -4,7 +4,7 @@ Purpose: centre-panel computations over an already-filtered
   transaction set, so Web totals agree with displayed rows and
   any future interface reuses the same numbers.
 Public API: dashboard_filtered, budget_filtered, calendar_filtered.
-Depends on: core.money, entry.journal_text (tags), services.filtering.
+Depends on: core.money, services.calendar, services.filtering.
 Depended on by: web (via web.account_filter shim).
 Invariants: Decimal, per-commodity except explicitly-USD cards;
   no HTML, nothing logged.
@@ -17,9 +17,9 @@ from datetime import date
 from decimal import Decimal
 
 from ..core.money import Money
-from ..entry.journal_text import comment_tags
+from .calendar import calendar_month
 from .filtering import (account_matches, overlaps, search_matches,
-                        txn_is_uncategorized, txn_matches)
+                        txn_is_uncategorized)
 
 __all__ = ["dashboard_filtered", "budget_filtered",
            "calendar_filtered"]
@@ -149,51 +149,7 @@ def calendar_filtered(indexed_txns, month: str,
                       uncategorized: bool = False) -> dict:
     """Month grid data from the filtered transaction set.
 
-    Per-day count = filtered transactions that day; per-day and
-    month totals = expense postings of those transactions, per
-    commodity (month total is exactly the sum of the days)."""
-    year, mon = int(month[:4]), int(month[5:7])
-    days = {}
-    for day in range(1, _cal.monthrange(year, mon)[1] + 1):
-        iso = date(year, mon, day).isoformat()
-        days[iso] = {"date": iso, "count": 0, "totals": {},
-                     "transactions": []}
-    month_totals: dict[str, Decimal] = defaultdict(Decimal)
-    count = 0
-    for i, txn in indexed_txns:
-        if txn.date.year != year or txn.date.month != mon:
-            continue
-        if not txn_matches(txn, filters):
-            continue
-        if not search_matches(txn, search_lower):
-            continue
-        if uncategorized and not txn_is_uncategorized(txn):
-            continue
-        count += 1
-        entry = days[txn.date.isoformat()]
-        entry["count"] += 1
-        entry["transactions"].append({
-            "index": i + 1, "date": txn.date.isoformat(),
-            "description": txn.description,
-            "tags": comment_tags(txn.comment),
-            "postings": [{
-                "account": p.account,
-                "amount": str(p.money.amount) if p.money else None,
-                "commodity": p.money.commodity if p.money else None}
-                for p in txn.postings]})
-        totals = entry["totals"]
-        for p in txn.postings:
-            eff = p.effective()
-            if eff is None or not p.account.startswith("expenses:"):
-                continue
-            totals[eff.commodity] = totals.get(
-                eff.commodity, Decimal(0)) + eff.amount
-            month_totals[eff.commodity] += eff.amount
-    for entry in days.values():
-        entry["totals"] = {k: str(v) for k, v in
-                           sorted(entry["totals"].items())}
-    return {"month": f"{year:04d}-{mon:02d}",
-            "days": [days[k] for k in sorted(days)],
-            "totals": {k: str(v) for k, v in
-                       sorted(month_totals.items())},
-            "transaction_count": count}
+    Thin shim over services.calendar.calendar_month (the shared
+    calendar computation); kept for existing callers."""
+    return calendar_month(indexed_txns, month, filters,
+                          search_lower, uncategorized)

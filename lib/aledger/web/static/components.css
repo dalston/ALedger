@@ -10,7 +10,7 @@
 .progress-pct{font-variant-numeric:tabular-nums;
   font-feature-settings:"tnum" 1}
 .num,.amount,.bal,.big,.total,.amount-pos,.amount-neg,
-.kv dd.num,.kv dd.amount,.mini-txn .amount,.cal-day .total{
+.kv dd.num,.kv dd.amount,.mini-txn .amount,.cal-total{
   font-family:var(--font-mono)}
 .num,.amount,.total{text-align:right}
 .label,.card .label,.field span,.kv dt{color:var(--fg-muted)}
@@ -132,31 +132,7 @@ svg.chart text{fill:var(--fg)}
   background:var(--bg-surface);border-radius:var(--radius-lg);
   box-shadow:var(--shadow)}
 .not-migrated{color:var(--yellow)}
-/* Calendar: cells are surface steps; today/selected are shadow
-   rings, so emphasis never moves a cell. */
-.cal-head{display:flex;align-items:center;gap:8px;
-  margin-bottom:12px;flex-wrap:wrap}
-.cal-head h2{flex:1;font-size:1.31rem;min-width:0}
-.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
-  gap:6px;min-width:0}
-.cal-dow{color:var(--fg-dim);font-size:.85rem;text-align:center;
-  text-transform:uppercase;letter-spacing:.5px}
-.cal-day{background:var(--bg-surface);border-radius:var(--radius);
-  min-height:78px;padding:7px;cursor:pointer;font-size:.85rem;
-  min-width:0;box-shadow:var(--shadow-sm);
-  transition:box-shadow var(--transition),
-    background var(--transition)}
-.cal-day:hover{background:var(--bg-hover);box-shadow:var(--shadow)}
-.cal-day.today{background:var(--bg-raised);
-  box-shadow:inset 0 0 0 2px var(--yellow),var(--shadow)}
-.cal-day.selected{box-shadow:inset 0 0 0 2px var(--blue),
-  var(--shadow-lg)}
-.cal-day .d{font-weight:700;color:var(--fg-muted)}
-.cal-day.today .d{color:var(--yellow)}
-.cal-day .total{display:block;text-align:right;font-weight:600;
-  overflow-wrap:anywhere}
-.cal-day .count{color:var(--fg-dim)}
-.cal-summary{margin-top:13px;color:var(--fg-muted)}
+/* Calendar rules live in calendar.css. */
 /* Detail panels: sunken step inside the surface pane. */
 .detail-panel{background:var(--bg);border-radius:var(--radius);
   margin-bottom:11px;overflow:hidden;box-shadow:var(--shadow-sm);
@@ -172,10 +148,6 @@ svg.chart text{fill:var(--fg)}
 .kv dt{color:var(--fg-dim)}
 .kv dd{overflow-wrap:anywhere}
 .kv dd.num,.kv dd.amount{text-align:right}
-.mini-txn{display:flex;gap:9px;padding:5px 7px;border-radius:4px;
-  font-size:.92rem;align-items:baseline}
-.mini-txn:nth-child(even){background:rgba(127,127,127,.07)}
-.mini-txn .amount,.mini-txn .num{margin-left:auto;flex:none}
 /* Forms / entry slide-over */
 .field{display:block;margin-bottom:11px}
 .field span{display:block;font-size:.85rem;margin-bottom:4px;

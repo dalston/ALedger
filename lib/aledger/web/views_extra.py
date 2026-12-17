@@ -1,55 +1,14 @@
-"""web.views_extra — Transactions/Calendar/Workflows pages."""
+"""web.views_extra — Transactions/Calendar/Workflows pages.
+
+Calendar rendering lives in web.calendar_view (computation in
+services.calendar); re-exported here for web.views."""
 from __future__ import annotations
 
-import calendar as _cal
-from datetime import date
-
+from .calendar_view import calendar_view  # noqa: F401
 from .shell import esc
 
 __all__ = ["calendar_view", "workflows_view",
            "transactions_view"]
-
-
-def calendar_view(data, can_write, search_bar):
-    cal = data["calendar"]
-    year, month = int(cal["month"][:4]), int(cal["month"][5:7])
-    title = f"{_cal.month_name[month]} {year}"
-    lead = date(year, month, 1).weekday()
-    cells = ['<div class="cal-day" aria-hidden="true"></div>'] * lead
-    today = date.today().isoformat()
-    for day in cal["days"]:
-        totals = "".join(
-            f'<span class="total amount-neg">{esc(v)} {esc(k)}</span>'
-            for k, v in day["totals"].items())
-        count = (f'<span class="count">{day["count"]} txn</span>'
-                 if day["count"] else "")
-        cls = "cal-day today" if day["date"] == today else "cal-day"
-        cells.append(
-            f'<div class="{cls}" tabindex="0" '
-            f'data-date="{esc(day["date"])}">'
-            f'<span class="d">{int(day["date"][8:10])}</span>'
-            f'{totals}{count}</div>')
-    dow = "".join(f'<div class="cal-dow">{d}</div>'
-                  for d in ("Mon", "Tue", "Wed", "Thu", "Fri",
-                            "Sat", "Sun"))
-    totals = " · ".join(f"{esc(v)} {esc(k)}"
-                         for k, v in cal["totals"].items())
-    return f"""{search_bar(data, 'calendar')}
-<div class="cal-head"><h2 id="calendar-title">{esc(title)}</h2>
-<button type="button" disabled title="Not yet migrated">
-Forecast</button>
-<button id="calendar-prev" type="button">◀ Prev</button>
-<button id="calendar-today" type="button">Today</button>
-<button id="calendar-next" type="button">Next ▶</button></div>
-<div class="cal-grid" id="calendar-grid"
- data-month="{esc(cal['month'])}">{dow}{''.join(cells)}</div>
-<div class="cal-summary">Month expenses: {totals or '—'}</div>
-{('<div class="empty">No transactions match the current '
-  'filters this month — press Alt+Shift+A to clear them '
-  '(date range is kept)</div>'
-  if (data.get("account_filters") or data.get("search"))
-  and not data.get("month_filtered_count") else '')}
-<div id="calendar-day"></div>"""
 
 
 def workflows_view(data, can_write, search_bar):

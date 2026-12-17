@@ -54,7 +54,7 @@ Pages (nav order as in the original):
   Latest Month, Monthly Spending, Top Accounts, Top Payees
 - `/budget` Budget vs Actual · `/burndown` Burn-down
 - `/transactions` search/account filter, pagination, recategorize
-- `/calendar` month grid · `/workflows` list + run (allowlisted)
+- `/calendar` grid (weekend columns only when needed; <8-day ranges as side-by-side day columns) · `/workflows` list + run (allowlisted)
 
 Routes: pages above · `GET /login` sign-in page · `POST /login`
 (JSON `{"token": ...}`, sets an HttpOnly cookie) · `POST /logout` ·

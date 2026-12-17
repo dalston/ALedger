@@ -69,7 +69,7 @@ clearly marked “Not yet migrated”, never silently omitted).
 | Tags | ✅ | Shown as pills; add/remove via Tag button |
 | Chart dropdown: bar/pie/line/scatter/heatmap (`cb/cp/cl/cs/ch`) | 🟡 | Bar (Top Accounts) ✅; pie/line/scatter/heatmap ⬜ marked |
 | Chart click → Transactions drill-down | ✅ | Account/chart links + Shift/Ctrl accumulate-then-release (below); selection-detail pane ⬜ |
-| Calendar month grid, per-day totals, Prev/Today/Next, day select | ✅ | `/calendar`; day → Transactions for that day |
+| Calendar grid, per-day totals, Prev/Today/Next, day select | ✅ | `/calendar`; Sat/Sun columns only when weekend transactions exist; cells list day transactions by absolute amount with `… +N more`; min 4 rows, fills panel to 67.5rem cap; day/week/<8-day range = side-by-side day columns; day select → right-panel Transactions tab |
 | Calendar forecast overlay | ⬜ | Disabled button, marked |
 | Statistics detail tab | ✅ | Per-commodity income/expenses/net for period |
 | Settings mode (gear / Alt+,): Appearance sub-tab theme select + background-image checkbox beside it; General sub-tab config note + Log out | ✅ | dark/light/forest, persisted `hl-theme`; checkbox persisted `aledger-background-image`, **default ON**, immediate toggle, pre-paint class (no flash) |

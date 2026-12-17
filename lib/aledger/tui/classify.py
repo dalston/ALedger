@@ -5,23 +5,18 @@
   aledger classify --dry-run                # same as --list, no writes
   aledger classify --apply N --account ACCT [--learn] --yes
 
-Queue = transactions whose single counter-account is
-expenses:uncategorized. Each item shows the categoriser's suggestion
-(rules -> learned -> keyword, with source + confidence). Accepting
-writes the new account into the journal (text-level, backup +
-atomic write + re-parse balance check). A learned rule is saved
-only with --learn in headless mode, or with `l` (confirmed) in the
-TUI — never silently.
+Queue = single-counter expenses:uncategorized transactions, each
+with a rules -> learned -> keyword suggestion. Accepting writes
+text-level (backup + atomic + re-parse). Learned rules only with
+--learn or confirmed `l` — never silently.
 
-Keys: j/k move · a accept suggestion · e edit account · l accept +
-learn rule · i AI proposal (local Ollama, only when pressed; shows
-source/confidence, then a/Enter accept · e edit · l accept+learn ·
-Esc reject — never auto-applied; after accepting an AI proposal you
-are offered, never forced, a learned rule) · s skip · q quit · ? help.
-AI proposals are cached per description for the session, so moving
-back to a merchant costs no second model call. If Ollama is down or
-the model is missing, `i` shows one coded status line and the queue
-keeps working on rules/keyword suggestions.
+Keys: j/k move · Space toggle selection (multi-select; A accepts
+all selected suggestions after confirm) · a accept suggestion ·
+e edit account · l accept + learn rule · i AI proposal (Ollama, only when pressed; a/Enter
+accept · e edit · l accept+learn · Esc reject, never auto-applied;
+learned rule offered, never forced) · s skip · q quit · ? help.
+AI proposals cache per description; Ollama failure shows one coded
+status line and the queue keeps working.
 """
 from __future__ import annotations
 
@@ -38,8 +33,8 @@ from . import common, queue
 
 __all__ = ["main"]
 
-HELP = ("j/k move · a accept · e edit · l accept + learn · "
-        "i AI proposal · s skip · q quit · ? help")
+HELP = ("j/k move · Space select · A accept selected · a accept · "
+        "e edit · l accept + learn · i AI proposal · s skip · q quit · ? help")
 AI_HELP = ("AI proposal · a/Enter accept · e edit · "
            "l accept + learn · Esc reject")
 
@@ -106,6 +101,7 @@ def _screen(stdscr, organization: str) -> int:
     from ..ai.suggest import SuggestError, SuggestionCache
     curses.curs_set(0)
     selected, message, proposal = 0, "", None
+    marked: set[int] = set()  # Space multi-selection (journal idx)
     ai_cache = SuggestionCache()  # session-only; no repeat calls
     while True:
         _, items = queue.classify_queue(organization)
@@ -121,14 +117,20 @@ def _screen(stdscr, organization: str) -> int:
         selected = max(0, min(selected, len(items) - 1))
         stdscr.erase()
         h, w = stdscr.getmaxyx()
+        marked &= {it.index for it in items}
         common.addstr(stdscr, 0, 0, f"Classify — {organization} "
-                      f"({len(items)} uncategorized)", curses.A_BOLD)
+                      f"({len(items)} uncategorized"
+                      + (f", {len(marked)} selected" if marked else "")
+                      + ")", curses.A_BOLD)
         top = max(0, selected - (h - 5))
         for i, item in enumerate(items[top:top + h - 4]):
             s = item.suggestion
-            line = (f"[{item.index}] {item.txn.date} {item.txn.description} "
+            mark = "[x] " if item.index in marked else "[ ] "
+            line = (f"{mark}[{item.index}] {item.txn.date} "
+                    f"{item.txn.description} "
                     f"-> {s.account} ({s.source}, {s.confidence})")
-            attr = curses.A_REVERSE if top + i == selected else 0
+            attr = common.selection_attr(
+                curses, top + i == selected, item.index in marked)
             common.addstr(stdscr, i + 1, 0, common.truncate(line, w - 1), attr)
         common.help_line(stdscr, AI_HELP if proposal else HELP)
         common.status(stdscr, ai_proposal_line(proposal) if proposal else
@@ -175,6 +177,35 @@ def _screen(stdscr, organization: str) -> int:
                 message = f"AI unavailable ({exc.code}): {exc.hint}"
             except Exception:  # noqa: BLE001 — never crash the queue on AI
                 message = "AI unavailable (ollama-error): try again, or use a/e/l"
+            continue
+        elif key == ord(" "):
+            on = common.toggle_in_set(marked, item.index)
+            message = (f"{len(marked)} selected" if marked
+                       else "selection cleared")
+            continue
+        elif key == ord("A"):
+            targets = [it for it in items if it.index in marked
+                       and it.suggestion.account != DEFAULT_ACCOUNT]
+            if not targets:
+                message = ("Space-select transactions with a "
+                           "suggestion first")
+                continue
+            if not common.confirm(
+                    stdscr, f"Accept suggestions for "
+                            f"{len(targets)} selected?"):
+                message = "cancelled — nothing written"
+                continue
+            try:
+                require_writable(organization)
+                for it in targets:
+                    queue.apply_classification(
+                        organization, it.index,
+                        it.suggestion.account)
+                    marked.discard(it.index)
+            except (AledgerError, ValueError) as exc:
+                message = str(exc)
+                continue
+            message = f"classified {len(targets)} selected"
             continue
         elif key in (ord("a"), ord("e"), ord("l")):
             account = item.suggestion.account

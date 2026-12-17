@@ -49,10 +49,6 @@
   font-weight:700}
 /* Rows */
 .rules-head,.rules-row{display:grid;align-items:center;gap:10px;
-  grid-template-columns:0 minmax(0,1.35fr) minmax(0,1fr)
-  minmax(0,.85fr) auto}
-#rules-app.select-mode .rules-head,
-#rules-app.select-mode .rules-row{
   grid-template-columns:34px minmax(0,1.35fr) minmax(0,1fr)
   minmax(0,.85fr) auto}
 .rules-head{color:var(--fg-muted);font-size:.8rem;
@@ -62,17 +58,31 @@
   cursor:pointer;transition:background var(--transition),
   box-shadow var(--transition)}
 .rules-row:hover{background:var(--bg-hover)}
-.rules-row.selected{background:var(--bg-selected);
-  box-shadow:inset 3px 0 0 var(--blue),var(--shadow-sm)}
-.rules-row.cursor{box-shadow:inset 0 0 0 2px var(--cursor-bg),
-  var(--shadow-sm)}
-.rules-row.selected.cursor{box-shadow:inset 3px 0 0 var(--blue),
-  inset 0 0 0 2px var(--cursor-bg),var(--shadow-sm)}
+/* Same scheme as Accounts/Transactions (themes.css vars). */
+.rules-row.selected{background:var(--selected-bg);
+  color:var(--selected-fg);box-shadow:var(--shadow-sm)}
+.rules-row.cursor{background:var(--highlighted-bg);
+  color:var(--highlighted-fg);box-shadow:var(--shadow-sm)}
+.rules-row.selected.cursor{background:var(--highlighted-bg);
+  color:var(--highlighted-fg);
+  box-shadow:var(--selected-ring),var(--shadow-sm)}
+.rules-row.selected .rules-value,.rules-row.cursor .rules-value,
+.rules-row.selected .rules-match,.rules-row.cursor .rules-match,
+.rules-row.selected .rules-match b,
+.rules-row.cursor .rules-match b,
+.rules-row.selected a,.rules-row.cursor a{color:inherit}
 .rules-row.conflict{box-shadow:inset 3px 0 0 var(--yellow),
   var(--shadow-sm)}
+/* Invisible at rest, space reserved (opacity only): visible
+   on hover, checked/selected, cursor/focus, selection mode. */
 .rules-check{width:20px;height:20px;accent-color:var(--blue);
-  display:none;justify-self:center}
-#rules-app.select-mode .rules-check{display:block}
+  opacity:0;justify-self:center;
+  transition:opacity var(--transition)}
+.rules-row:hover .rules-check,.rules-row:focus-within .rules-check,
+.rules-row.cursor .rules-check,.rules-row.selected .rules-check,
+#rules-app.select-mode .rules-check,
+#rules-app.has-selection .rules-check,
+.rules-check:checked,.rules-check:focus-visible{opacity:1}
 .rules-cell{min-width:0}
 .rules-pattern,.rules-category{display:flex;align-items:center;
   gap:7px;min-width:0}
@@ -139,14 +149,11 @@ span.rules-value:hover{background:none}
    reachable beside the dropdown, targets >= 44px. */
 @media (max-width:720px){
   .rules-head{display:none}
-  .rules-row,#rules-app.select-mode .rules-row{
-    grid-template-columns:minmax(0,1fr) auto;
-    grid-template-areas:"pattern actions" "category category"
-    "match match";row-gap:3px;padding:10px 12px}
-  #rules-app.select-mode .rules-row{
+  .rules-row{
     grid-template-columns:34px minmax(0,1fr) auto;
     grid-template-areas:"check pattern actions"
-    "check category category" "check match match"}
+    "check category category" "check match match";
+    row-gap:3px;padding:10px 12px}
   .rules-check{grid-area:check}
   .rules-pattern{grid-area:pattern}
   .rules-category{grid-area:category}
@@ -166,12 +173,6 @@ span.rules-value:hover{background:none}
   .rules-actions button{min-width:44px;min-height:44px}
   .rules-ac-item{min-height:44px;align-items:center}
   .rules-check{width:26px;height:26px}
-  /* Checkbox affordance always visible on touch. */
-  .rules-check{display:block}
-}
-@media (pointer:coarse) and (min-width:721px){
-  .rules-head,.rules-row{grid-template-columns:34px
-    minmax(0,1.35fr) minmax(0,1fr) minmax(0,.85fr) auto}
 }
 @media (prefers-reduced-motion:reduce){
   .rules-row,.rules-actions{transition:none}

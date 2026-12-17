@@ -87,6 +87,16 @@
   --shadow-lg:0 10px 32px rgba(0,0,0,.5);
 }
 :root,:root.light,:root.forest{
+  /* ONE selection scheme for every list widget (Accounts,
+     Transactions, Rules, Import): selected = theme blue,
+     highlighted/cursor = theme cursor colour, both = cursor
+     fill + inset blue ring. Widgets must use these vars, never
+     --blue/--cursor-bg directly for row state, so the schemes
+     cannot drift apart per theme. */
+  --selected-bg:var(--blue);--selected-fg:var(--bg);
+  --highlighted-bg:var(--cursor-bg);
+  --highlighted-fg:var(--cursor-fg);
+  --selected-ring:inset 0 0 0 2px var(--blue);
   --accent:var(--blue);--accent-fg:var(--bg);--muted:var(--fg-muted);
   --card:var(--bg-surface);--bar:var(--bg-raised);
   --bg-hover:var(--bg-raised);--bg-selected:var(--bg-raised);

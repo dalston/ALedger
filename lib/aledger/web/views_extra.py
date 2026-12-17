@@ -45,7 +45,7 @@ Forecast</button>
  data-month="{esc(cal['month'])}">{dow}{''.join(cells)}</div>
 <div class="cal-summary">Month expenses: {totals or '—'}</div>
 {('<div class="empty">No transactions match the current '
-  'filters this month — press Alt+A to clear them '
+  'filters this month — press Alt+Shift+A to clear them '
   '(date range is kept)</div>'
   if (data.get("account_filters") or data.get("search"))
   and not data.get("month_filtered_count") else '')}
@@ -67,7 +67,7 @@ def workflows_view(data, can_write, search_bar):
                + "</p>")
     if (filters or data.get("search")) and not count:
         summary += ('<div class="empty">No transactions match '
-                    'the current filters — press Alt+A to clear '
+                    'the current filters — press Alt+Shift+A to clear '
                     'them (date range is kept). Workflows '
                     'themselves are not transactions and stay '
                     'listed below.</div>')

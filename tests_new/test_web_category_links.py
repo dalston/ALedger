@@ -159,7 +159,7 @@ def test_budget_burndown_transactions_links_use_month():
                ["expenses:food:grocery"] and
                _qs(h)["period"] == ["quarter"] and
                "search" not in _qs(h) for h in cats)
-    assert "press Alt+A to clear" in render_view(
+    assert "press Alt+Shift+A to clear" in render_view(
         dict(DATA, page_transactions=[]), "transactions")
 
 

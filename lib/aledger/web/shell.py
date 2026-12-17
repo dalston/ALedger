@@ -20,7 +20,7 @@ from .shell_panels import HELP_HTML, account_sidebar, entry_panel
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "uncat1"
+STATIC_VERSION = "sel1"
 NAV = (("dashboards", "Dashboards", "/"), ("budget", "Budget", "/budget"),
        ("burndown", "Burn-down", "/burndown"),
        ("transactions", "Transactions", "/transactions"),
@@ -189,7 +189,8 @@ Transaction Details</div><div class="detail-panel-body"
 <p class="empty">Select a transaction</p></div></div>
 <div class="detail-panel"><div class="detail-panel-header">
 Bulk Edit</div><div class="detail-panel-body">
-<p>Select transactions, then recategorize:</p>
+<p>Select transactions (Space toggles the highlighted row),
+then recategorize: <span id="bulk-count" role="status">0 selected</span></p>
 <label class="field"><span>Account</span>
 <input id="bulk-account" list="entry-cat-list" autocomplete="off">
 </label>
@@ -254,6 +255,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <link rel="stylesheet" href="/static/components.css?v={v}">
 <link rel="stylesheet" href="/static/responsive.css?v={v}">
 <link rel="stylesheet" href="/static/accounts.css?v={v}">
+<link rel="stylesheet" href="/static/selection.css?v={v}">
 <link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}">
 <script src="/static/theme.js?v={v}"></script></head>
 <body data-view="{esc(active)}"
@@ -272,8 +274,9 @@ def render_page(data: dict, active: str, title: str, content: str,
 <span><kbd>j</kbd><kbd>k</kbd> navigate</span>
 <span><kbd>/</kbd> search</span>
 <span><kbd>a</kbd> accounts</span>{'<span><kbd>u</kbd> uncategorized only</span>' if active == "transactions" else ""}<span>⇧/Ctrl-click chart bars, release to view</span>
-<span><kbd>Space</kbd> toggle account</span>
-<span><kbd>Alt</kbd>+<kbd>A</kbd> clear filters</span>
+<span><kbd>Space</kbd> toggle selection</span>
+<span><kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>A</kbd> clear filters</span>
+<span><kbd>Alt</kbd>+<kbd>[</kbd>/<kbd>]</kbd>/<kbd>|</kbd> panels</span>
 <span><kbd>Enter</kbd> select</span>
 <span><kbd>g</kbd><kbd>G</kbd> top/bottom</span>
 <span><kbd>Esc</kbd> clear</span>
@@ -286,7 +289,9 @@ def render_page(data: dict, active: str, title: str, content: str,
 {HELP_HTML}
 {entry_panel(data)}
 <div id="toast" role="status"></div>
+<script src="/static/keys.js?v={v}" defer></script>
 <script src="/static/app.js?v={v}" defer></script>
+<script src="/static/selection.js?v={v}" defer></script>
 <script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>

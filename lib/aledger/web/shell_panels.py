@@ -29,7 +29,7 @@ HELP_HTML = """<div id="help-overlay" role="dialog"
 <span>Clear search / close overlay</span></div>
 <div class="help-row"><span class="help-key"><kbd>u</kbd></span>
 <span>Transactions: toggle Uncategorized only (button right of
-Read-Only; count = current period/filters). Alt+A clears it
+Read-Only; count = current period/filters). Alt+Shift+A clears it
 with the other filters, date range kept</span></div>
 <div class="help-row"><span class="help-key">Category button</span>
 <span>Transactions, edit mode: click an uncategorized category
@@ -56,7 +56,7 @@ accounts in a new tab (highlighted/clicked if none selected)
 selection</span></div>
 <div class="help-row"><span class="help-key"><kbd>⇧</kbd>-click
 </span><span>Toggle that account in the selection</span></div>
-<div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>A</kbd></span>
+<div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>A</kbd></span>
 <span>Clear all filters except the date range</span></div>
 <div class="help-row"><span class="help-key">Category link</span>
 <span>Category names open Transactions for that category +
@@ -66,6 +66,19 @@ the current range; middle-click opens a new tab</span></div>
 holding Shift or Ctrl (⌘ on macOS), release to view them
 together in Transactions; Esc cancels</span></div>
 </div>
+<div class="help-section"><h4>Panels &amp; Selection</h4>
+<div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>[</kbd></span>
+<span>Focus Accounts panel</span></div>
+<div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>]</kbd></span>
+<span>Focus right-hand panel (Details / Statistics / Settings /
+Transactions / Agent)</span></div>
+<div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>|</kbd></span>
+<span>Focus middle/main panel of the current view</span></div>
+<div class="help-row"><span class="help-key"><kbd>Space</kbd></span>
+<span>Toggle selection of the highlighted transaction (also
+Rules rows and Import Include); Ctrl-click toggles, Shift-click
+selects a range. Checkboxes appear on hover, when selected, or
+while anything is selected</span></div></div>
 <div class="help-section"><h4>Views</h4>
 <div class="help-row"><span class="help-key"><kbd>1</kbd>–<kbd>8</kbd>
 </span><span>Dashboards / Budget / Burn-down / Transactions /

@@ -6,7 +6,7 @@ only one account, All Transactions clears, Shift+click / Space /
 Enter toggle, Shift+Enter /
 middle-click open the selection in a new tab, plain `a` focuses
 the picker outside Accounts (inside it types; `c` does not),
-`Alt+A` clears all filters except the date range.
+`Alt+Shift+A` clears all filters except the date range.
 Synthetic journal only.
 """
 import os
@@ -243,7 +243,8 @@ def test_picker_markup_links_and_help(tmp_path):
                      "Toggle highlighted account", "middle-click",
                      "Select only that account", "<kbd>a</kbd>",
                      "Clear all filters except the date range",
-                     "<kbd>Alt</kbd>+<kbd>A</kbd>", "toggle account"):
+                     "<kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>A</kbd>",
+                     "toggle selection"):
             assert text in html, text
         assert "<kbd>c</kbd> accounts" not in html
         assert "inside Accounts" in html  # a types there
@@ -264,10 +265,10 @@ def test_accounts_assets_whitelist_and_contract(tmp_path):
         # Complementary theme pairs, shadow-only hover/focus,
         # button radius, no rule lines.
         assert ".acct-row.selected" in css
-        assert "background:var(--blue)" in css
+        assert "background:var(--selected-bg)" in css
         assert ".acct-row.highlighted" in css
-        assert "background:var(--cursor-bg)" in css
-        assert "color:var(--cursor-fg)" in css
+        assert "background:var(--highlighted-bg)" in css
+        assert "color:var(--highlighted-fg)" in css
         assert ":hover" in css and "box-shadow:var(--shadow)" in css
         assert ":focus-visible" in css
         assert "border-radius:var(--radius)" in css
@@ -282,7 +283,7 @@ def test_accounts_assets_whitelist_and_contract(tmp_path):
         for text in ("auxclick", "shiftKey", "ArrowDown", "ArrowUp",
                      "sessionStorage", "window.open", "openAccounts",
                      "isContentEditable", 'ev.key === "a"',
-                     'ev.code === "KeyA"', "inAccounts", '"#sidebar"',
+                     "isClearFilters", "inAccounts", '"#sidebar"',
                      "aria-activedescendant", "textContent"):
             assert text in js or text == "textContent", text
         assert "innerHTML" not in js

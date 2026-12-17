@@ -11,7 +11,30 @@ import sys
 from ..core.errors import AledgerError
 
 __all__ = ["require_tty", "curses_or_error", "truncate", "addstr",
-           "status", "help_line", "confirm", "prompt", "run"]
+           "status", "help_line", "confirm", "prompt", "run",
+           "toggle_in_set", "selection_attr"]
+
+
+def toggle_in_set(selected: set, key) -> bool:
+    """Space-toggle `key` in a selection set. Returns new state.
+    Shared by every TUI multi-select list (classify today)."""
+    if key in selected:
+        selected.discard(key)
+        return False
+    selected.add(key)
+    return True
+
+
+def selection_attr(curses, highlighted: bool, selected: bool) -> int:
+    """Row attribute: highlighted = reverse video (the TUI
+    analogue of the web cursor colour), selected = bold,
+    both = reverse+bold. Mirrors web highlighted/selected."""
+    attr = 0
+    if highlighted:
+        attr |= curses.A_REVERSE
+    if selected:
+        attr |= curses.A_BOLD
+    return attr
 
 HELP_KEYS = "j/k move · q quit · ? help"
 

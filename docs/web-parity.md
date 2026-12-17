@@ -158,7 +158,9 @@ Picker interaction (all views; drawer opens on phone/tablet):
 | `⇧Enter` / middle-click | New tab with the current selection, or the highlighted/clicked account when none is selected |
 | Plain click | Select only that account; All Transactions clears the selection (search + date range kept) |
 | `⇧`-click | Toggle that account in the selection |
-| `Alt+A` | Clear all filters (accounts, search, sort, page) except the date range |
+| `Alt+Shift+A` | Clear all filters (accounts, search, sort, page, uncategorized) except the date range. Distinguishable from `Shift+A` via `KeyboardEvent.altKey`; plain `Alt+A` no longer clears |
+| `Alt+[` / `Alt+]` / `Alt+\|` | Focus Accounts / right-hand panel (Details/Statistics/Settings/Transactions/Agent) / middle-main panel; drawers open on small widths |
+| `Space` (transaction highlighted) | Toggle that transaction's multi-selection (also Rules rows, Import Include; TUI classify Space + `A` bulk-accept). Ctrl-click toggles, Shift-click range-selects. Checkboxes invisible at rest (space reserved, opacity only), visible on hover, when checked/selected, on cursor/focus row, and while selection mode is active. Transaction/Rules/Import rows use the Accounts selected/highlighted colours via shared `--selected-*`/`--highlighted-*` theme vars |
 | Filter pills | One per selected account (+ search); name links to its Transactions, × removes only that one |
 
 - Selected = theme blue, highlighted = theme cursor
@@ -306,7 +308,7 @@ also 320px), portrait and landscape; content/numbers first.
 | Item | Behaviour |
 |---|---|
 | Nav | …Workflows, **Rules (7)**, **Import (8)**; footer/help 1–8 |
-| Clear filters | **Alt+A**; plain `a` focuses Accounts outside the panel, types inside it; date range kept |
+| Clear filters | **Alt+Shift+A**; plain `a` focuses Accounts outside the panel, types inside it; date range kept |
 | Rules toolbar | Search → rules-file dropdown → Save (visible only when dirty; Ctrl+S); diff preview before save; undo after save; last file remembered per org |
 | Rules editing | Category is plain button-text at rest with a ↗ Transactions link beside it (viewers: the name itself is the link); click/Enter edits with fuzzy autocomplete; new category badged `new`; Enter/blur-valid commits, blur-invalid reverts, Esc reverts |
 | Rules multi-select | Ctrl/⌘-click, Shift-click range, Shift+↑/↓ extend, touch checkbox/long-press; bulk bar >1 with autocomplete + AI Suggestion |
@@ -320,6 +322,6 @@ also 320px), portrait and landscape; content/numbers first.
 | Import discoverability | **⇪ Import CSV** button in Transactions toolbar + empty states; Import page heading/panel explains auto + manual categorization; **Try a sample CSV** runs the full flow on synthetic data |
 | Import auto-cat | All org `*.rules` files apply (prosperity → others A–Z → learned last, first match wins); manual/AI-applied rows clear “check me” (`manual/ai (applied) · 100%`); Esc reverts a category edit; invalid category blocks Confirm; mapping change after preview locks Confirm until re-preview (edits preserved); double-submit/double-script guarded |
 | Uncategorized toggle | Transactions only: **button** (not checkbox) immediately right of Read-Only, font −/+ after it; default OFF, `aria-pressed`, live count badge; shortcut **`u`** (not while typing) |
-| Filter | `?uncategorized=1`; any posting whose account is/ends `:uncategorized`; composes with period, Accounts, search, pagination; pill × removes it; **Alt+A** clears it, date kept |
+| Filter | `?uncategorized=1`; any posting whose account is/ends `:uncategorized`; composes with period, Accounts, search, pagination; pill × removes it; **Alt+Shift+A** clears it, date kept |
 | Inline categorize | Uncategorized row category is button-text at rest; click/Enter (edit mode) → fuzzy autocomplete, new category allowed, Esc/blur reverts, Enter commits (backup + atomic + re-parse); AI Suggestion beside field; learn-rule checkbox unchecked by default; row leaves queue, next row focused |
 | API | `POST /api/transactions/categorize` (editor/owner; viewer 403; stale 409; split 400) |

@@ -10,7 +10,7 @@ off, Transactions only), filter pill / reset / page_qs
 preservation, empty states, and POST
 /api/transactions/categorize (ACL, learn only on explicit
 true, stale-index 409, archived 409, backup + re-parse).
-JS behaviour (u shortcut, Alt+A intercept, editor, queue
+JS behaviour (u shortcut, Alt+Shift+A intercept, editor, queue
 flow) is asserted on the shipped static file text; the file
 needs a static_routes whitelist entry (coordinator).
 """
@@ -193,7 +193,7 @@ def test_pill_reset_and_qs_preservation(tmp_path):
                                  "search": "shop"})
     html = render_view(data, "transactions", True)
     assert 'filter-pill uncat-pill">Uncategorized only' in html
-    # Pill x and reset (Alt+A target) drop uncategorized, keep date.
+    # Pill x and reset (Alt+Shift+A target) drop uncategorized, keep date.
     assert "uncategorized=1" not in html.split(
         "uncat-pill")[1].split("</span>")[0]
     assert 'name="uncategorized" value="1"' in html  # search form
@@ -332,7 +332,7 @@ def test_uncategorized_js_contract():
           "web" / "static" / "uncategorized.js").read_text()
     assert len(js.splitlines()) <= 300
     for marker in ('"u"', "uncategorized-toggle",
-                   "Alt+A", "KeyA", "uncat-cat-btn",
+                   "Alt+Shift+A", "isClearFilters", "uncat-cat-btn",
                    "/api/transactions/categorize",
                    "/api/ai/suggest", "AI Suggestion",
                    "Learn rule for this description",

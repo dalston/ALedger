@@ -27,6 +27,8 @@ bin/aledger check                # parse + balance-check the journal
 bin/aledger web                  # web/API on http://127.0.0.1:8080 (token required)
 # Web Transactions: 'Uncategorized only' button (right of Read-Only,
 # shortcut u, ?uncategorized=1) + inline categorize; 'Import CSV'
+# Space toggles transaction selection; Alt+Shift+A clears filters
+# (date kept); Alt+[/]/| focus Accounts/detail/main panels
 # button opens Import tab (8) — auto/manual categorization, sample CSV.
 # Browser: open http://127.0.0.1:8080/ — a login page asks for the token
 # (from $ALEDGER_DATA/config/.web-token); API clients keep using

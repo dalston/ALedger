@@ -4,8 +4,7 @@ Transactions/Calendar/Workflows) inside web.shell.
 Data: web.parity_data.build_page_data. Escaped everywhere;
 per-commodity amounts as supplied; viewer read-only is
 server-enforced (buttons hidden/disabled here is only UX).
-Category/chart links: web.links + static/chart-links.js
-(category + range; search/sort dropped; payees drill by search).
+Category/chart links: web.links + static/chart-links.js.
 """
 from __future__ import annotations
 
@@ -23,9 +22,9 @@ from .views_extra import (calendar_view, transactions_view,
 __all__ = ["render_view", "VIEWS"]
 
 VIEWS = ("dashboards", "budget", "burndown", "transactions", "calendar", "workflows", "rules", "import")
-_PATHS = {"dashboards": "/", "budget": "/budget","burndown": "/burndown", "transactions": "/transactions",
-          "calendar": "/calendar", "workflows": "/workflows",
-          "rules": "/rules", "import": "/import"}
+_PATHS = {"dashboards": "/", "budget": "/budget", "burndown": "/burndown",
+          "transactions": "/transactions", "calendar": "/calendar",
+          "workflows": "/workflows", "rules": "/rules", "import": "/import"}
 
 
 def _filters(data):
@@ -80,7 +79,7 @@ def _search_bar(data, view):
     return f"""<form class="global-search-bar" method="get"
  action="{_PATHS[view]}">
 <a class="reset-filters-btn" href="{reset}"
- title="Clear all filters except the date range (Alt+A)">↺</a>
+ title="Clear all filters except the date range (Alt+Shift+A)">↺</a>
 {hidden_html}
 <input id="search-box" type="search" name="search"
  placeholder="Search… (/)" value="{esc(data['search'])}"
@@ -133,7 +132,8 @@ def _txn_rows(data, txns, can_write):
                 f'<button type="button" data-action="delete">'
                 f'Delete</button></span>')
         rows.append(
-            f'<tr tabindex="0" data-index="{t["index"]}" '
+            f'<tr tabindex="0" aria-selected="false" '
+            f'data-index="{t["index"]}" '
             f'data-date="{esc(t["date"])}" '
             f'data-description="{esc(t["description"])}" '
             f'data-category="{esc(t["category"])}" '
@@ -150,7 +150,7 @@ def _txn_table(data, txns, can_write, empty_html=None):
     if not txns:
         if empty_html: return empty_html
         msg = ("No transactions match the current filters — "
-               "press Alt+A to clear them (date range is kept)"
+               "press Alt+Shift+A to clear them (date range is kept)"
                if _filtering(data) else "No transactions")
         return f'<div class="empty">{esc(msg)}</div>'
     return ('<div class="table-wrap"><table id="txn-table"><thead><tr>'
@@ -274,7 +274,7 @@ def _burndown(data, can_write):
 <p>Cumulative expense spend vs linear budget pace, per commodity.</p>
 {cat_row}
 {('<div class="empty">No transactions match the current '
-  'filters this month — press Alt+A to clear them</div>'
+  'filters this month — press Alt+Shift+A to clear them</div>'
   if _filtering(data) and not data.get("month_filtered_count")
   else '')}
 <div class="table-wrap"><table><thead><tr><th>Day</th>

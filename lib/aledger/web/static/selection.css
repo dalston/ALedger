@@ -1,0 +1,41 @@
+/* Selection states + multi-select checkboxes for transaction
+   list widgets. Loaded after components.css. */
+/* Transaction lists use the Accounts selection scheme exactly
+   (themes.css --selected-*/--highlighted-*): selected = theme
+   blue, highlighted (cursor) = theme cursor colour, both =
+   cursor fill + inset blue ring. Links/buttons/tags inside a
+   state row inherit its foreground so text stays AA. */
+#txn-table tbody tr.selected,.import-table tbody tr.selected{
+  background:var(--selected-bg);color:var(--selected-fg)}
+#txn-table tbody tr.cursor,.import-table tbody tr.cursor{
+  background:var(--highlighted-bg);color:var(--highlighted-fg);
+  box-shadow:var(--shadow-sm)}
+#txn-table tbody tr.selected.cursor,
+.import-table tbody tr.selected.cursor{
+  background:var(--highlighted-bg);color:var(--highlighted-fg);
+  box-shadow:var(--selected-ring),var(--shadow-sm)}
+#txn-table tbody tr.selected a,#txn-table tbody tr.cursor a,
+#txn-table tbody tr.selected button,
+#txn-table tbody tr.cursor button,
+#txn-table tbody tr.selected .tag,
+#txn-table tbody tr.cursor .tag,
+.import-table tbody tr.selected .import-badge,
+.import-table tbody tr.cursor .import-badge{color:inherit}
+#txn-table tbody tr.selected .tag,
+#txn-table tbody tr.cursor .tag{background:rgba(127,127,127,.25)}
+/* Multi-select checkboxes: invisible at rest, space always
+   reserved (opacity only — never display:none, no reflow).
+   Visible on row hover, when checked/selected, when the row
+   is the keyboard cursor or holds focus, and while selection
+   mode is active (>=1 selected) so keyboard/touch users are
+   never stranded. First touch tap selects the row, which
+   reveals its checked checkbox. */
+.txn-select{width:20px;height:20px;accent-color:var(--blue);
+  opacity:0;transition:opacity var(--transition)}
+#txn-table tbody tr:hover .txn-select,
+#txn-table tbody tr:focus-within .txn-select,
+#txn-table tbody tr.cursor .txn-select,
+#txn-table tbody tr.selected .txn-select,
+#txn-table.selection-mode .txn-select,
+.txn-select:checked,.txn-select:focus-visible{opacity:1}
+#bulk-count{font-weight:700}

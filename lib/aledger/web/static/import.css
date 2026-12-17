@@ -105,7 +105,17 @@
 .import-suggestion button:hover,
 .import-suggestion button:focus-visible{
   box-shadow:var(--shadow);text-decoration:underline}
-.import-include{width:22px;height:22px}
+/* Include checkbox: invisible at rest, space reserved
+   (opacity only); visible on hover, checked (included),
+   cursor/focus rows. Selected/cursor row colours are the
+   shared Accounts scheme in selection.css. */
+.import-include{width:22px;height:22px;opacity:0;
+  transition:opacity var(--transition)}
+.import-table tbody tr:hover .import-include,
+.import-table tbody tr:focus-within .import-include,
+.import-table tbody tr.cursor .import-include,
+.import-table tbody tr.selected .import-include,
+.import-include:checked,.import-include:focus-visible{opacity:1}
 @media (max-width:720px){
   .import-page{padding:4px 0 24px}
   .import-card{padding:12px}

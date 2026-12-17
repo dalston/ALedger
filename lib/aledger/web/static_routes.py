@@ -22,11 +22,17 @@ STATIC_FILES = {
         "responsive.css", "text/css; charset=utf-8"),
     "/static/accounts.css": (
         "accounts.css", "text/css; charset=utf-8"),
+    "/static/selection.css": (
+        "selection.css", "text/css; charset=utf-8"),
     "/static/theme.js": ("theme.js",
                          "text/javascript; charset=utf-8"),
+    "/static/keys.js": ("keys.js",
+                        "text/javascript; charset=utf-8"),
     "/static/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/static/entry.js": ("entry.js",
                          "text/javascript; charset=utf-8"),
+    "/static/selection.js": ("selection.js",
+                             "text/javascript; charset=utf-8"),
     "/static/interact.js": ("interact.js",
                             "text/javascript; charset=utf-8"),
     "/static/accounts.js": ("accounts.js",

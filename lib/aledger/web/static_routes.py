@@ -68,6 +68,14 @@ STATIC_FILES = {
     "/static/bg-light.svg": ("bg-light.svg", "image/svg+xml"),
     "/static/bg-forest.svg": (
         "bg-forest.svg", "image/svg+xml"),
+    "/static/journal.css": ("journal.css",
+                            "text/css; charset=utf-8"),
+    "/static/journal.js": ("journal.js",
+                           "text/javascript; charset=utf-8"),
+    "/static/journal-editor.js": (
+        "journal-editor.js", "text/javascript; charset=utf-8"),
+    "/static/journal-vim.js": (
+        "journal-vim.js", "text/javascript; charset=utf-8"),
 }
 _cache: dict[str, tuple[bytes, str]] = {}
 

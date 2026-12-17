@@ -93,6 +93,21 @@ def log_error(verb: str, path: str, status: int, code: str,
                                   exc.__traceback__, file=sys.stderr)
 
 
+def _journal_actions(code: str) -> str:
+    """Broken journal/rules: fix it, or ignore for this session."""
+    if code not in ("bad-journal", "bad-rules"):
+        return ""
+    return ('<p class="error-actions">'
+            '<a class="btn-primary" href="/journal">'
+            "Open Journal Editor</a> "
+            '<form method="post" action="/journal/ignore">'
+            '<button type="submit">Ignore errors and continue'
+            "</button></form></p>"
+            "<p>Ignoring lasts for this browser session only; "
+            "pages render degraded until the journal parses."
+            "</p>")
+
+
 def error_html(status: int, code: str, message: str,
                hint: str) -> bytes:
     """Browser error page in the app shell/theme (login pattern)."""
@@ -109,6 +124,7 @@ def error_html(status: int, code: str, message: str,
 <h1>{status} · {esc(code)}</h1>
 <p role="alert">{esc(message)}</p>
 <p>Hint: {esc(hint)}</p>
+{_journal_actions(code)}
 <p><a href="/">Back to dashboard</a> ·
 <a href="/api/health">Health check</a></p>
 <p>Details: <code>docker logs aledger</code> ·

@@ -86,7 +86,8 @@ class HandlerBase:
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             for k, v in (headers or {}).items():
-                self.send_header(k, v)
+                for value in (v if isinstance(v, list) else [v]):
+                    self.send_header(k, value)
             self.end_headers()
             if body:
                 self.wfile.write(body)
@@ -135,6 +136,25 @@ class HandlerBase:
                   verbose=self.verbose)
         accept = self.headers.get("Accept", "")
         path = self.path.split("?")[0]
+        # Ignore-errors session flag: degraded notice, not 422.
+        # Editor/API file routes are exempt (always reachable).
+        if body["code"] in ("bad-journal", "bad-rules") \
+                and not path.startswith(
+                    ("/journal", "/api/files", "/api/lint")):
+            from .degraded import (degraded_html, degraded_json,
+                                   ignore_errors)
+            if ignore_errors(self.headers):
+                if path.startswith("/api/"):
+                    self._json(200, degraded_json(
+                        body["code"], body["message"],
+                        body["hint"]))
+                else:
+                    self._send(200, degraded_html(
+                        body["code"], body["message"],
+                        body["hint"]),
+                        "text/html; charset=utf-8",
+                        {"Cache-Control": "no-store"})
+                return
         try:
             if "text/html" in accept \
                     and not path.startswith("/api/"):

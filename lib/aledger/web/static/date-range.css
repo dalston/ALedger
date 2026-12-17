@@ -1,0 +1,37 @@
+/* Period-bar date range: shown once as a button; click / Tab /
+   Alt+D swaps in the editable field (date-range.js). No border
+   lines — background step + shadow, underline only on
+   hover/focus. The bar stays pinned (layout.css sticky). */
+.tp-range{display:inline-flex;align-items:center;gap:8px;
+  flex:0 1 auto;min-width:0;flex-wrap:wrap}
+.tp-range-btn{background:none;box-shadow:none;
+  color:var(--fg-muted);white-space:nowrap;padding:4px 8px;
+  border-radius:var(--radius);cursor:text;
+  font-variant-numeric:tabular-nums}
+.tp-range-btn:hover,.tp-range-btn:focus-visible{
+  background:var(--bg-hover);color:var(--fg);
+  text-decoration:underline;text-underline-offset:2px}
+.tp-range-btn[hidden]{display:none}
+/* layout.css .tp-date-group{display:flex} would override the
+   hidden attribute; the editor starts hidden. */
+.tp-date-group[hidden]{display:none}
+.tp-range-input{width:min(23rem,74vw);max-width:100%;
+  padding:6px 10px;font-family:var(--font-mono);
+  font-size:.95rem}
+.tp-range-input[aria-invalid="true"]{
+  box-shadow:0 0 0 2px var(--red)}
+.tp-range-error{color:var(--red);flex:1 1 100%;
+  font-size:.9rem;line-height:1.35}
+.tp-range-error[hidden]{display:none}
+@media (max-width:720px){
+  /* Range keeps its first-line slot (responsive.css order:3);
+     the editor + error wrap full-width under it. */
+  .tp-range{flex:1 1 auto}
+  .tp-date-group{flex:1 1 100%}
+  .tp-range-input{flex:1 1 auto;width:auto;min-width:0}
+  .tp-range-btn{overflow:hidden;text-overflow:ellipsis;
+    max-width:100%}
+}
+@media (pointer:coarse),(max-width:720px){
+  .tp-range-btn,.tp-range-input{min-height:44px}
+}

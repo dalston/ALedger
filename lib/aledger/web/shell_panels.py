@@ -122,6 +122,14 @@ Calendar / Workflows / Rules / Import / Files (owner/editor only)</span></div>
 </span><span>Previous / next month</span></div>
 <div class="help-row"><span class="help-key"><kbd>t</kbd></span>
 <span>Go to today</span></div>
+<div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>D</kbd></span>
+<span>Edit date range (or click / Tab to the range in the
+period bar). Type a fuzzy range — <code>last month</code>,
+<code>last two weeks</code>, <code>yesterday</code>,
+<code>ytd</code>, <code>mtd</code>, <code>2026-01</code>,
+<code>2026-01-01 to 2026-01-31</code>, <code>all</code> —
+Enter applies, Esc cancels; an unreadable range keeps the
+previous one and says why</span></div>
 <div class="help-row"><span class="help-key"><kbd>⇧</kbd><kbd>←</kbd>
 <kbd>→</kbd></span><span>Previous / next period</span></div>
 <div class="help-row"><span class="help-key"><kbd>⇧</kbd><kbd>↑</kbd>

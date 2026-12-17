@@ -26,11 +26,11 @@ LOGIN_HTML = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>hl — ALedger sign in</title>
-<link rel="stylesheet" href="/static/themes.css?v=files1">
-<link rel="stylesheet" href="/static/layout.css?v=files1">
-<link rel="stylesheet" href="/static/components.css?v=files1">
-<link rel="stylesheet" href="/static/responsive.css?v=files1">
-<script src="/static/theme.js?v=files1"></script></head>
+<link rel="stylesheet" href="/static/themes.css?v=polish1">
+<link rel="stylesheet" href="/static/layout.css?v=polish1">
+<link rel="stylesheet" href="/static/components.css?v=polish1">
+<link rel="stylesheet" href="/static/responsive.css?v=polish1">
+<script src="/static/theme.js?v=polish1"></script></head>
 <body><main class="login-wrap"><section class="login-card">
 <div class="logo">hl <small>ALedger</small></div>
 <h1>ALedger</h1>
@@ -43,7 +43,7 @@ LOGIN_HTML = """<!doctype html>
 <button>Sign in</button></form>
 <p id="err" class="err" role="alert"></p>
 </section></main>
-<script src="/static/login.js?v=files1" defer></script>
+<script src="/static/login.js?v=polish1" defer></script>
 </body></html>"""
 
 

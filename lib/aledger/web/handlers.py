@@ -70,7 +70,7 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                     "journal_error": journal_error})
                 return
             if (parsed.path in PAGE_PATHS
-                    or parsed.path in ("/login", "/journal")) \
+                    or parsed.path in ("/login", "/files", "/journal")) \
                     and token_required \
                     and not token_ok(self.headers, token):
                 # Browser, no token: login page (200 HTML), not

@@ -1,34 +1,27 @@
-"""services.files — confined file access for the journal editor.
+"""services.files — confined file access for the Files editor.
 
-Purpose: the ONE file-access layer behind the web editor, the TUI
-  editor, and CLI lint. Everything lives under the $ALEDGER_DATA
-  root handed in by the caller; nothing outside it is reachable.
-Public API:
-  file_tree(root)            nested {name, relpath, type, size,
-                             mtime, children}; type is dir|file|
-                             locked|binary
-  read_file(root, relpath)   {relpath, text, size, mtime}
-  write_file(root, relpath, text)
-                             {relpath, backup, lint, size, mtime}
-  is_locked_relpath(relpath) hard-exclusion predicate (also lint)
-  is_lintable_relpath(relpath)
-  iter_lintable(root)        relpaths lint_tree should visit
-  org_id_for_relpath(relpath), is_archived_relpath(root, relpath)
-Depends on: core.atomic, core.errors; services.lint lazily (the
-  post-save re-lint) so lint can import the exclusions from here
-  without an import cycle. Never imports an interface.
+Purpose: the ONE confined file-access layer behind the Files
+  editor and CLI lint; everything under the caller's root.
+Public API: file_tree, read_file, write_file (returns relpath,
+  backup, lint, size, mtime, text, reordered, undated_moved),
+  is_locked/is_lintable_relpath, iter_lintable,
+  org_id/is_archived_relpath, resolve_relpath.
+Depends on: core.atomic, core.errors; services.lint lazily
+  (post-save re-lint + date-order fix), avoiding a cycle.
 Invariants:
   - Confinement: absolute paths, `..` escapes, and symlink escapes
     are rejected with coded AledgerError, never followed.
   - Locked files (`.web-token`, `users.yaml`, `*.token`,
-    `*secret*`, `*.key`, `*.pem`, `id_rsa*`) appear in the tree as
-    type `locked` and are never readable or writable here.
-  - Binary files are never editable. Per-file cap MAX_FILE_BYTES
-    (2 MiB) on both read and write.
+    `*secret*`, `*.key`, `*.pem`, `id_rsa*`) show as `locked`,
+    never readable/writable. Binary never editable; 2 MiB cap.
   - Writes are backup-then-atomic (core.atomic). Saving a still-
-    broken file is ALLOWED: this is a repair tool, so the lint
-    result is returned for the caller to surface/acknowledge,
-    never used to block the save.
+    broken file is ALLOWED (repair tool; lint is surfaced, never
+    blocks). Journal saves auto-fix date order first
+    (services.lint_fix via lint.fix_text): transactions stable-
+    sorted by date, undated entries last in their run, info
+    diagnostic "reordered N transactions" in the lint result;
+    corrupt input saves verbatim, unreordered. `text` returned
+    is what was written, so editors can refresh their buffer.
   - Archived-org read-only is the caller's ACL call; helpers below
     only report it, write_file does not enforce it.
 """
@@ -238,23 +231,27 @@ def write_file(root, relpath: str, text: str) -> dict:
     if not path.parent.is_dir():
         raise AledgerError("not-found",
                            "parent directory does not exist")
-    data = str(text).encode("utf-8")
-    if len(data) > MAX_FILE_BYTES:
-        raise AledgerError("file-too-large",
-                           f"content exceeds the {MAX_FILE_BYTES} "
-                           "byte editor cap")
     if path.is_file() and _looks_binary(path):
         raise AledgerError("binary-file",
                            "refusing to overwrite a binary file")
+    rel = _rel(base, path)
+    from .lint import fix_text, lint_text  # lazy: lint imports us
+    fixed = fix_text(rel, str(text))  # date order; no-op if clean
+    written = fixed["text"] if fixed["changed"] else str(text)
+    if len(written.encode("utf-8")) > MAX_FILE_BYTES:
+        raise AledgerError("file-too-large",
+                           f"content exceeds the {MAX_FILE_BYTES} "
+                           "byte editor cap")
     backup = backup_file(path)  # None when creating a new file
     mode = (path.stat().st_mode & 0o777) if path.is_file() else 0o600
-    atomic_write(path, str(text), mode=mode)
-    from .lint import lint_text  # lazy: lint imports exclusions here
-    rel = _rel(base, path)
+    atomic_write(path, written, mode=mode)
     st = path.stat()
     return {"relpath": rel,
             "backup": _rel(base, backup) if backup else None,
-            "lint": lint_text(rel, str(text)),
+            "lint": lint_text(rel, written)
+            + fixed["diagnostics"],
+            "text": written, "reordered": fixed["moved"],
+            "undated_moved": fixed["undated_moved"],
             "size": st.st_size, "mtime": st.st_mtime}
 
 

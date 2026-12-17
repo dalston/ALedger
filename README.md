@@ -85,7 +85,7 @@ aledger quickstart FILE.csv --organization organization-1
 | `status` | Config, data root, journal path, Ollama endpoint/model |
 | `doctor` | hledger / Ollama / journal checks (Ollama down ≠ model missing) |
 | `check [--organization H]` | Parse journal, verify every transaction balances |
-| `edit [FILE] [--ignore-errors] [--lint-only] [--print-vimscript]` · `lint` | Journal Editing IDE: nvim/vim (tree + quickfix + syntax, auto-jump first error) / lint only; web: Journal view. [docs/journal-editing.md](docs/journal-editing.md) |
+| `edit [FILE] [--ignore-errors] [--lint-only] [--print-vimscript]` · `lint` | Journal Editing IDE: nvim/vim (tree + quickfix + syntax, auto-jump first error) / lint only; web: Files view (`/files`; `/journal` redirects). `lint --fix` auto-fixes date order. [docs/journal-editing.md](docs/journal-editing.md) |
 | `import FILE [--write] [--learn-rules] [--map FIELD=COLUMN] [--date-format FMT] [--bank-account ACCT] [--ai-suggest]` | Bank CSV (Prosperity + generic header-mapped) preview; `--write` imports atomically (backup, dedupe, archive); `--learn-rules` explicit permission; `--ai-suggest` preview-only AI proposals, never applied. Web: Import tab (8) Upload (default) / Imports (pick from org `import/`, archived to `imported/` on confirm) tabs, preview, confirm, undo |
 | `rules list\|show\|generate\|edit` | List/show rules files; `generate --from-journal [--write]` learns rules from journal history; `edit` opens `$EDITOR` |
 | `budget init --from D --to D [--period auto] [--write]` | Generate a budget from actuals (fuzzy dates: `last 6 months`, `jan`, `ytd`); `budget show [--month YYYY-MM]` compares budgeted vs actual |

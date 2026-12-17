@@ -4,7 +4,9 @@ Purpose: posting-level checks for lint_journal's scanner:
   account syntax, uncategorized warning, amount parsing (the
   one journal amount parser; `@` cost counts at cost), balance
   assertions (unsupported), single-space amount separation,
-  zero amounts, amountless budget postings. Records the posting
+  amountless budget postings. Zero amounts are NEVER a finding:
+  a $0.00 posting/transaction is legitimate (David, Dec 17).
+  Records the posting
   on scan.txn for the balance check; messages never embed the
   account name or amount.
 The `scan` argument is lint_journal._Scan (duck-typed to avoid
@@ -86,10 +88,7 @@ def lint_posting(scan, lineno: int, line: str):
                 eff = cost if cost is not None else money
                 scan.used_commodities.setdefault(
                     money.commodity, lineno)
-                if money.amount == 0:
-                    scan.add(lineno, amt_col, "info",
-                             "journal-zero-amount",
-                             "posting amount is zero")
+                # Zero amount: deliberately no diagnostic.
             except Exception:  # parser msg embeds the amount
                 scan.add(lineno, amt_col, "error",
                          "journal-bad-amount",

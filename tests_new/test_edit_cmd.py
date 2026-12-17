@@ -71,7 +71,8 @@ def test_vimscript_layout(data_root, stub_lint, capsys):
     assert r"\.web-token$" in script                 # tree hide
     assert r"users\.yaml$" in script
     assert "cc 2" in script          # first ERROR (warning is #1)
-    assert "aledger lint --quickfix" in script       # :make
+    assert "aledger lint --fix --quickfix" in script  # :make
+    assert "checktime" in script  # reload after reorder
     assert "BufWritePost" in script                  # re-lint on save
     assert "backupcopy=yes" in script
     assert str(data_root) in script

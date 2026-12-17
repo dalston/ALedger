@@ -106,7 +106,12 @@ def parse_journal(text: str) -> list[Transaction]:
                 line.startswith("Y ") or line.startswith("alias ") or \
                 line.startswith("commodity ") or line.startswith("account ") or \
                 line.startswith("apply ") or line.startswith("end "):
-            current = None
+            # Flush first: a directive after a transaction must
+            # not discard it (lint_fix verify caught this).
+            if current is not None:
+                check_balanced(current)
+                txns.append(current)
+                current = None
             continue
         m = _DATE_RE.match(line)
         if m:

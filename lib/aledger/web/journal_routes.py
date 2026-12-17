@@ -1,4 +1,8 @@
-"""web.journal_routes — Journal Editor page + files/lint API.
+"""web.journal_routes — Files Editor page + files/lint API.
+(View renamed Journal -> Files Dec 17, 2026: canonical
+/files, GET /journal 303-redirects there preserving the
+query; /journal/ignore|revoke|vimrc|vim-wasm/* stay as
+aliases. Module name kept.)
 
 Thin adapter over services.files / services.lint (slice A
 contract; imported lazily so this module loads before they
@@ -28,10 +32,11 @@ from .journal_support import (COOP_COEP, archived_org, coded,
                               vim_asset)
 from .util import token_ok
 
-__all__ = ["handle_journal", "JOURNAL_PATHS"]
+__all__ = ["handle_journal", "JOURNAL_PATHS", "FILES_PATHS"]
 
-JOURNAL_PATHS = {"/journal", "/journal/ignore",
-                 "/journal/revoke"}
+FILES_PATHS = {"/files", "/files/ignore", "/files/revoke"}
+JOURNAL_PATHS = FILES_PATHS | {"/journal", "/journal/ignore",
+                               "/journal/revoke"}
 _API = {"/api/files/tree", "/api/files/read",
         "/api/files/write", "/api/lint"}
 
@@ -46,7 +51,7 @@ def _auth_write(handler, parsed, fields=None):
     """(user, org) with write ACL, or None (response sent)."""
     if handler.token_required and not token_ok(
             handler.headers, handler.token):
-        if parsed.path == "/journal" and "text/html" in \
+        if parsed.path == "/files" and "text/html" in \
                 handler.headers.get("Accept", ""):
             from .login import LOGIN_HTML
             handler._send(200, LOGIN_HTML.encode(),
@@ -55,7 +60,7 @@ def _auth_write(handler, parsed, fields=None):
         else:
             coded(handler, 401, "unauthorized",
                    "sign-in required",
-                   "sign in, then open the Journal Editor")
+                   "sign in, then open the Files Editor")
         return None
     qs = parse_qs(parsed.query)
     org = handler._org_from(qs, handler.headers, fields)
@@ -137,6 +142,12 @@ def _api(handler, parsed) -> None:
         handler._json(200, {
             "relpath": (result or {}).get("relpath", rel),
             "backup": (result or {}).get("backup"),
+            # text = what was written (date order auto-fixed);
+            # editor refreshes its buffer when it differs.
+            "text": (result or {}).get("text"),
+            "reordered": (result or {}).get("reordered", 0),
+            "undated_moved": (result or {}).get(
+                "undated_moved", 0),
             "lint": lint, "counts": counts(lint),
             "saved_with_errors": any(
                 i["severity"] == "error" for i in lint)})
@@ -145,7 +156,16 @@ def _api(handler, parsed) -> None:
 def handle_journal(handler, parsed) -> bool:
     """True when this module owned the request."""
     path = parsed.path
-    if path.startswith("/journal/vim-wasm/"):
+    if path == "/journal":
+        # Renamed view: old URL keeps working via redirect,
+        # query (organization/path/line) preserved.
+        location = "/files" + ("?" + parsed.query
+                                if parsed.query else "")
+        handler._send(303, b"", "text/plain",
+                      {"Location": location})
+        return True
+    if path.startswith(("/files/vim-wasm/",
+                        "/journal/vim-wasm/")):
         name = path.rsplit("/", 1)[-1]
         if name not in VIM_WASM_FILES:
             coded(handler, 404, "not-found", "no such asset",
@@ -155,7 +175,8 @@ def handle_journal(handler, parsed) -> bool:
             return True
         vim_asset(handler, name)
         return True
-    if path in ("/journal/ignore", "/journal/revoke"):
+    if path in ("/files/ignore", "/files/revoke",
+                "/journal/ignore", "/journal/revoke"):
         if handler.command != "POST":
             coded(handler, 405, "method-not-allowed",
                    "POST required", "use the error-page button")
@@ -165,16 +186,16 @@ def handle_journal(handler, parsed) -> bool:
             coded(handler, 401, "unauthorized",
                    "sign-in required", "sign in first")
             return True
-        if path == "/journal/ignore":
+        if path.endswith("/ignore"):
             handler._send(303, b"", "text/plain",
                           {"Set-Cookie": set_cookie(),
                            "Location": "/"})
         else:
             handler._send(303, b"", "text/plain",
                           {"Set-Cookie": clear_cookie(),
-                           "Location": "/journal"})
+                           "Location": "/files"})
         return True
-    if path == "/journal/vimrc":
+    if path in ("/files/vimrc", "/journal/vimrc"):
         if _auth_write(handler, parsed) is None:
             return True
         qs = parse_qs(parsed.query)
@@ -183,7 +204,7 @@ def handle_journal(handler, parsed) -> bool:
                       "text/plain; charset=utf-8",
                       dict(COOP_COEP))
         return True
-    if path == "/journal":
+    if path == "/files":
         auth = _auth_write(handler, parsed)
         if auth is None:
             return True

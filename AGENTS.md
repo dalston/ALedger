@@ -108,8 +108,10 @@ bin/aledger web --single-user         # testing only: bypass user mgmt + token
                                       #  bin/refresh.sh --single-user)
 bin/aledger --install                 # systemd user unit (NOT enabled on boot)
 bin/aledger --uninstall
-bin/refresh.sh                        # tests + install + docker build + compose up
+bin/refresh.sh                        # ssh-agent/key + git pull + tests + install
+                                      # + down running container + build + up
 bin/refresh.sh -d                     # detached; --fast skips tests/install; --tests-only
+bin/refresh.sh --no-ssh --no-pull     # skip ssh-agent/ssh-add and git pull
 bin/refresh.sh --diagnose               # docker ps, logs, curl /api/health, port check (no rebuild)
 bin/aledger entry add --description DESC --account ACCT --amount 12.34 --yes
 bin/aledger entry list|edit N|delete N|undo|tag N TAG|untag N TAG [--json]

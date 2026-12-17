@@ -124,8 +124,10 @@ Legacy launcher (unchanged in this PR): `bin/hl <command>` — see `AGENTS.md`.
 ## Docker
 
 ```bash
-bin/refresh.sh                   # tests + install + build + compose up (one command)
+bin/refresh.sh                   # ssh-agent/key + git pull + tests + install
+                                 # + take running container down + build + up
 bin/refresh.sh -d                # same, detached; --fast skips tests/install
+bin/refresh.sh --no-ssh --no-pull  # skip ssh-agent/ssh-add and git pull
 bin/refresh.sh --diagnose        # docker ps + logs + curl /api/health (no rebuild)
 docker build -t aledger:latest .
 docker compose up --build        # web on http://127.0.0.1:8080

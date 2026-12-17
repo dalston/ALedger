@@ -30,7 +30,8 @@ from .login import LOGIN_HTML, cookie_name, handle_login
 from .org_routes import OrgRoutesMixin
 from .parity_routes import PAGE_PATHS, handle_page, handle_parity_api
 from .static_routes import handle_static
-from .util import balances, token_ok
+from ..services.accounts import balances
+from .util import token_ok
 
 __all__ = ["make_handler"]
 

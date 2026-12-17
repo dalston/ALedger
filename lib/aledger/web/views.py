@@ -16,7 +16,7 @@ from .links import category_link, category_links_row, month_range
 from .shell import esc, page_qs, render_page
 from .import_page import render_import_content
 from .rules_page import render_rules_content
-from .account_filter import is_uncategorized_account
+from ..services.filtering import is_uncategorized_account
 from .views_extra import (calendar_view, transactions_view,
                           workflows_view)
 

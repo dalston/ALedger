@@ -118,7 +118,7 @@ def _report(handler, parsed, user, organization) -> None:
         return
     from ..reports import build_report
     from ..reports.render import render_report
-    from .account_filter import (parse_account_filters,
+    from ..services.filtering import (parse_account_filters,
         parse_uncategorized, search_matches, txn_is_uncategorized,
         txn_matches)
     path = journal_file(organization)
@@ -160,7 +160,7 @@ def _categorize(handler, user, organization, data) -> None:
     """Inline manual categorization. Caller did token check;
     write ACL here (viewer 403, can still toggle the filter)."""
     from ..core.errors import AledgerError
-    from .account_filter import is_uncategorized_account
+    from ..services.filtering import is_uncategorized_account
     unknown = set(data) - _CAT_FIELDS
     index, account = data.get("index"), data.get("account")
     learn = data.get("learn_rule", False)

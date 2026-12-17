@@ -1,14 +1,10 @@
 """web.parity_data — data for the original-POC-parity pages.
 
-Purpose: one dict per page render from existing helpers
-  (dashboard_data, tui.logic tree, reports.burndown,
-  budget.show_budget, ops.list_workflows). No HTML, no second
-  balance implementation, no logging of financial data.
+Purpose: one dict per page render from shared services
+  (accounts tree, filtering, filtered_views, reports, budget).
+  No HTML, no second balance implementation, no financial logs.
 Inputs: organization + query dict (period/begin/end/account/
-  search/month/page/sort/uncategorized). ``account`` may repeat;
-  every centre-panel figure is computed server-side from the
-  set matching period + search + account prefixes +
-  uncategorized-only (web.account_filter's one definition).
+  search/month/page/sort/uncategorized); account may repeat.
 Invariants: Decimal money; per-commodity, never summed across
   commodities; corrupt journal raises (handler -> 500 JSON).
 """
@@ -20,17 +16,18 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from ..budget import show_budget
-from ..core.money import Money
+from ..core.money import Money, format_balances
 from ..core.paths import journal_file
 from ..entry.journal_text import comment_tags
 from ..journal import parse_file
 from ..reports import burndown
-from ..core.money import format_balances
 from ..services.accounts import build_tree, flatten_tree
-from .account_filter import (budget_filtered, calendar_filtered,
-    dashboard_filtered,
-    parse_account_filters, parse_uncategorized, search_matches,
-    txn_is_uncategorized, txn_matches)
+from ..services.filtered_views import (budget_filtered,
+                                       calendar_filtered,
+                                       dashboard_filtered)
+from ..services.filtering import (parse_account_filters,
+                                  parse_uncategorized, search_matches,
+                                  txn_is_uncategorized, txn_matches)
 from .dashboard_data import build_dashboard_data
 
 __all__ = ["build_page_data", "period_range", "PERIODS"]

@@ -1,7 +1,8 @@
 # Vibe-Coding Guidelines — ALedger
 
 > Style: no prose — tables, checklists, code blocks only.
-> Authority: user decisions, Dec 10 2026, branch `overhaul/vibe-coding-architecture`.
+> Authority: user decisions, Dec 10–16 2026, branch `overhaul/vibe-coding-architecture`.
+> Structure map + audit: `docs/codebase-structure.md`.
 
 ## 1. Ground rules
 
@@ -9,7 +10,7 @@
 |---|---|
 | 1 | Plaintext hledger journal is the source of truth. No database. |
 | 2 | All persistent organization data/config/logs/metrics live under `$ALEDGER_DATA` (default `$HOME/.aledger/`). |
-| 3 | Work in a branch. Open a PR. Never commit to `main`. |
+| 3 | Work in the branch, push upstream. No PRs. Never commit to `main`. |
 | 4 | Never commit real financial data, credentials, tokens, or `$ALEDGER_DATA` contents. Synthetic fixtures only. |
 | 5 | Never break hledger compatibility. Journal must parse with stock `hledger`. Verify with `hledger check` where available. |
 | 6 | Money is `Decimal`. `float` for money is a build failure. |
@@ -17,13 +18,15 @@
 | 8 | Every write tool defaults to dry-run preview. Mutation needs `--commit` / `--yes` / `confirmed=true`. |
 | 9 | Expert-system rules are the unbreakable core. Ollama/AI is optional only, never required. AI failure never breaks a command. |
 | 10 | Web binds `127.0.0.1` by default; token required by default. Never default to `0.0.0.0` or no-auth. |
+| 11 | **Standing rule (David, Dec 16 2026): always structure for vibe coding** — CLI/TUI/GUI/API share the same back-end libraries, thin interface adapters, no duplicated domain logic, libraries sized for optimum AI context — unless repo context files explicitly say not to or David requests otherwise. |
 
 ## 2. Module-size budget
 
 | Budget | Limit | Action if exceeded |
 |---|---|---|
-| Target | ≤ 300 lines per module | — |
-| Hard cap | 500 lines | Split before PR; no exceptions without user approval |
+| Target | 120–250 lines per module | — |
+| Hard cap | 300 lines (test-enforced, `test_structure.py`) | Split before push; no exceptions without user approval |
+| Too small | < ~40 lines, one trivial function | Fold into neighbour; extra reads cost context |
 | Single responsibility | 1 concern per module | Extract the second concern |
 | Function | ≤ 50 lines | Extract helper |
 | Test file | Mirrors one module | `tests_new/test_<module>.py` |
@@ -71,7 +74,14 @@ Invariants:
 | Money | `aledger.core.money` (`Money`, `parse_money`) |
 | Atomic writes | `aledger.core.atomic` (`atomic_write`, `atomic_write_bytes`) |
 | Journal parse / balance / render | `aledger.journal` (`parse_journal`, `check_balanced`, `render_transaction`) |
-| CSV import (Prosperity) | `aledger.csv_import` (`parse_prosperity`, `BankRow`) |
+| CSV import (Prosperity + generic) | `aledger.csv_import` |
+| Journal load/backup/validate | `aledger.services.journal_store` |
+| Accounts/tree/balances | `aledger.services.accounts` |
+| Filtering (account/search/uncategorized) | `aledger.services.filtering` |
+| Classify queue / recategorize | `aledger.services.classify`, `aledger.services.recategorize` |
+| Month/date helpers | `aledger.core.dates` |
+| CLI org/confirm/emit/bold | `aledger.cli_helpers` |
+| HTML escape | `aledger.web.html.esc` |
 | Rules parsing | `aledger.rules` (`parse_rules`, `match_account`) — ONE parser |
 | Categorisation | `aledger.categorize` (`Categoriser`) |
 | Ollama | `aledger.ai` (`OllamaClient`, distinct `OllamaUnreachable` / `OllamaModelMissing`) |
@@ -86,11 +96,11 @@ or contains `reuse-audit: none-applicable` + one-line justification.
 
 ## 6. How to add a command
 
-- [ ] 1. Logic in `lib/aledger/<package>/` (≤ 300 lines, header §4). No business logic in `cli.py`.
+- [ ] 1. Logic in a shared back-end library (`services/` or domain package, 120–250 lines, header §4). No business logic in any interface adapter.
 - [ ] 2. Wire it in `lib/aledger/cli.py` (`_build_parser` + dispatch). Dry-run by default.
 - [ ] 3. Add row to the command table in `README.md` and `AGENTS.md`.
 - [ ] 4. Add `tests_new/test_<name>.py` (fixture journal in `tmp_path`, never real data).
-- [ ] 5. Run `PYTHONPATH=lib python3 -m pytest tests_new/ -q` — green before PR.
+- [ ] 5. Run `PYTHONPATH=lib python3 -m pytest tests_new/ -q` — green before push.
 
 ```python
 # lib/aledger/<package>/__init__.py — skeleton

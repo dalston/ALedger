@@ -32,7 +32,7 @@ from ..core.paths import journal_file
 from ..entry.journal_text import comment_tags
 from ..journal import parse_file
 from ..org import list_organizations, load_metadata
-from .util import balances
+from ..services.accounts import balances
 
 __all__ = ["build_dashboard_data"]
 

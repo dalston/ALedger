@@ -8,19 +8,20 @@
 | Money | `Decimal` only. Multi-currency, USD default. Display conversion never rewrites the journal. |
 | AI | Local Ollama, optional only. Rules/heuristics are the core. |
 | Branching | Branch only, no PRs. Never commit to `main`. Push to `overhaul/vibe-coding-architecture`. |
+| Structure (standing rule, David Dec 16 2026) | Always structure for vibe coding: CLI/TUI/GUI/API share the same back-end libraries, thin interface adapters, no duplicated domain logic, libraries sized for optimum AI context (~120–250 lines, cap 300, single responsibility) — unless repo context files explicitly say not to or David requests otherwise. See `docs/codebase-structure.md`. |
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `lib/aledger/` | New code. Small packages, ≤ 300 lines/module. See `docs/architecture.md`. |
+| `lib/aledger/` | New code. Shared `services/` back-end + thin CLI/TUI/Web adapters, ≤ 300 lines/module. See `docs/codebase-structure.md`. |
 | `lib/hl/` | Legacy prototype (104 modules). Working, untouched in the overhaul PR. See `MIGRATION.md`. |
 | `bin/aledger` | Wrapper: run locally, `--docker`, `--install` / `--uninstall` (systemd) |
 | `bin/hl` | Legacy launcher |
 | `data-example/` | Synthetic 6-month organization data (164 txns) + Prosperity CSVs + rules + budget + generator |
-| `tests_new/` | Tests for new code (461 tests, no network) |
+| `tests_new/` | Tests for new code (556+ tests, no network; incl. `test_structure.py`) |
 | `tests/` | Legacy test suite (not run in the overhaul PR) |
-| `docs/` | `vibe-coding.md`, `architecture.md`, `llm-selection.md`, `audit-2026-12-10.md` |
+| `docs/` | `codebase-structure.md`, `vibe-coding.md`, `web-parity.md`, `architecture.md`, `audit-2026-12-10.md` |
 | `ASSETS/` | Agent scratch space. Never imported by product code. |
 | `deploy/aledger.service` | Systemd unit template (ships disabled) |
 | `Dockerfile`, `docker-compose.yml` | Container: `python:3.12-slim` + hledger |
@@ -29,7 +30,8 @@
 
 | Package | Responsibility | Key file |
 |---|---|---|
-| `core` | paths (`$ALEDGER_DATA`), config, `Decimal` money, atomic writes | `core/paths.py`, `core/money.py`, `core/atomic.py`, `core/config.py` |
+| `core` | paths (`$ALEDGER_DATA`), config, `Decimal` money, dates, account syntax, atomic writes | `core/paths.py`, `core/money.py`, `core/dates.py`, `core/accounts.py`, `core/atomic.py`, `core/config.py` |
+| `services` | Shared back-end for CLI/TUI/GUI/API: journal store, accounts/tree/balances, filtering, filtered views, classify queue, recategorize. Interfaces are thin adapters over this. | `services/journal_store.py`, `services/accounts.py`, `services/filtering.py`, `services/classify.py` |
 | `journal` | Parse/write/balance-check journals (incl. `@` cost, `commodity`/`P` directives) | `journal/__init__.py` |
 | `csv_import` | Prosperity CSV profile: `date,description,check_number,amount,balance,order,category`, `%m/%d/%Y` | `csv_import/__init__.py` |
 | `rules` | ONE rules parser (`if` + `account2`, `\|` alternation, bare `account2` default) | `rules/__init__.py` |
@@ -44,7 +46,7 @@
 | `web` | Web/API, original-POC-parity interface (docs/web-parity.md). Native: 127.0.0.1; Docker: 0.0.0.0 in-container (host mapping stays 127.0.0.1:8080). Bearer token or login cookie required; /api/* 401 JSON without. Pages: / Dashboards, /budget, /burndown, /transactions, /calendar, /workflows, /rules (7, GUI rules editor), /import (8, CSV preview/confirm/undo) — proportional FiraSans/Ubuntu/NotoSans Nerd Font stack (16px default, −/+ beside Read-Only, persisted; mono only for money/code), dark/light/forest themes (hl-theme, WCAG AA; forest replaces slate, stored slate migrates to forest; per-theme SVG background art (dark = colourful nebula space scene, full-page cover + portrait phone variant; light/forest tiles), Settings checkbox default on, aledger-background-image), hl header, pinned period bar, Accounts picker (a focus outside panel / types inside, ↑/↓, Space/Enter toggle, Shift+Enter/middle-click new tab, Shift+click toggle, plain click select-only, Alt+A clears filters except date range; repeatable ?account= server-side filter across all views), category/chart-element links to Transactions (category + current range, search/sort dropped; Shift/Ctrl-click chart elements accumulate, release navigates), detail pane, Quick Entry, edit-mode toggle, keyboard shortcuts. Static assets whitelist-served from web/static/ (ETag/cache, pre-auth, no data). Viewer read-only server-enforced; every string escaped; no financial data in logs. Handler errors -> 500 internal_error JSON; /api/health never raises. | `web/handlers.py`, `web/handler_base.py`, `web/shell.py`, `web/views.py`, `web/parity_data.py`, `web/parity_routes.py`, `web/account_filter.py`, `web/static_routes.py`, `web/static/`, `web/login.py` |
 | `org` | Organization CRUD + archive lifecycle + legacy households/ migration. Metadata in `organizations/<id>/config/metadata.yaml`; delete moves to `trash/`. | `org/core.py`, `org/migrate.py`, `org/flags.py`, `org/cli.py` |
 | `cli` | `aledger` dispatch: status, doctor, check, init, quickstart, import, rules, budget, remote, web, org, organizations, categories, calendar, classify | `cli.py` |
-| `tui` | Curses screens + headless modes: `categories` (tree, rename/merge), `calendar` (month, per-day totals), `classify` (uncategorized queue, learn-on-confirm). Logic in `tui/logic.py` + `tui/queue.py` (TTY-free, tested); screens are thin curses wrappers. Writes are text-level journal rewrites (backup + atomic write + re-parse). | `tui/logic.py`, `tui/queue.py`, `tui/calendar.py`, `tui/categories.py`, `tui/classify.py`, `tui/common.py` |
+| `tui` | Curses screens + headless modes: `categories` (tree, rename/merge), `calendar` (month, per-day totals), `classify` (uncategorized queue, learn-on-confirm). Logic in `services/` (TTY-free, tested; `tui/logic.py`/`tui/queue.py` are shims); screens are thin curses wrappers. Writes are text-level journal rewrites (backup + atomic write + re-parse). | `tui/logic.py`, `tui/queue.py`, `tui/calendar.py`, `tui/categories.py`, `tui/classify.py`, `tui/common.py` |
 | `initcmd` / `quickstart` | First run: `init --example/--empty`, `status`, `quickstart FILE.csv` | `initcmd.py`, `quickstart.py` |
 | `budget_cmd` / `rules_cmd` / `remote_cmd` | Subcommand front ends for budget / rules / remote | `budget_cmd.py`, `rules_cmd.py`, `remote_cmd.py` |
 | `remote` | Workstation HTTP client for the container API (stdlib urllib) | `remote/__init__.py` |

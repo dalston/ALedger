@@ -49,6 +49,10 @@ def handle_page(handler, parsed, user: str,
     # account= repeats for the multi-select account filter.
     qs["account"] = raw.get("account", [])
     data = build_page_data(organization, qs)
+    # Organization picker rows: orgs this user may access, with
+    # roles, so owner-only CRUD icons render only for owners.
+    data["org_rows"] = handler._org_list_for(user, False)
+    data["org_can_create"] = handler._can_create(user)
     html = render_view(data, view,
                        can_write(handler, user, organization))
     handler._send(200, html.encode(), "text/html; charset=utf-8",

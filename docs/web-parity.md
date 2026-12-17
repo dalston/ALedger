@@ -81,7 +81,7 @@ clearly marked “Not yet migrated”, never silently omitted).
 | Quick Entry receipt drop/browse + OCR | ⬜ | Drop zone shell, marked; CLI `aledger receipt` |
 | Entry undo toast | 🟡 | Undo last entry button ✅; toast-embedded undo ⬜ |
 | Status info in header | ✅ | Org · txn count · journal ok/error |
-| Org switcher | ✅ | Header select (new-code feature, kept) |
+| Org switcher | ✅ | Header Organization drop-down menu (new-code feature): switch orgs; owners in Editing mode get pencil (rename name/ID, directory renamed) + trash (confirm, move to trash, last org refused) per row and "+ Add a new Organization"; non-owners see no CRUD controls; CRUD disabled in Read-Only mode |
 | Keyboard: j/k/↑/↓, g/G, Enter, PgUp/PgDn | 🟡 | j/k/arrows/g/G ✅; PgUp/PgDn ⬜ |
 | Keyboard: `/` search, Esc clear/close, `?` help | ✅ | |
 | Keyboard: 1–5 views | ✅ | 1–6 (Burn-down inserted, original order kept) |

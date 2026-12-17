@@ -2,7 +2,7 @@
 
 Commands: status, doctor, check, init, quickstart, import,
 categorize, rules, budget, forecast, remote, web, organizations,
-categories, calendar, classify,
+accounts (legacy categories), calendar, classify,
 --install / --uninstall, --version. See `aledger --help` and
 docs/vibe-coding.md for the full list.
 Env: ALEDGER_DATA (default $HOME/.aledger), ALEDGER_WEB_TOKEN.

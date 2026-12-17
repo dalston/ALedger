@@ -18,7 +18,7 @@ from .html import esc
 import html
 from decimal import Decimal, InvalidOperation
 
-from .links import (category_href, category_link, month_range,
+from .links import (account_href, account_link, month_range,
                     range_label, transactions_href)
 
 __all__ = ["progress_bar", "svg_monthly_bars", "top_bars"]
@@ -49,7 +49,7 @@ def _chart_link(data, account, begin, end, inner):
     """Wrap SVG inner markup in a focusable chart <a>, or plain."""
     if not data:
         return inner
-    href = category_href(data, account, begin=begin, end=end)
+    href = account_href(data, account, begin=begin, end=end)
     aria = (f"View transactions for {account}, "
             f"{range_label(data, begin, end)}")
     attrs = (f'class="chart-link" href="{esc(href)}" tabindex="0" '
@@ -158,12 +158,12 @@ def progress_bar(pct: float) -> str:
 
 
 def top_bars(data, rows, empty="No expenses in this period",
-             kind="category"):
-    """Top Categories/Payees bars as real drill-down links.
+             kind="account"):
+    """Top Accounts/Payees bars as real drill-down links.
 
-    Category rows are chart links (whole bar; Shift/Ctrl-click
+    Account rows are chart links (whole bar; Shift/Ctrl-click
     accumulates). Payee rows are search drill-downs, not
-    categories, so they keep native modifier-click behaviour."""
+    accounts, so they keep native modifier-click behaviour."""
     if not rows:
         return f'<div class="empty">{esc(empty)}</div>'
     out = []
@@ -175,8 +175,8 @@ def top_bars(data, rows, empty="No expenses in this period",
             f'<span class="bar-track"><span class="bar-fill" '
             f'style="width:{r["pct"]:.1f}%;display:block;'
             f'height:100%"></span></span>')
-        if kind == "category":
-            out.append(category_link(
+        if kind == "account":
+            out.append(account_link(
                 data, r.get("account") or r["label"], chart=True,
                 inner_html=inner, cls="bar-row chart-link"))
         else:

@@ -1,9 +1,11 @@
-"""tui.categories — `aledger categories`: browse/edit the account tree.
+"""tui.categories — `aledger accounts` (legacy: `categories`):
+browse/edit the account tree.
 
-  aledger categories                    # interactive tree (curses)
-  aledger categories --list             # headless: tree + balances
-  aledger categories --rename OLD NEW --yes
-  aledger categories --merge OLD NEW --yes   # merge OLD into NEW
+  aledger accounts                      # interactive tree (curses)
+  aledger accounts --list               # headless: tree + balances
+  aledger accounts --rename OLD NEW --yes
+  aledger accounts --merge OLD NEW --yes  # merge OLD into NEW
+  (`categories` still works as a legacy alias)
 
 Keys: j/k or arrows move · Enter collapse/expand · r rename ·
 m merge · q quit · ? help. Rename/merge ask for confirmation,
@@ -51,7 +53,7 @@ def _write(args, old: str, new: str, verb: str) -> int:
         raise AledgerError(
             "usage",
             f"{verb} needs --yes (hint: "
-            f"`aledger categories --{verb} {old} {new} --yes`)")
+            f"`aledger accounts --{verb} {old} {new} --yes`)")
     try:
         require_writable(organization)
     except ValueError as exc:
@@ -82,7 +84,7 @@ def _screen(stdscr, organization: str) -> int:
         selected = max(0, min(selected, len(rows) - 1))
         stdscr.erase()
         h, w = stdscr.getmaxyx()
-        common.addstr(stdscr, 0, 0, f"Categories — {organization}",
+        common.addstr(stdscr, 0, 0, f"Accounts — {organization}",
                       curses.A_BOLD)
         top = max(0, selected - (h - 5))
         for i, (node, depth) in enumerate(rows[top:top + h - 4]):
@@ -141,7 +143,8 @@ def _screen(stdscr, organization: str) -> int:
 
 def _build_parser() -> argparse.ArgumentParser:
     from ..org import add_organization_argument
-    p = argparse.ArgumentParser(prog="aledger categories")
+    p = argparse.ArgumentParser(prog="aledger accounts",
+        description="Browse/edit accounts (legacy alias: categories)")
     p.add_argument("--list", action="store_true",
                    help="headless: print the account tree + balances")
     p.add_argument("--rename", nargs=2, metavar=("OLD", "NEW"),
@@ -157,7 +160,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 @guard
 def main(argv: list[str] | None = None) -> int:
-    """Entry point for `aledger categories ...`. Exit code."""
+    """Entry point for `aledger accounts ...`. Exit code."""
     if argv is None:
         argv = sys.argv[1:]
     _v, argv = extract_verbose(list(argv))
@@ -172,8 +175,8 @@ def main(argv: list[str] | None = None) -> int:
         return _write(args, args.rename[0], args.rename[1], "rename")
     if args.merge:
         return _write(args, args.merge[0], args.merge[1], "merge")
-    common.require_tty("`aledger categories --list`")
-    common.curses_or_error("`aledger categories --list`")
+    common.require_tty("`aledger accounts --list`")
+    common.curses_or_error("`aledger accounts --list`")
     organization = organization_arg(args)
     if not (data_root() / "organizations" / organization
             / "journal" / "main.journal").is_file():

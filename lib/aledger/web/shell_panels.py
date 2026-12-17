@@ -31,10 +31,10 @@ HELP_HTML = """<div id="help-overlay" role="dialog"
 <span>Transactions: toggle Uncategorized only (button right of
 Read-Only; count = current period/filters). Alt+Shift+A clears it
 with the other filters, date range kept</span></div>
-<div class="help-row"><span class="help-key">Category button</span>
-<span>Transactions, edit mode: click an uncategorized category
-(or Enter on it) to categorize inline — fuzzy autocomplete,
-new categories allowed, Enter commits, Esc reverts. AI
+<div class="help-row"><span class="help-key">Account button</span>
+<span>Transactions, edit mode: click an uncategorized account
+(or Enter on it) to assign an account inline — fuzzy
+autocomplete, new accounts allowed, Enter commits, Esc reverts. AI
 Suggestion only proposes; tick “Learn rule” only to save a
 rule for that description</span></div></div>
 <div class="help-section"><h4>Accounts</h4>
@@ -58,8 +58,8 @@ selection</span></div>
 </span><span>Toggle that account in the selection</span></div>
 <div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>A</kbd></span>
 <span>Clear all filters except the date range</span></div>
-<div class="help-row"><span class="help-key">Category link</span>
-<span>Category names open Transactions for that category +
+<div class="help-row"><span class="help-key">Account link</span>
+<span>Account names open Transactions for that account +
 the current range; middle-click opens a new tab</span></div>
 <div class="help-row"><span class="help-key">⇧/Ctrl-click chart</span>
 <span>Click several chart bars/legend/progress bars while
@@ -133,13 +133,13 @@ def entry_panel(data: dict) -> str:
 <label class="field"><span>Amount</span>
 <input id="entry-amount" type="text" inputmode="decimal"
  placeholder="0.00" required></label>
-<label class="field"><span>Category</span>
-<input id="entry-category" type="text" list="entry-cat-list"
+<label class="field"><span>Account</span>
+<input id="entry-account" type="text" list="entry-account-list"
  autocomplete="off" required></label>
-<datalist id="entry-cat-list">{accounts}</datalist>
+<datalist id="entry-account-list">{accounts}</datalist>
 <div id="entry-cat-confidence"></div>
 <label class="field"><span>From Account</span>
-<input id="entry-from" type="text" list="entry-cat-list"
+<input id="entry-from" type="text" list="entry-account-list"
  autocomplete="off" placeholder="assets:bank:checking"></label>
 <label class="field"><span>Note / tag (optional)</span>
 <input id="entry-note" type="text"></label>
@@ -197,9 +197,9 @@ def account_sidebar(data: dict, active: str, nav, qs) -> str:
  aria-label="Close accounts panel">×</button>
 <span class="sidebar-ctrl-icons">
 <button id="btn-tree-lock" type="button"
- title="Lock/unlock category tree">🔒</button>
+ title="Lock/unlock account tree">🔒</button>
 <button id="btn-expand-all" type="button"
- title="Expand all categories">➕</button>
+ title="Expand all accounts">➕</button>
 <button id="btn-collapse-one" type="button"
  title="Collapse one level">➖</button></span></div>
 <div class="sidebar-search">

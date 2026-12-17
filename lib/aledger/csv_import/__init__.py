@@ -74,7 +74,7 @@ def parse_csv(text: str, date_fmt: str = PROSPERITY_DATE_FMT,
             amount=_money(raw.get("amount") or "0"),
             balance=balance,
             order=(raw.get("order") or "").strip(),
-            category=(raw.get("category") or "").strip()))
+            account=(raw.get("category") or "").strip()))
     return rows
 
 

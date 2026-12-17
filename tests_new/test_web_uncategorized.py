@@ -338,7 +338,7 @@ def test_uncategorized_js_contract():
                    "Learn rule for this description",
                    "learn_rule: learn.checked",
                    "expected_account: current",
-                   "new category", "Escape", "Enter saves",
+                   "new account", "Escape", "Enter saves",
                    "queueNext", "data-open-entry"):
         assert marker in js, marker
     # AI never commits: Use only fills the input.

@@ -3,7 +3,7 @@
 Settings is not a normal right-panel tab: the gear (right of
 the font -/+ in the period bar) toggles the panel into a
 Settings view mode showing only these controls, grouped in
-sub-tabs by type. Categories hold only settings that exist:
+sub-tabs by type. Sections hold only settings that exist:
 Appearance (theme select + background-image checkbox beside
 it, wired by theme.js/app.js as before) and General (the
 not-yet-migrated config note + Log out). Toggle/sub-tab
@@ -33,7 +33,7 @@ def settings_panel() -> str:
     return """<div id="detail-settings" hidden>
 <div class="settings-head">Settings</div>
 <div class="detail-tabs settings-tabs" role="tablist"
- aria-label="Settings categories">
+ aria-label="Settings sections">
 <button class="detail-tab settings-tab active" type="button"
  role="tab" aria-selected="true" tabindex="0"
  data-settings-tab="appearance">

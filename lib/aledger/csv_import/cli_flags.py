@@ -14,7 +14,7 @@ not edit either. Coordinator wiring (two lines):
       suggestions as suggestions only — never apply them.
 
 --ai-suggest is preview-only by construction here: it annotates
-rows, it cannot change a category or write anything.
+rows, it cannot change an account or write anything.
 """
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def add_import_arguments(parser) -> None:
              "(default: assets:bank:checking)")
     parser.add_argument(
         "--ai-suggest", action="store_true",
-        help="preview only: ask the local AI for a category "
+        help="preview only: ask the local AI for an account "
              "suggestion per low-confidence row; suggestions are "
              "shown, never applied, and nothing is written")
 
@@ -55,6 +55,8 @@ def mapping_from_args(args) -> dict | None:
     for pair in pairs:
         field, sep, column = str(pair).partition("=")
         field, column = field.strip(), column.strip()
+        if field == "account":  # Account name for legacy field
+            field = "category"
         if not sep or field not in FIELDS or not column:
             raise CsvImportError(
                 "csv-bad-mapping",
@@ -71,7 +73,7 @@ def annotate_ai_suggestions(rows: list[dict], suggester,
 
     suggester(description, candidates) -> str | dict | None is
     injected by the caller (the AI slice owns the transport).
-    A suggestion is data for display only: row categories are
+    A suggestion is data for display only: row accounts are
     never mutated here, and a failing suggester annotates
     nothing rather than breaking the preview.
     """

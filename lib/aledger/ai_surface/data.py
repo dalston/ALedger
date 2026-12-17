@@ -66,8 +66,8 @@ merchant_key = grouping_key  # compat alias; grouping semantics
 
 
 def category_of(account: str) -> str:
-    """Two-level category: 'expenses:food:grocery' -> 'expenses:food'.
-    One-level accounts are their own category."""
+    """Two-level account group: 'expenses:food:grocery' -> 'expenses:food'.
+    One-level accounts are their own group."""
     parts = account.split(":")
     return ":".join(parts[:2]) if len(parts) > 1 else account
 

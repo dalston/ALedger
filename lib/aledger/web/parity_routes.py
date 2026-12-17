@@ -8,7 +8,8 @@ APIs: POST /api/agent (read ACL, aggregate context, local
   the web), GET /api/report?format=csv (read ACL, download;
   account/search/uncategorized filters compose),
   POST /api/transactions/categorize (write ACL: inline manual
-  categorization of one transaction's single counter-account
+  account assignment for one transaction's counter-account;
+  legacy route name)
   via tui.queue.apply_classification — backup + atomic write
   + re-parse; learn_rule saves a learned rule ONLY when the
   body explicitly sends true; expected_account guards against
@@ -45,7 +46,7 @@ def handle_page(handler, parsed, user: str,
         return False
     raw = parse_qs(parsed.query)
     qs = {k: v[0] for k, v in raw.items()}
-    # account= repeats for the multi-select category filter.
+    # account= repeats for the multi-select account filter.
     qs["account"] = raw.get("account", [])
     data = build_page_data(organization, qs)
     html = render_view(data, view,
@@ -147,8 +148,8 @@ _CAT_STATUS = {"bad-input": 400, "not-found": 404,
                "no-journal": 404, "archived": 409,
                "conflict": 409}
 _CAT_MESSAGES = {
-    "bad-input": "invalid categorization (pick a valid "
-                 "category for a single-counter transaction)",
+    "bad-input": "invalid account assignment (pick a valid "
+                 "account for a single-counter transaction)",
     "not-found": "transaction not found",
     "no-journal": "no journal for this organization",
     "archived": "organization is archived; restore it first",
@@ -157,7 +158,7 @@ _CAT_MESSAGES = {
 
 
 def _categorize(handler, user, organization, data) -> None:
-    """Inline manual categorization. Caller did token check;
+    """Inline manual account assignment. Caller did token check;
     write ACL here (viewer 403, can still toggle the filter)."""
     from ..core.errors import AledgerError
     from ..services.filtering import is_uncategorized_account

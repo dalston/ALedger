@@ -21,7 +21,8 @@ PASSTHROUGH: dict[str, tuple[str, tuple[str, ...]]] = {
     "rules": ("aledger.rules_cmd", ()),
     "remote": ("aledger.remote_cmd", ()),
     "org": ("aledger.org.cli", ()),
-    "categories": ("aledger.tui.categories", ()),
+    "accounts": ("aledger.tui.categories", ()),
+    "categories": ("aledger.tui.categories", ()),  # legacy alias
     "calendar": ("aledger.tui.calendar", ()),
     "classify": ("aledger.tui.classify", ()),
     "forecast": ("aledger.forecast_cmd", ()),
@@ -102,7 +103,7 @@ def build_parser() -> argparse.ArgumentParser:
     cat.add_argument("description", nargs="+")
     add_organization_argument(cat)
     cat.add_argument("--ai", action="store_true",
-                     help="ask local AI for a category suggestion "
+                     help="ask local AI for an account suggestion "
                           "(proposal only, never applied)")
     cat.add_argument("--allow-new", action="store_true")
     cat.add_argument("--candidate", action="append", default=[])

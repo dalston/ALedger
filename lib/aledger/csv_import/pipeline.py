@@ -75,8 +75,8 @@ category_candidates = account_candidates  # legacy name
 
 def _categorise(cat: Categoriser, row: BankRow):
     result = cat.categorise(row.description)
-    if result.source == "uncategorized" and row.category:
-        raw = row.category.strip()
+    if result.source == "uncategorized" and row.account:
+        raw = row.account.strip()
         if valid_account(raw) and ":" in raw:
             return raw, "csv", 0.8
         slug = re.sub(r"[^a-z0-9]+", "-",
@@ -135,7 +135,7 @@ def preview_import(text: str, journal_path, rules: Rules, *,
             "balance": (str(row.balance.amount)
                         if row.balance else None),
             "check_number": row.check_number,
-            "category": account, "account": account,
+            "account": account, "category": account,
             "source": src, "confidence": confidence,
             "low_confidence": confidence < LOW_CONFIDENCE,
             "duplicate": duplicate, "include": not duplicate})

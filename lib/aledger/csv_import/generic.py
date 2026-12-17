@@ -39,7 +39,7 @@ _ALIASES = {k: v.split("|") for k, v in {
                "ending balance|current balance",
     "check_number": "check number|check|check #|check no|"
                     "cheque number|checknumber",
-    "category": "category",
+    "category": "category|account",
 }.items()}
 _DATE_FORMATS = ("%Y-%m-%d %Y/%m/%d %m/%d/%Y %d/%m/%Y %m-%d-%Y "
                  "%d-%m-%Y %m/%d/%y %d/%m/%y %d-%b-%Y").split() + \
@@ -63,8 +63,11 @@ class BankRow:
     amount: Money
     balance: Money | None
     order: str
-    category: str
+    account: str  # bank CSV account column value
 
+    @property
+    def category(self) -> str:  # legacy alias
+        return self.account
 
 def sanitize_filename(name: str | None) -> str:
     """Basename, safe chars, .csv suffix. Never a path."""
@@ -75,11 +78,9 @@ def sanitize_filename(name: str | None) -> str:
     if not base.lower().endswith(".csv"): base += ".csv"
     return base[:120]
 
-
 def _norm(header: str) -> str:
     return re.sub(r"\s+", " ", (header or "").lower()
                   .replace("_", " ")).strip()
-
 
 def _reader(text: str):
     if text is None or not str(text).strip():
@@ -107,7 +108,6 @@ def _reader(text: str):
     headers = [(h or "").strip() for h in reader.fieldnames]
     reader.fieldnames = headers
     return headers, reader
-
 
 def csv_headers(text: str) -> list[str]:
     return _reader(text)[0]  # headers only, for mapping memory

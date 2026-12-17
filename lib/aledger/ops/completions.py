@@ -15,7 +15,8 @@ __all__ = ["COMMANDS", "FLAGS", "SUBCOMMANDS", "generate"]
 COMMANDS = (
     "status", "doctor", "check", "init", "quickstart", "import",
     "categorize", "rules", "budget", "remote", "org",
-    "organizations", "households", "categories", "calendar",
+    "organizations", "households", "accounts", "categories",
+    "calendar",
     "classify", "forecast", "recategorize", "pipeline",
     "reconcile", "dedupe", "overlap", "merge", "preprocess",
     "latest", "journal-diff", "rules-diff", "ofx", "report",

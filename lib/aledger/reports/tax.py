@@ -1,4 +1,4 @@
-"""reports.tax — yearly income/expense totals by category.
+"""reports.tax — yearly income/expense totals by account group.
 
 Purpose: tax-export — one row per (kind, category, account,
   commodity) for a calendar year, CSV or JSON.
@@ -6,7 +6,8 @@ Inputs: list[Transaction], year.
 Outputs: TaxRow list; rendered text. Amounts are natural
   magnitudes (income positive) as Decimal strings; `category` is
   the second account segment (expenses:food:grocery -> food) so a
-  spreadsheet can pivot by category or by full account.
+  spreadsheet can pivot by account group (`category` field,
+kept for compatibility) or by full account.
 Invariants:
   - Per-commodity: never summed across commodities.
   - CSV starts with a single `#` header comment (year + not-tax-
@@ -44,7 +45,7 @@ class TaxRow:
 
 
 def tax_totals(txns: list[Transaction], year: int) -> list[TaxRow]:
-    """Yearly totals by income/expense category + account."""
+    """Yearly totals by income/expense account group + account."""
     start, end = year_bounds(year)
     agg: dict[tuple[str, str, str, str], list] = {}
     for txn in txns:

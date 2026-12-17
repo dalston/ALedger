@@ -1,6 +1,6 @@
 """services.recategorize — bulk re-categorization plan/apply/history.
 
-Purpose: plan bulk category changes from the categoriser, apply
+Purpose: plan bulk account changes from the categoriser, apply
   them as one text-level journal rewrite, and append hash-only
   correction history. Shared by CLI recategorize and Web edit.
 Public API: plan_changes, apply_changes, history_record,
@@ -8,7 +8,7 @@ Public API: plan_changes, apply_changes, history_record,
 Depends on: categorize, core, journal, rules, services.journal_store.
 Depended on by: recategorize_cmd (CLI adapter), web.edit_routes.
 Invariants: keyword guess only fills uncategorized; replacing a
-  real category needs rules/learned confidence; never moves to
+  real account needs rules/learned confidence; never moves to
   uncategorized; no descriptions/amounts in history (SHA-256 only).
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ __all__ = ["plan_changes", "apply_changes", "history_record",
            "append_history"]
 
 # Keyword suggestions (0.7) may fill uncategorized only; replacing a
-# real category requires rules/learned confidence.
+# real account requires rules/learned confidence.
 _MIN_CONFIDENCE = {"uncategorized": 0.7, "categorized": 0.9}
 
 

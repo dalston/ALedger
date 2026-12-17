@@ -5,7 +5,7 @@ Purpose: ask questions about the journal in plain language, using
   model qwen3:8b, fallback qwen2.5:3b — config `ollama:` section).
 Context / privacy:
   - The prompt context is AGGREGATES ONLY: transaction counts,
-    totals by two-level category, and income/expense/net by month.
+    totals by two-level account group, and income/expense/net by month.
     Raw descriptions, merchant names and leaf accounts are never
     sent. Aggregates are still financial data, so they go only to
     the configured endpoint — loopback by default; a non-loopback
@@ -73,11 +73,11 @@ def build_context(txns: list[Transaction]) -> str:
         cell = by_category[(category_of(e.account), e.commodity)]
         cell[0] += e.amount
         cell[1] += 1
-    lines.append("Expense totals by category (all time):")
+    lines.append("Expense totals by account group (all time):")
     ranked = sorted(by_category.items(),
                     key=lambda kv: (-kv[1][0], kv[0]))
-    for (category, commodity), (total, count) in ranked[:_MAX_CATEGORIES]:
-        lines.append(f"  {category}: {total} {commodity} ({count} charges)")
+    for (group, commodity), (total, count) in ranked[:_MAX_CATEGORIES]:
+        lines.append(f"  {group}: {total} {commodity} ({count} charges)")
     monthly: dict[tuple[str, str], list] = defaultdict(
         lambda: [Decimal(0), Decimal(0)])
     for e in income:

@@ -1,16 +1,16 @@
 """recategorize_cmd — `aledger recategorize`. Wired into cli.py by
 the coordinator; this module owns the subcommand, not the dispatch.
 
-Purpose: re-apply the categoriser (rules -> learned -> keyword, no
+Purpose: re-apply account assignment (rules -> learned -> keyword, no
   LLM) in bulk to expenses:uncategorized transactions; with --all,
-  also to already-categorised expense transactions.
+  also to expense transactions that already have an account.
 Inputs: organization journal + rules under $ALEDGER_DATA.
 Outputs: change report (human or --json); on --yes, a text-level
   journal rewrite plus a correction-history append.
 Invariants:
   - Dry-run by default: nothing is written without --yes, and
     --dry-run with --yes is a usage error.
-  - Overwriting an existing category (--all) needs a rules/learned
+  - Overwriting an existing account (--all) needs a rules/learned
     suggestion (confidence >= 0.9); a keyword guess (0.7) only fills
     expenses:uncategorized. Never moves anything TO uncategorized.
   - Write = backup -> atomic_write -> re-parse balance check; a
@@ -59,7 +59,7 @@ def _build_parser() -> argparse.ArgumentParser:
     from .org import add_organization_argument
     p = argparse.ArgumentParser(
         prog="aledger recategorize",
-        description="Re-apply rules/learned/keyword categorisation "
+        description="Re-apply rules/learned/keyword account assignment "
                     "to uncategorized transactions. Dry-run unless "
                     "--yes.")
     p.add_argument("--dry-run", action="store_true",
@@ -67,7 +67,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--yes", action="store_true",
                    help="apply the changes (backup + atomic write)")
     p.add_argument("--all", action="store_true",
-                   help="also re-check categorised expenses:* "
+                   help="also re-check expenses:* with an account "
                         "(rules/learned suggestions only)")
     p.add_argument("--learn", action="store_true",
                    help="with --yes, save learned rules for the "
@@ -152,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, indent=2))
         return 0
     mode = "dry-run" if dry_run else "applied"
-    print(bold(f"Recategorize ({mode}) — {len(changes)} change(s) "
+    print(bold(f"Reassign accounts ({mode}) — {len(changes)} change(s) "
                 f"of {len(txns)} transaction(s)"))
     for c in changes:
         print(f"{c['date']}  {c['old_account']} -> "

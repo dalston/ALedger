@@ -57,20 +57,23 @@ def code_of(fn):
 
 def test_registry_lists_all_tools():
     names = {t["name"] for t in TOOLS}
-    assert names == {"balance", "transactions", "categories",
+    assert names == {"balance", "transactions", "accounts",
+                     "categories",
                      "categorize", "forecast", "report", "read_file",
                      "write_file", "append_file", "hledger_query"}
     for t in TOOLS:
         assert t["inputSchema"]["additionalProperties"] is False
 
 
-def test_balance_transactions_categories(ctx):
+def test_balance_transactions_accounts(ctx):
     bal = call_tool(ctx, "balance", {})
     assert bal["balances"]["assets:bank:checking"] == {"USD": "3800.00"}
     txns = call_tool(ctx, "transactions", {"limit": 2})
     assert txns["count"] == 2
     assert txns["transactions"][-1]["description"] == "WALMART SUPERCENTER"
-    cats = {c["account"] for c in call_tool(ctx, "categories", {})["categories"]}
+    cats = {c["account"] for c in call_tool(ctx, "accounts", {})["accounts"]}
+    # Legacy tool/field still work.
+    assert call_tool(ctx, "categories", {})["categories"]
     assert "expenses:food:grocery" in cats
 
 

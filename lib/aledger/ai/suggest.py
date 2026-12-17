@@ -1,22 +1,17 @@
-"""ai.suggest — AI category *proposals* (local Ollama, on request).
+"""ai.suggest — AI account *proposals* (local Ollama, on request).
 
 Given description(s) + candidate accounts, ask the local model for ONE
-proposal. Used by classify TUI (key `i`), POST /api/ai/suggest
-(web.ai_routes), `aledger rules suggest` (rules_cmd); coordinator wires
-`categorize --ai` / import --ai-suggest (notes at bottom).
+proposal (classify TUI `i`, POST /api/ai/suggest, `rules suggest`,
+`categorize --ai`, import --ai-suggest).
 Invariants: proposal only — this module writes NOTHING (applying is
 always a separate explicit user action); prompt carries ONLY the
 description(s) + candidate list (amounts/long digit runs scrubbed; no
 balances/dates/history/org id; the API has no amount parameter); runs
-only when explicitly requested; suggestion validated against candidates
-(canonical spelling), off-list only with allow_new=True and flagged
-is_new; errors coded via SuggestError.code ('ollama-unreachable',
-'ollama-model-missing' with pull hint, 'ollama-disabled',
-'ollama-error', 'ai-invalid-output', 'bad-input'); cache is in-session
-memory only, never on disk.
+only when explicitly requested; validated against candidates
+(canonical spelling), off-list only with allow_new=True (is_new);
+coded SuggestError errors; cache in-session memory only.
 """
 from __future__ import annotations
-
 import json
 import re
 import sys
@@ -28,7 +23,8 @@ from . import (DEFAULT_MODEL, OllamaClient, OllamaError,
                OllamaModelMissing, OllamaUnreachable)
 
 __all__ = ["Suggestion", "SuggestError", "SuggestionCache", "build_prompt",
-           "parse_response", "suggest_category", "suggest_each",
+           "parse_response", "suggest_account", "suggest_category",
+           "suggest_each",
            "default_candidates", "client_from_config", "format_suggestion",
            "run_suggest_cli", "DEFAULT_TIMEOUT"]
 
@@ -90,19 +86,19 @@ def build_prompt(descriptions: Sequence[str], candidates: Sequence[str],
                  allow_new: bool = False) -> str:
     """The whole prompt: descriptions + candidates ONLY (module docstring)."""
     descs, cands = _clean_descriptions(list(descriptions)), _clean_candidates(candidates)
-    lines = ["You categorize bank transactions for a household ledger.",
+    lines = ["You assign hledger accounts to bank transactions.",
              "Reply with ONLY a JSON object, no other text:",
-             '{"category": "<account>", "confidence": <0.0-1.0>, '
+             '{"account": "<account>", "confidence": <0.0-1.0>, '
              '"rationale": "<one short sentence>"}']
     if cands:
-        lines.append("Choose the category from this list" + (
+        lines.append("Choose the account from this list" + (
             " if one fits; only if none fits, propose a new "
             "expenses:/income: account." if allow_new else " — exactly as written:"))
         lines += [f"- {c}" for c in cands]
     else:
         lines.append("Propose one expenses:/income: account, e.g. expenses:food:grocery.")
     lines.append("Transaction description:" if len(descs) == 1 else
-                 "Transaction descriptions (propose the ONE category that "
+                 "Transaction descriptions (propose the ONE account that "
                  "best fits them all):")
     lines += [f"- {d}" for d in descs]
     return "\n".join(lines)
@@ -111,10 +107,10 @@ def parse_response(text: str, candidates: Sequence[str],
                    allow_new: bool = False) -> Suggestion:
     """Validate model output. JSON preferred; a bare line naming a candidate
     is accepted (small models). Anything else — including an off-list
-    category without allow_new — is ai-invalid-output, never a guess."""
+    account without allow_new — is ai-invalid-output, never a guess."""
     by_lower = {c.lower(): c for c in _clean_candidates(candidates)}
     raw = (text or "").strip().strip("`").strip()
-    category, confidence, rationale = "", 0.5, ""
+    account, confidence, rationale = "", 0.5, ""
     start, end = raw.find("{"), raw.rfind("}")
     if start >= 0 and end > start:
         try:
@@ -122,33 +118,34 @@ def parse_response(text: str, candidates: Sequence[str],
         except ValueError:
             data = None
         if isinstance(data, dict):
-            category = str(data.get("category") or data.get("suggestion")
+            account = str(data.get("account") or data.get("category")
+                   or data.get("suggestion")
                            or data.get("account") or "").strip()
             rationale = re.sub(r"\s+", " ", str(data.get("rationale") or ""))[:200]
             try:
                 confidence = float(data.get("confidence", 0.5))
             except (TypeError, ValueError):
                 confidence = 0.5
-    if not category and raw.lower() in by_lower:
-        category = raw  # plain-text answer naming a candidate
-    if not category:
+    if not account and raw.lower() in by_lower:
+        account = raw  # plain-text answer naming a candidate
+    if not account:
         raise SuggestError("ai-invalid-output",
-                           "the model did not return a usable category",
-                           "try again, or pick a category by hand "
+                           "the model did not return a usable account",
+                           "try again, or pick an account by hand "
                            "(rules/keyword suggestions still work)")
     if confidence > 1.0:  # models sometimes answer in percent
         confidence = confidence / 100.0 if confidence <= 100 else 1.0
     confidence = max(0.0, min(1.0, confidence))
-    canonical = by_lower.get(category.lower())
+    canonical = by_lower.get(account.lower())
     if canonical is not None:
         return Suggestion(canonical, confidence, rationale=rationale)
-    if allow_new and _ACCOUNT_RE.match(category) and \
-            category.split(":", 1)[0].lower() in ("expenses", "income"):
-        return Suggestion(category, confidence, rationale=rationale, is_new=True)
+    if allow_new and _ACCOUNT_RE.match(account) and \
+            account.split(":", 1)[0].lower() in ("expenses", "income"):
+        return Suggestion(account, confidence, rationale=rationale, is_new=True)
     raise SuggestError("ai-invalid-output",
-                       "the model proposed a category outside the candidate list",
+                       "the model proposed an account outside the candidate list",
                        "try again, widen the candidates, or allow a new "
-                       "category explicitly (--allow-new)")
+                       "account explicitly (--allow-new)")
 
 class SuggestionCache:
     """In-session cache: same descriptions+candidates -> same proposal, no
@@ -188,16 +185,16 @@ def client_from_config(timeout: int | None = None) -> OllamaClient:
     return OllamaClient(endpoint=endpoint, model=ollama.get("model") or DEFAULT_MODEL,
                         timeout=int(timeout or DEFAULT_TIMEOUT))
 
-def suggest_category(descriptions, candidates, *, client=None,
+def suggest_account(descriptions, candidates, *, client=None,
                      allow_new: bool = False, timeout: int | None = None,
                      cache: SuggestionCache | None = None) -> Suggestion:
-    """One proposal for one description, or the common category for several.
+    """One proposal for one description, or the common account for several.
     `client` is any object with chat(prompt) -> str (OllamaClient in
     production, a fake in tests). Raises SuggestError; writes nothing."""
     descs, cands = _clean_descriptions(descriptions), _clean_candidates(candidates)
     if not cands and not allow_new:
-        raise SuggestError("bad-input", "no candidate categories",
-                           "pass candidates or allow a new category")
+        raise SuggestError("bad-input", "no candidate accounts",
+                           "pass candidates or allow a new account")
     if cache is not None and (hit := cache.get(descs, cands, allow_new)):
         return hit
     if client is None:
@@ -235,7 +232,7 @@ def suggest_each(descriptions, candidates, *, client=None,
     one model call (session cache): bulk annotation costs one call per
     distinct merchant."""
     cache = cache if cache is not None else SuggestionCache()
-    return [suggest_category(d, candidates, client=client,
+    return [suggest_account(d, candidates, client=client,
                              allow_new=allow_new, cache=cache)
             for d in descriptions]
 
@@ -262,7 +259,7 @@ def default_candidates(organization: str | None = None) -> list[str]:
 
 def format_suggestion(s: Suggestion) -> str:
     """One line: account (ai, confidence) + new/cached flags + rationale."""
-    flags = (" [new category]" if s.is_new else "") + (" [cached]" if s.cached else "")
+    flags = (" [new account]" if s.is_new else "") + (" [cached]" if s.cached else "")
     line = f"{s.suggestion} ({s.source}, confidence {s.confidence:.2f}){flags}"
     return line + (f" — {s.rationale}" if s.rationale else "")
 
@@ -274,7 +271,7 @@ def run_suggest_cli(descriptions, organization: str | None = None,
     proposal (+ optional paste-ready rule snippet) and stop. Writes
     nothing; raises SuggestError for the caller to map to a coded error."""
     cands = _clean_candidates(candidates) or default_candidates(organization)
-    s = suggest_category(descriptions, cands, client=client, allow_new=allow_new)
+    s = suggest_account(descriptions, cands, client=client, allow_new=allow_new)
     snippet = f"if {rule_pattern}\n account2 {s.suggestion}" if rule_pattern else None
     if json_out:
         print(json.dumps({"organization": organization, "applied": False,
@@ -298,3 +295,5 @@ def run_suggest_cli(descriptions, organization: str | None = None,
 # suggest_each(); --write still writes uncategorized unless
 # separately confirmed; Ollama failure = one coded line, import
 # proceeds. Never auto-apply, in any surface.
+
+suggest_category = suggest_account  # legacy name

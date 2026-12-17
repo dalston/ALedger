@@ -66,7 +66,7 @@
 | `$ALEDGER_DATA/config/.web-token` | Per-install web token (0600, created once) |
 | `$ALEDGER_DATA/organizations/<id>/journal/main.journal` | Organization entry point (includes only) |
 | `$ALEDGER_DATA/organizations/<id>/journal/*.journal` | Real transactions, chronological |
-| `$ALEDGER_DATA/organizations/<id>/rules/` | CSV parsing config + categorization rules |
+| `$ALEDGER_DATA/organizations/<id>/rules/` | CSV parsing config + account assignment rules |
 | `$ALEDGER_DATA/organizations/<id>/import/` | CSVs staged for import |
 | `$ALEDGER_DATA/organizations/<id>/imported/` | Archived CSVs after import |
 | `$ALEDGER_DATA/organizations/<id>/reports/` | Generated reports |
@@ -157,7 +157,7 @@ def acquire(path):
 | Rule | Detail |
 |---|---|
 | Status | Optional. App works fully without Ollama. |
-| Core | Expert-system rules (`rules/` + `categorize`) decide categorization. Ollama output is advisory only. |
+| Core | Expert-system rules (`rules/` + `categorize`) decide account assignment. Ollama output is advisory only. |
 | Endpoint | `http://127.0.0.1:11434` by default (not `localhost` — avoids IPv6/IPv4 ambiguity) |
 | Config | `aledger.yaml`: `ollama.endpoint`, `ollama.model`, `ollama.fallback_model`, `ollama.timeout` |
 

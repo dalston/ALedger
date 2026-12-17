@@ -1,6 +1,6 @@
-"""test_web_category_links — category + chart-element links.
+"""test_web_category_links — account + chart-element links.
 
-Category names link to Transactions for that category
+Account names link to Transactions for that account
 (repeatable account=) + the current range (organization,
 period/offset, explicit begin/end/month); search/sort/page and
 any prior selection are dropped. Chart elements are real links
@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from aledger.web.charts import svg_monthly_bars, top_bars
-from aledger.web.links import (category_link, month_range,
+from aledger.web.links import (account_link, month_range,
                                transactions_href)
 from aledger.web.static_routes import STATIC_FILES
 from aledger.web.views import render_view
@@ -38,7 +38,7 @@ DATA = {
     "balances": {"assets:bank:checking": {"USD": "1.00"}},
     "monthly": [{"label": "2026-02", "income": Decimal(10),
                  "expenses": Decimal(0)}],
-    "top_categories": [{"label": "expenses:food",
+    "top_accounts": [{"label": "expenses:food",
                         "account": "expenses:food",
                         "commodity": "USD", "amount": "$5.00",
                         "count": 2, "pct": 100.0}],
@@ -57,7 +57,7 @@ DATA = {
 }
 TXN = {"index": 1, "date": "2026-02-02",
        "description": "WALMART", "tags": [],
-       "category": "expenses:food:grocery", "amount": "$5.00",
+       "account": "expenses:food:grocery", "amount": "$5.00",
        "postings": [
            {"account": "assets:bank:checking", "amount": "-5",
             "commodity": "USD", "display": "-$5.00"},
@@ -98,8 +98,8 @@ def test_href_preserves_range_drops_search_sort_prior():
     assert month_range("nope") is None
 
 
-def test_category_link_escapes_and_labels():
-    html = category_link(DATA, 'expenses:<x>"', chart=True)
+def test_account_link_escapes_and_labels():
+    html = account_link(DATA, 'expenses:<x>"', chart=True)
     assert "<x>" not in html and "&lt;x&gt;" in html
     assert 'class="chart-link"' in html
     assert "data-account=" in html
@@ -107,7 +107,7 @@ def test_category_link_escapes_and_labels():
     assert "2026-01-01 – 2026-03-31" in html
 
 
-def test_dashboard_category_payee_monthly_balance_links():
+def test_dashboard_account_payee_monthly_balance_links():
     html = render_view(dict(DATA), "dashboards")
     chart = _hrefs(html, "chart-link")
     assert chart, "chart links present"
@@ -125,12 +125,12 @@ def test_dashboard_category_payee_monthly_balance_links():
         ("income",), ("expenses",)}
     assert all(_qs(h)["end"] == ["2026-02-28"] for h in monthly)
     assert 'tabindex="0"' in html  # SVG links focusable
-    # Payee: search drill-down, not a category/chart link.
+    # Payee: search drill-down, not an account/chart link.
     payee = _hrefs(html, "drill-link")
     assert payee and _qs(payee[0])["search"] == ["WALMART"]
     assert "account" not in _qs(payee[0])
     # Balances + recent-txn postings + filter pill are links.
-    cats = _hrefs(html, "category-link")
+    cats = _hrefs(html, "account-link")
     accounts = {tuple(_qs(h).get("account", [])) for h in cats}
     assert ("assets:bank:checking",) in accounts
     assert ("expenses:food:grocery",) in accounts
@@ -139,7 +139,7 @@ def test_dashboard_category_payee_monthly_balance_links():
 
 def test_budget_burndown_transactions_links_use_month():
     html = render_view(dict(DATA), "budget")
-    links = [h for h in _hrefs(html, "category-link") +
+    links = [h for h in _hrefs(html, "account-link") +
              _hrefs(html, "chart-link")
              if "expenses%3Afood%3Agrocery" in h]
     assert len(links) >= 2  # account name + progress bar
@@ -150,11 +150,11 @@ def test_budget_burndown_transactions_links_use_month():
         assert "search" not in q
     assert "chart-link progress-link" in html
     html = render_view(dict(DATA), "burndown")
-    assert "Budget categories:" in html
+    assert "Budget accounts:" in html
     assert any(_qs(h).get("begin") == ["2026-02-01"]
-               for h in _hrefs(html, "category-link"))
+               for h in _hrefs(html, "account-link"))
     html = render_view(dict(DATA), "transactions")
-    cats = _hrefs(html, "category-link")
+    cats = _hrefs(html, "account-link")
     assert any(_qs(h).get("account") ==
                ["expenses:food:grocery"] and
                _qs(h)["period"] == ["quarter"] and
@@ -170,7 +170,7 @@ def test_charts_plain_without_data_and_top_bars_empty():
     assert linked.count('class="chart-link"') == 4  # legend+bars
     assert 'class="hit"' in linked  # zero bar still clickable
     assert "No expenses" in top_bars(DATA, [])
-    assert "chart-link" in top_bars(DATA, DATA["top_categories"])
+    assert "chart-link" in top_bars(DATA, DATA["top_accounts"])
 
 
 def test_chart_links_js_css_rules_contract():
@@ -181,7 +181,7 @@ def test_chart_links_js_css_rules_contract():
                  "keyup", "Escape", "blur", "visibilitychange",
                  "chart-selected", 'append("account"',
                  "data-begin", "data-end", "ev.button !== 0",
-                 "ev.altKey", "textContent", "hlCategoryLink",
+                 "ev.altKey", "textContent", "hlAccountLink", "hlCategoryLink",
                  "preventDefault", "pending"):
         assert text in js, text
     assert "innerHTML" not in js
@@ -195,7 +195,7 @@ def test_chart_links_js_css_rules_contract():
     assert "background:var(--bg-hover)" in css
     assert not re.search(r"(?<!-)border\s*:", css)
     rules = (STATIC / "rules.js").read_text()
-    assert "hlCategoryLink" in rules
-    assert "rules-category-link" in rules and "↗" in rules
+    assert "hlAccountLink" in rules
+    assert "rules-account-link" in rules and "↗" in rules
     assert 'closest("button,input,a")' in rules
     assert "innerHTML" not in rules

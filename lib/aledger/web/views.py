@@ -4,14 +4,14 @@ Transactions/Calendar/Workflows) inside web.shell.
 Data: web.parity_data.build_page_data. Escaped everywhere;
 per-commodity amounts as supplied; viewer read-only is
 server-enforced (buttons hidden/disabled here is only UX).
-Category/chart links: web.links + static/chart-links.js.
+Account/chart links: web.links + static/chart-links.js.
 """
 from __future__ import annotations
 
 from urllib.parse import urlencode
 
 from .charts import progress_bar, svg_monthly_bars, top_bars as _bars
-from .links import category_link, category_links_row, month_range
+from .links import account_link, account_links_row, month_range
 from .shell import esc, page_qs, render_page
 from .import_page import render_import_content
 from .rules_page import render_rules_content
@@ -46,7 +46,7 @@ def _search_bar(data, view):
     for name in _filters(data):
         rest = [f for f in _filters(data) if f != name]
         pills.append(
-            f'<span class="filter-pill">{category_link(data, name)}'
+            f'<span class="filter-pill">{account_link(data, name)}'
             f'<a href="{_link(data, view, account=rest)}" '
             f'title="Remove {esc(name)} from the filter">×</a>'
             f'</span>')
@@ -108,13 +108,13 @@ def _txn_rows(data, txns, can_write):
                     f'<button type="button" class="uncat-cat-btn" '
                     f'data-index="{t["index"]}" '
                     f'data-account="{esc(acct)}" '
-                    f'title="Categorize: click or Enter (edit mode)" '
-                    f'aria-label="Categorize {esc(acct)}">'
+                    f'title="Assign account: click or Enter (edit mode)" '
+                    f'aria-label="Assign account for {esc(acct)}">'
                     f'{esc(acct)}</button>'
-                    + category_link(data, acct, label="↗",
-                                    cls="category-link uncat-link"))
+                    + account_link(data, acct, label="↗",
+                                    cls="account-link uncat-link"))
             else:
-                name = category_link(data, acct)
+                name = account_link(data, acct)
             return (f'{name} <span class="num">'
                     f'{esc(p["display"])}</span>')
         postings = "<br>".join(posting_html(p)
@@ -125,7 +125,7 @@ def _txn_rows(data, txns, can_write):
             actions = (
                 f'<span class="txn-actions" data-index="{t["index"]}" '
                 f'data-description="{esc(t["description"])}" '
-                f'data-account="{esc(t["category"])}" '
+                f'data-account="{esc(t["account"])}" '
                 f'data-date="{esc(t["date"])}">'
                 f'<button type="button" data-action="edit">Edit</button>'
                 f'<button type="button" data-action="tag">Tag</button>'
@@ -136,7 +136,7 @@ def _txn_rows(data, txns, can_write):
             f'data-index="{t["index"]}" '
             f'data-date="{esc(t["date"])}" '
             f'data-description="{esc(t["description"])}" '
-            f'data-category="{esc(t["category"])}" '
+            
             f'data-amount="{esc(t["amount"])}">'
             f'<td><input type="checkbox" class="txn-select" '
             f'value="{t["index"]}" aria-label="Select transaction">'
@@ -170,7 +170,7 @@ def _dashboards(data, can_write):
                            ("expenses_month", "Expenses"),
                            ("net_month", "Net")))
     balances = "".join(
-        f'<div class="bar-row"><span>{category_link(data, acct)}</span>'
+        f'<div class="bar-row"><span>{account_link(data, acct)}</span>'
         f'<span class="num">'
         + "<br>".join(f"{esc(v)} {esc(c)}"
                       for c, v in sorted(comms.items()))
@@ -192,8 +192,8 @@ def _dashboards(data, can_write):
                   svg_monthly_bars(data["monthly"], data) or
                   '<div class="empty">No monthly data for the '
                   'current filters</div>', True)
-        + _widget("Top Categories", _bars(
-            data, data["top_categories"],
+        + _widget("Top Accounts", _bars(
+            data, data["top_accounts"],
             "No expenses match the current filters"
             if _filtering(data)
             else "No expenses in this period"))
@@ -227,12 +227,12 @@ def _export_qs(data):
 def _budget(data, can_write):
     begin, end = month_range(data.get("month") or "") or (None, None)
     rows = "".join(
-        f'<tr><td>{category_link(data, l["account"], begin=begin, end=end)}</td>'
+        f'<tr><td>{account_link(data, l["account"], begin=begin, end=end)}</td>'
         f'<td>{esc(l["period"])}</td>'
         f'<td class="num">{esc(l["budgeted"])}</td>'
         f'<td class="num">{esc(l["actual"])}</td>'
         f'<td class="num">{esc(l["diff"])}</td>'
-        f'<td>{category_link(data, l["account"], chart=True, begin=begin, end=end, inner_html=progress_bar(l["pct"]), cls="chart-link progress-link")}</td></tr>'
+        f'<td>{account_link(data, l["account"], chart=True, begin=begin, end=end, inner_html=progress_bar(l["pct"]), cls="chart-link progress-link")}</td></tr>'
         for l in data["budget_lines"])
     body = (f'<div class="table-wrap"><table><thead><tr>'
             f'<th>Account</th><th>Period</th><th class="num">'
@@ -260,7 +260,7 @@ in-web budget editing (CLI: <kbd>aledger budget</kbd> /
 
 def _burndown(data, can_write):
     begin, end = month_range(data.get("month") or "") or (None, None)
-    cat_row = category_links_row(
+    cat_row = account_links_row(
         data, [l["account"] for l in data.get("budget_lines") or []],
         begin, end)
     rows = "".join(

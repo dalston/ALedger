@@ -1,6 +1,6 @@
 """embeddings — OPTIONAL similarity suggestions. OFF by default.
 
-Purpose: suggest a category for a new description from similar past
+Purpose: suggest an account for a new description from similar past
   descriptions (`aledger ai similar "NETFLIX.COM" --embeddings`).
 What this is / is not:
   - It is a local TF-IDF cosine index over description tokens —
@@ -135,7 +135,7 @@ def suggest_categories(description: str, txns: list[Transaction],
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="aledger ai similar",
-        description="Suggest a category from similar past charges. "
+        description="Suggest an account from similar past charges. "
                     "Optional TF-IDF similarity, OFF by default: "
                     "pass --embeddings or set ai.embeddings: true "
                     "in aledger.yaml.")

@@ -202,7 +202,7 @@ def test_repl_help_context_quit(journal_file, capsys):
     assert rc == 0
     out = capsys.readouterr().out
     assert "/quit" in out and "answer!" in out
-    assert "Expense totals by category" in out  # /context echo
+    assert "Expense totals by account group" in out  # /context echo
     assert len(fake.prompts) == 1
 
 

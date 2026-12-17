@@ -120,7 +120,7 @@ def transactions_view(data, can_write, search_bar, txn_table,
                      '<p><strong>No transactions yet.</strong></p>'
                      '<p>Import a CSV from your bank, or add an '
                      'entry by hand — either way they land here, '
-                     'ready to categorize.</p>'
+                     'ready to assign an account.</p>'
                      f'<p>{import_btn} '
                      '<button type="button" data-open-entry>'
                      '+ Entry</button></p></div>')
@@ -134,7 +134,7 @@ def transactions_view(data, can_write, search_bar, txn_table,
                      'Turn off Uncategorized only</a> '
                      f'{import_btn}</p></div>')
     hint = ('<p class="uncat-hint">Uncategorized only: turn on '
-            'Edit mode, then click a category to categorize it '
+            'Edit mode, then click an account to change it '
             'inline — the next row is highlighted after each '
             'save.</p>' if data.get("uncategorized_only")
             and can_write and data["page_transactions"] else "")
@@ -143,13 +143,13 @@ def transactions_view(data, can_write, search_bar, txn_table,
     return f"""{search_bar(data, 'transactions')}
 <div class="toolbar"><h2>Transactions</h2>{import_btn}
 <details><summary>Chart ▾</summary>
-<p><kbd>cb</kbd> Bar Chart — Top Categories on Dashboards. Chart bars link to Transactions; Shift/Ctrl-click several, release to view them together.</p>
+<p><kbd>cb</kbd> Bar Chart — Top Accounts on Dashboards. Chart bars link to Transactions; Shift/Ctrl-click several, release to view them together.</p>
 <p class="not-migrated">Not yet migrated: pie / line / scatter /
 heatmap quick charts.</p></details>
 <button id="recategorize-preview" type="button">
-Recategorize preview</button>
+Reassign accounts preview</button>
 <button id="recategorize-confirm" type="button" disabled>
-Confirm recategorize</button>
+Confirm reassign accounts</button>
 <label><input type="checkbox" id="recategorize-all"> all</label>
 </div>
 <div id="recategorize-result"></div>{hint}

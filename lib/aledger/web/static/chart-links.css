@@ -1,14 +1,14 @@
-/* Category + chart-element drill-down links.
+/* Account + chart-element drill-down links.
    No underline at rest; hover/focus get underline + a background
    affordance painted with background/box-shadow only, so nothing
    shifts layout. Selected (accumulating) chart elements get a
    stronger background + inset ring; SVG bars get a stroke ring
    (paint only). Theme vars only: dark/light/forest all work. */
-.category-link,.drill-link{color:inherit;border-radius:4px;
+.account-link,.drill-link{color:inherit;border-radius:4px;
   text-decoration:none;
   transition:background var(--transition),
     box-shadow var(--transition)}
-.category-link:hover,.category-link:focus-visible,
+.account-link:hover,.account-link:focus-visible,
 .drill-link:hover,.drill-link:focus-visible{
   background:var(--bg-hover);color:var(--fg);
   text-decoration:underline;text-underline-offset:2px;
@@ -46,11 +46,11 @@ svg a.chart-link.chart-selected rect.bar{
   stroke:var(--yellow);stroke-width:3;
   filter:drop-shadow(0 0 3px var(--yellow))}
 svg a.chart-link:focus-visible{outline:none}
-.filter-pill .category-link{color:inherit}
-.rules-category-link{flex:none;padding:2px 6px;font-size:.9rem;
+.filter-pill .account-link{color:inherit}
+.rules-account-link{flex:none;padding:2px 6px;font-size:.9rem;
   color:var(--fg-muted)}
-.rules-category-link:hover,.rules-category-link:focus-visible{
+.rules-account-link:hover,.rules-account-link:focus-visible{
   color:var(--fg)}
-.burndown-categories{display:flex;flex-wrap:wrap;gap:6px 14px;
+.burndown-accounts{display:flex;flex-wrap:wrap;gap:6px 14px;
   align-items:baseline;margin:10px 0}
-.burndown-categories .label{color:var(--fg-muted)}
+.burndown-accounts .label{color:var(--fg-muted)}

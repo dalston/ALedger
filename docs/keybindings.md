@@ -34,7 +34,7 @@ These keys work in every TUI:
 
 ---
 
-## Categories (`hl categories`)
+## Accounts (`hl accounts`)
 
 ### Startup Menu
 
@@ -44,7 +44,7 @@ These keys work in every TUI:
 | `k` / `↑` | Move cursor up |
 | `l` / `→` / `Enter` | Open selected view |
 | `1` / `t` | Transaction List |
-| `2` / `c` | Category Tree |
+| `2` / `c` | Account Tree |
 | `?` | Help screen |
 | `Ctrl-Q` | Quit (with confirmation) |
 
@@ -55,15 +55,15 @@ These keys work in every TUI:
 | `j` / `↓` | Move down |
 | `k` / `↑` | Move up |
 | `Space` | Select / deselect transaction |
-| `c` | Set category for selection |
-| `.` | Repeat last category assignment |
+| `c` | Set account for selection |
+| `.` | Repeat last account assignment |
 | `s` | Cycle sort order |
 | `Tab` | Switch to tree view |
 | `/` | Search transactions |
 | `?` | Toggle help |
 | `q` / `Backspace` | Back |
 
-### Category Tree View
+### Account Tree View
 
 | Key | Action |
 |-----|--------|
@@ -71,7 +71,7 @@ These keys work in every TUI:
 | `k` / `↑` | Move up |
 | `h` / `←` | Collapse node |
 | `l` / `→` | Expand node |
-| `Enter` | Drill into category |
+| `Enter` | Drill into account |
 | `Tab` | Switch to list view |
 | `/` | Search |
 | `?` | Toggle help |
@@ -82,15 +82,15 @@ These keys work in every TUI:
 | Key | Action |
 |-----|--------|
 | `Space` | Select / deselect |
-| `c` | Set category |
-| `.` | Repeat last category |
+| `c` | Set account |
+| `.` | Repeat last account |
 | `s` | Cycle sort order |
 | `h` / `←` | Back to tree |
 | `/` | Search |
 | `?` | Toggle help |
 | `q` | Back |
 
-### Search Mode (Categories & Classify)
+### Search Mode (Accounts & Classify)
 
 | Key | Action |
 |-----|--------|
@@ -114,7 +114,7 @@ These keys work in every TUI:
 
 ## Classify (`hl classify`)
 
-Same as Categories with these additions:
+Same as Accounts with these additions:
 
 | Key | Action |
 |-----|--------|
@@ -157,7 +157,7 @@ Same as Categories with these additions:
 |-----|--------|
 | `/` | Open search bar |
 | `Esc` | Clear search / back |
-| `#food` | Filter by category (prefix with `#`) |
+| `#food` | Filter by account (prefix with `#`) |
 
 ### Panels
 
@@ -258,8 +258,8 @@ Manual transactions tagged `manual:true` for safe reconciliation against future 
 
 | Context | Key | Action |
 |-----|-----|--------|
-| `hl categories` | `a` | Open quick-entry modal (today's date) |
-| `hl categories` | `A` | Open prefilled from highlighted row |
+| `hl accounts` | `a` | Open quick-entry modal (today's date) |
+| `hl accounts` | `A` | Open prefilled from highlighted row |
 | `hl calendar`   | `a` / `A` | Open with selected date prefilled |
 | `hl classify`   | `a` / `A` | Open from current CSV row |
 | All TUIs above  | `u` | Undo last manual entry (50-deep ring) |

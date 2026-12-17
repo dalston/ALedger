@@ -3,7 +3,8 @@
 Routes (all token/cookie gated; mutations need ACL "write" =
 owner/editor, viewer gets 403; archived orgs get 409 on mutation):
   POST /api/recategorize       batch recategorize (dry-run default)
-  POST /api/categories/rename  rename a category/account everywhere
+  POST /api/accounts/rename    rename an account everywhere
+  POST /api/categories/rename  legacy alias of the above
   GET  /api/calendar?month=YYYY-MM   per-day totals + transactions
 
 Recategorize body: {"dry_run": bool (default true), "confirm": bool,
@@ -64,6 +65,7 @@ from ..services.journal_store import (backup_journal, load_journal,
 __all__ = ["handle_edit"]
 
 _ROUTES = {"/api/recategorize": ("recategorize", "POST"),
+           "/api/accounts/rename": ("rename", "POST"),
            "/api/categories/rename": ("rename", "POST"),
            "/api/calendar": ("calendar", "GET")}
 _STATUS = {"bad-input": 400, "bad-date": 400, "usage": 400,
@@ -85,12 +87,10 @@ _MESSAGES = {
 }
 _MONTH_RE = re.compile(r"^(\d{4})-(\d{2})$")
 
-
 def _fail(handler, code: str) -> None:
     handler._json(_STATUS.get(code, 500),
                   {"error": _MESSAGES.get(code, "internal_error"),
                    "code": code})
-
 
 def _validate(action: str, data: dict) -> str | None:
     """Error message or None. Type/shape checks only."""
@@ -176,7 +176,7 @@ def _rename(organization: str, data: dict) -> dict:
     validate_account(new)
     if new.startswith(old + ":"):
         raise AledgerError(
-            "bad-input", "new category may not be inside the old one")
+            "bad-input", "new account may not be inside the old one")
     try:
         require_writable(organization)
     except ValueError as exc:

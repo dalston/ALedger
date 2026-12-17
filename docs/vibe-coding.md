@@ -37,7 +37,7 @@
 | `lib/hl/hl_report.py` | 2,431 |
 | `lib/hl/hl_ai_tui.py` | 2,253 |
 | `lib/hl/hl_calendar.py` | 2,218 |
-| `lib/hl/hl_categories_ui.py` | 1,878 |
+| `lib/hl/hl_accounts_ui.py` | 1,878 |
 
 ## 3. Single-responsibility test
 
@@ -162,7 +162,7 @@ def acquire(path):
 | `amount` | `Decimal` | Signed; negative = money out |
 | `balance` | `Decimal` | Bank-reported running balance |
 | `order` | `str` | Row order within file (stable sort) |
-| `category` | `str` | Bank's pre-assigned category (informational) |
+| `account` | `str` | Bank's pre-assigned account (informational) |
 
 ### Journal output (one transaction per row)
 
@@ -219,7 +219,7 @@ def acquire(path):
 | Rule | Detail |
 |---|---|
 | Check size first | `wc -l <file>` before reading; > 200 lines → filter first |
-| Never read whole | `hl_web_templates.py` (7,356), `hl_report.py` (2,431), `hl_ai_tui.py` (2,253), `hl_calendar.py` (2,218), `hl_categories_ui.py` (1,878) |
+| Never read whole | `hl_web_templates.py` (7,356), `hl_report.py` (2,431), `hl_ai_tui.py` (2,253), `hl_calendar.py` (2,218), `hl_accounts_ui.py` (1,878) |
 | Bulk extraction | `hledger register -f main.journal -O csv` (~160 KB) instead of JSON (~5 MB) |
 | Aggregate before reading | `python -c` + `collections.Counter` over CSV, `head -500` |
 | One agent per large file | Never run parallel agents on the same > 500-line file |

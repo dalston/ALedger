@@ -67,7 +67,7 @@ def render_dashboard(org: str, balances: dict[str, dict[str, str]],
                             ("assets:", "liabilities:"))), None)
         txns.append({**t, "postings": postings,
                      "tags": t.get("tags", []),
-                     "category": counter["account"] if counter else "",
+                     "account": counter["account"] if counter else "",
                      "amount": counter["display"] if counter else ""})
     data = {
         "organization": organizations[0] if organizations else org,
@@ -89,6 +89,6 @@ def render_dashboard(org: str, balances: dict[str, dict[str, str]],
                           "diff": "", "pct": b.get("pct", 0.0)}
                          for b in budget],
         "burndown": [], "workflows": [],
-        "top_categories": [], "top_payees": [], "stats": [],
+        "top_accounts": [], "top_payees": [], "stats": [],
     }
     return render_view(data, "dashboards", can_write=True)

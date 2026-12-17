@@ -234,7 +234,7 @@ def test_archived_org_mutations_409_reads_ok(tmp_path):
 
 # -- rename ---------------------------------------------------------------
 
-def test_rename_category_rewrites_journal_and_rules(tmp_path):
+def test_rename_account_rewrites_journal_and_rules(tmp_path):
     srv = _serve(tmp_path)
     try:
         code, body = _json(srv, "POST", "/api/categories/rename",
@@ -308,11 +308,11 @@ def test_dashboard_has_edit_forms_actions_and_calendar(tmp_path):
         assert 'id="entry-panel"' in html
         assert 'id="entry-form"' in html
         for field in ("entry-date", "entry-desc", "entry-amount",
-                      "entry-category", "entry-from", "entry-note"):
+                      "entry-account", "entry-from", "entry-note"):
             assert f'id="{field}"' in html
         assert "Save &amp; Continue" in html
-        # Rename category + undo in the detail pane.
-        assert 'id="rename-category-form"' in html
+        # Rename account + undo in the detail pane.
+        assert 'id="rename-account-form"' in html
         assert 'id="undo-btn"' in html
         assert 'id="edit-status"' in html
         # Per-transaction edit/tag/delete, addressed by journal index.
@@ -343,7 +343,7 @@ def test_dashboard_has_edit_forms_actions_and_calendar(tmp_path):
             assert code == 200
             js += raw.decode("utf-8")
         for path in ("/api/entry", "/api/recategorize",
-                     "/api/categories/rename"):
+                     "/api/accounts/rename"):
             assert path in js
         # Current org first in the switcher.
         assert html.index('value="organization-1"') < \

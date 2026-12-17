@@ -2,7 +2,7 @@
 similar. Heuristics first; the LLM is optional and local-only.
 
   chat.py       one-shot --ask + REPL over local Ollama; context is
-                aggregate counts/totals by category/month ONLY.
+                aggregate counts/totals by account group/month ONLY.
   expert.py     deterministic expert commands (no LLM, no network).
   anomaly.py    heuristic anomaly detection (median/MAD outliers,
                 duplicates, new large merchants; round numbers opt-in).

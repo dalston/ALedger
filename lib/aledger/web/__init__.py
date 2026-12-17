@@ -7,7 +7,7 @@ Pages: GET / (Dashboards), /budget, /burndown, /transactions,
   docs/web-parity.md for the original-vs-new inventory.
 API: /api/health, /api/balance, /api/transactions,
   /api/organizations[/<id>], POST /api/import, /api/entry*,
-  POST /api/recategorize, POST /api/categories/rename,
+  POST /api/recategorize, POST /api/accounts/rename,
   GET /api/calendar, POST /api/agent, POST /api/workflows/run,
   GET /api/report.
 Auth: Bearer token or login cookie; ACL viewer=read,

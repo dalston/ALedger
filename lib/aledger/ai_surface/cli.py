@@ -33,7 +33,7 @@ usage: aledger ai [chat|ask|expert|anomaly|similar] ...
                                       unusual, cashflow (list = names)
   aledger ai anomaly                  heuristic anomaly detection
   aledger ai similar DESC --embeddings
-                                      category suggestion from similar
+                                      account suggestion from similar
                                       past charges (opt-in, off default)
 
 Chat sends aggregate counts/totals only (never raw descriptions)

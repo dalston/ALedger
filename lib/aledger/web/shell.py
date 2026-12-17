@@ -192,18 +192,18 @@ Transaction Details</div><div class="detail-panel-body"
 <div class="detail-panel"><div class="detail-panel-header">
 Bulk Edit</div><div class="detail-panel-body">
 <p>Select transactions (Space toggles the highlighted row),
-then recategorize: <span id="bulk-count" role="status">0 selected</span></p>
+then reassign accounts: <span id="bulk-count" role="status">0 selected</span></p>
 <label class="field"><span>Account</span>
-<input id="bulk-account" list="entry-cat-list" autocomplete="off">
+<input id="bulk-account" list="entry-account-list" autocomplete="off">
 </label>
 <button id="bulk-apply" type="button"
  {"disabled" if not can_write else ""}>Apply to selected</button>
 </div></div>
 <div class="detail-panel"><div class="detail-panel-header">
-Rename Category</div><div class="detail-panel-body">
-<form id="rename-category-form">
+Rename Account</div><div class="detail-panel-body">
+<form id="rename-account-form">
 <label class="field"><span>Old account</span>
-<input name="old" list="entry-cat-list" autocomplete="off"
+<input name="old" list="entry-account-list" autocomplete="off"
  required></label>
 <label class="field"><span>New account</span>
 <input name="new" autocomplete="off" required></label>

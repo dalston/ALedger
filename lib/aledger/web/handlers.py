@@ -7,7 +7,7 @@ Static: GET /static/* (whitelist, web.static_routes, pre-auth
 API: /api/health, /api/balance, /api/transactions,
   /api/organizations[/<id>] (web.org_routes), POST /api/import,
   /api/entry* (web.entry_routes), POST /api/recategorize,
-  POST /api/categories/rename, GET /api/calendar
+  POST /api/accounts/rename, GET /api/calendar
   (web.edit_routes), POST /api/agent, POST /api/workflows/run,
   GET /api/report (web.parity_routes).
 Deprecated aliases: GET /api/households, ?household= / X-Household.

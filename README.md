@@ -2,7 +2,7 @@
 
 | Item | Detail |
 |---|---|
-| What | Home financial tracking / budgeting / forecasting / importing / categorising |
+| What | Home financial tracking / budgeting / forecasting / importing / assigning accounts |
 | Backend | Plaintext `.journal` files (hledger). No database. hledger must always read the data. |
 | Interfaces | CLI (`aledger`), TUI (`hl`), Web/API (`aledger web`), MCP (`hl mcp-server`) |
 | AI | Local Ollama, optional only. Rules/heuristics are the unbreakable core. |
@@ -29,7 +29,7 @@ bin/aledger web                  # web/API on http://127.0.0.1:8080 (token requi
 # shortcut u, ?uncategorized=1) + inline categorize; 'Import CSV'
 # Space toggles transaction selection; Alt+Shift+A clears filters
 # (date kept); Alt+[/]/| focus Accounts/detail/main panels
-# button opens Import tab (8) — auto/manual categorization, sample CSV.
+# button opens Import tab (8) — auto/manual account assignment, sample CSV.
 # Browser: open http://127.0.0.1:8080/ — a login page asks for the token
 # (from $ALEDGER_DATA/config/.web-token); API clients keep using
 # Authorization: Bearer <token> and still get 401 JSON without one.
@@ -49,7 +49,7 @@ Settings mode, Alt+,), shortcut footer, help overlay (`?`), Quick Entry slide-ov
 Pages (nav order as in the original):
 
 - `/` Dashboards — Overview widgets: Bank Account Balances, Summary,
-  Latest Month, Monthly Spending, Top Categories, Top Payees
+  Latest Month, Monthly Spending, Top Accounts, Top Payees
 - `/budget` Budget vs Actual · `/burndown` Burn-down
 - `/transactions` search/account filter, pagination, recategorize
 - `/calendar` month grid · `/workflows` list + run (allowlisted)
@@ -83,13 +83,13 @@ aledger quickstart FILE.csv --organization organization-1
 | `status` | Config, data root, journal path, Ollama endpoint/model |
 | `doctor` | hledger / Ollama / journal checks (Ollama down ≠ model missing) |
 | `check [--organization H]` | Parse journal, verify every transaction balances |
-| `import FILE [--write] [--learn-rules] [--map FIELD=COLUMN] [--date-format FMT] [--bank-account ACCT] [--ai-suggest]` | Bank CSV (Prosperity + generic header-mapped) preview; `--write` imports atomically (backup, dedupe, archive); `--learn-rules` explicit permission; `--ai-suggest` preview-only AI proposals, never applied. Web: Import tab (8) upload/paste, preview, confirm, undo |
+| `import FILE [--write] [--learn-rules] [--map FIELD=COLUMN] [--date-format FMT] [--bank-account ACCT] [--ai-suggest]` | Bank CSV (Prosperity + generic header-mapped) preview; `--write` imports atomically (backup, dedupe, archive); `--learn-rules` explicit permission; `--ai-suggest` preview-only AI proposals, never applied. Web: Import tab (8) Upload (default) / Imports (pick from org `import/`, archived to `imported/` on confirm) tabs, preview, confirm, undo |
 | `rules list\|show\|generate\|edit` | List/show rules files; `generate --from-journal [--write]` learns rules from journal history; `edit` opens `$EDITOR` |
 | `budget init --from D --to D [--period auto] [--write]` | Generate a budget from actuals (fuzzy dates: `last 6 months`, `jan`, `ytd`); `budget show [--month YYYY-MM]` compares budgeted vs actual |
 | `remote status\|balance\|transactions\|organizations\|check\|import` | Workstation client for the container API (`ALEDGER_URL`, default `http://127.0.0.1:8080`) |
 | `categorize DESC [--ai] [--allow-new] [--json]` | Rules/keyword account; `--ai` local-AI proposal only. Also `rules suggest PATTERN`; TUI classify `i`; Web AI Suggestion buttons (Rules single/bulk, Import rows) |
-| Web Rules tab (`7`) | GUI rules editor: Search → file dropdown → Save (dirty only, diff preview, undo); fuzzy autocomplete, new categories, Ctrl/Shift multi-select + bulk categorize, Esc reverts |
-| `categories [--list] [--rename OLD NEW --yes] [--merge OLD NEW --yes]` | Account tree TUI (curses); `--list` prints tree + balances; rename/merge rewrite journal postings + rules (backup, re-parse) |
+| Web Rules tab (`7`) | GUI rules editor: Search → file dropdown → Save (dirty only, diff preview, undo); fuzzy autocomplete, new accounts, Ctrl/Shift multi-select + bulk assign account, Esc reverts. Read-Only toggle = view-only; Editing edits pattern, account, comment, and priority (row order); Matches is derived |
+| `accounts [--list] [--rename OLD NEW --yes] [--merge OLD NEW --yes]` | Account tree TUI (curses; legacy alias `categories`); `--list` prints tree + balances; rename/merge rewrite journal postings + rules (backup, re-parse) |
 | `calendar [--print [YYYY-MM]] [--day YYYY-MM-DD]` | Month-view TUI (curses) with per-day expense totals; `--print` / `--day` are headless |
 | `classify [--list] [--dry-run] [--apply N --account ACCT [--learn] --yes]` | Uncategorized queue TUI (curses) with categoriser suggestion + confidence; `--learn` saves a learned rule only on confirmation |
 | `forecast [--months N] [--json]` | Mean monthly spend per account, per commodity |
@@ -98,7 +98,7 @@ aledger quickstart FILE.csv --organization organization-1
 | `reconcile\|dedupe\|overlap\|merge\|preprocess\|latest\|journal-diff\|rules-diff\|ofx FILE [--json]` | Import pipeline (also `pipeline <cmd>`); writes need `--write/--out` + `--yes`; OFX/QFX preview/import with FITID dedupe |
 | `report [--month YYYY-MM\|--year YYYY] [--format csv\|tsv\|json\|table]` | Income/expense/balances, spreadsheet-friendly |
 | `chart [--months N] [--format terminal\|svg] [--out FILE]` | Monthly income vs expenses |
-| `tax-export --year YYYY [--format csv\|json]` | Yearly totals by category (not tax advice) |
+| `tax-export --year YYYY [--format csv\|json]` | Yearly totals by account group (not tax advice) |
 | `burndown [--month YYYY-MM] [--format table\|json\|csv]` | Daily cumulative spend vs budget pace |
 | `entry add\|list\|edit\|delete\|undo\|tag\|untag` | Manual entries + tags (`; tag:foo`); mutations need `--yes`; web: `POST/PATCH/DELETE /api/entry[/<n>]`, undo, tags (owner/editor only) |
 | `ai [--ask Q] \| ai expert NAME \| ai anomaly \| ai similar DESC --embeddings` | Optional Ollama chat (aggregate context only); expert/anomaly are deterministic heuristics; embeddings off by default |
@@ -111,7 +111,7 @@ aledger quickstart FILE.csv --organization organization-1
 | `template list\|add\|apply\|delete` | Recurring entry templates |
 | `bank status\|plaid-sync\|download` | EXPERIMENTAL: Plaid mapping (creds via env, dry-run default), Playwright download (getpass only) |
 | `receipt add FILE [--yes]` · `receipt list` | EXPERIMENTAL OCR (tesseract if present); stored under org `receipts/YYYY/`, entry tagged `tag:receipt` |
-| Dashboard edit | Add/edit/tag/undo entries, rename category, batch recategorize (dry-run + confirm), calendar view; viewer read-only (server-enforced) |
+| Dashboard edit | Add/edit/tag/undo entries, rename account, batch recategorize (dry-run + confirm), calendar view; viewer read-only (server-enforced) |
 | `organizations` | List organizations under `$ALEDGER_DATA` |
 | `web [--port N] [--no-token] [--single-user]` | Web/API server (localhost, token required by default; `--single-user` is testing only: bypasses user management + token auth, local owns every org) |
 | `--install [--system]` | Install systemd unit — NOT enabled on boot |
@@ -181,7 +181,7 @@ Ollama from Docker: `ALEDGER_OLLAMA_HOST=http://host.docker.internal:11434`
 | `$ALEDGER_DATA/config/.web-token` | Per-install web token (mode 0600, created once) |
 | `$ALEDGER_DATA/organizations/<id>/journal/main.journal` | Organization entry point |
 | `$ALEDGER_DATA/organizations/<id>/journal/*.journal` | Transactions |
-| `$ALEDGER_DATA/organizations/<id>/rules/` | CSV rules (merchant → category) |
+| `$ALEDGER_DATA/organizations/<id>/rules/` | CSV rules (merchant → account) |
 | `$ALEDGER_DATA/organizations/<id>/import/` | CSVs staged for import |
 | `$ALEDGER_DATA/organizations/<id>/imported/` | Archived CSVs after import |
 | `$ALEDGER_DATA/organizations/<id>/reports/` | Generated reports |
@@ -243,7 +243,7 @@ A one-line deprecation note prints only with `--verbose`
 #    Prosperity format: date,description,check_number,amount,balance,order,category
 #    date %m/%d/%Y
 bin/aledger import $ALEDGER_DATA/organizations/organization-1/import/prosperity.csv
-# 2. Review expenses:uncategorized, fix categories, add rules
+# 2. Review expenses:uncategorized, fix accounts, add rules
 # 3. Archive CSV to imported/
 ```
 

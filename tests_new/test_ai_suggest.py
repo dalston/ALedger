@@ -108,7 +108,7 @@ def test_new_category_only_when_allowed_and_flagged():
         suggest_category("VET CLINIC", CANDS, client=FakeClient(reply))
     s = suggest_category("VET CLINIC", CANDS, client=FakeClient(reply),
                          allow_new=True)
-    assert s.is_new and "[new category]" in format_suggestion(s)
+    assert s.is_new and "[new account]" in format_suggestion(s)
     # Even allow_new may not invent asset/equity accounts.
     with pytest.raises(SuggestError):
         parse_response(json.dumps({"category": "assets:cash"}), CANDS,

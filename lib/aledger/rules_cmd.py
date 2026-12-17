@@ -11,7 +11,7 @@ lives in rules/ and journal/.
 Permission: generate --write is the ONLY way this module writes a
 rules file, and only with the explicit --write flag. Without it,
 generate prints the learned rules to stdout. suggest asks local
-Ollama (only when run) for a category proposal for PATTERN and
+Ollama (only when run) for an account proposal for PATTERN and
 prints it with a paste-ready rule snippet — it writes NOTHING;
 saving the rule stays an explicit edit / classify accept+learn.
 edit opens $EDITOR
@@ -187,18 +187,18 @@ def _build_parser() -> argparse.ArgumentParser:
     edit.add_argument("file", nargs="?")
     add_organization_argument(edit)
     sug = sub.add_parser(
-        "suggest", help="AI category proposal for a pattern "
+        "suggest", help="AI account proposal for a pattern "
                         "(local Ollama; proposal only, writes nothing)")
     sug.add_argument("pattern", nargs="+",
                      help="description pattern, e.g. ZEBRA MART")
     add_organization_argument(sug)
     sug.add_argument("--allow-new", action="store_true",
-                     help="allow proposing a category that does not "
+                     help="allow proposing an account that does not "
                           "exist yet (flagged as new)")
     sug.add_argument("--candidate", action="append", default=[],
                      metavar="ACCT",
                      help="candidate account (repeatable; default: "
-                          "the organization's categories)")
+                          "the organization's accounts)")
     sug.add_argument("--json", action="store_true")
     return p
 

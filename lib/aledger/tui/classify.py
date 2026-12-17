@@ -135,7 +135,7 @@ def _screen(stdscr, organization: str) -> int:
         common.help_line(stdscr, AI_HELP if proposal else HELP)
         common.status(stdscr, ai_proposal_line(proposal) if proposal else
                       message or "uncategorized transactions with "
-                                 "categoriser suggestions (i = AI proposal)")
+                                 "account suggestions (i = AI proposal)")
         stdscr.refresh()
         key = stdscr.getch()
         item = items[selected]

@@ -91,7 +91,7 @@ def _txn_dict(index: int, txn) -> dict:
             "display": str(eff) if eff else ""})
     counter = next((p for p in postings if not p["account"]
         .startswith(("assets:", "liabilities:"))), None)
-    # Inline-categorize target: single non-bank counter
+    # Inline account-assignment target: single non-bank counter
     # (tui.queue.counter_account's rule); "" for splits.
     counters = {p.account for p in txn.postings
                 if not p.account.startswith("assets:bank:")}
@@ -99,7 +99,7 @@ def _txn_dict(index: int, txn) -> dict:
             "description": txn.description,
             "tags": comment_tags(txn.comment),
             "postings": postings,
-            "category": counter["account"] if counter else "",
+            "account": counter["account"] if counter else "",
             "amount": counter["display"] if counter else "",
             "uncategorized": txn_is_uncategorized(txn),
             "categorize_account": (next(iter(counters))
@@ -108,7 +108,7 @@ def _txn_dict(index: int, txn) -> dict:
 
 def _top(txns, key_fn, limit=8, account_fn=None) -> list[dict]:
     """Top expense groups per commodity (USD first, then alpha).
-    ``account`` = drill-down category prefix, "" for payees."""
+    ``account`` = drill-down account prefix, "" for payees."""
     totals: dict[tuple[str, str], Decimal] = defaultdict(Decimal)
     counts: dict[tuple[str, str], int] = defaultdict(int)
     for txn in txns:
@@ -282,7 +282,7 @@ def build_page_data(organization: str, qs: dict) -> dict:
         "budget_lines": budget_lines, "budget_exists":
         budget_exists,
         "burndown": burn_rows, "workflows": workflows,
-        "top_categories": _top(period_txns, lambda t, p:
+        "top_accounts": _top(period_txns, lambda t, p:
             ":".join(p.account.split(":")[:2]),
             account_fn=lambda label: label),
         "top_payees": _top(period_txns, lambda t, p:

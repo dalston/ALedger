@@ -112,9 +112,9 @@ def load_rules_file(organization: str, name: str) -> dict:
     text = path.read_text(encoding="utf-8")
     doc = parse_document(text)  # ValueError -> unparseable
     descs, accounts = _journal(organization)
-    categories = set(accounts) | {r.account for r in doc.rules}
+    account_set = set(accounts) | {r.account for r in doc.rules}
     if doc.default_account:
-        categories.add(doc.default_account)
+        account_set.add(doc.default_account)
     mine = {" ".join(r.pattern.lower().split()): r.account
             for r in doc.rules}
     cross = []
@@ -127,7 +127,7 @@ def load_rules_file(organization: str, name: str) -> dict:
                                      encoding="utf-8"))
         except Exception:
             continue
-        categories |= {r.account for r in other.rules}
+        account_set |= {r.account for r in other.rules}
         for r in other.rules:
             key = " ".join(r.pattern.lower().split())
             if key in mine and mine[key] != r.account:
@@ -139,9 +139,9 @@ def load_rules_file(organization: str, name: str) -> dict:
             "rules": [r.as_dict() for r in doc.rules],
             "default_account": doc.default_account,
             "header": doc.header,
-            "accounts": sorted(categories),
+            "accounts": sorted(account_set),
             # Legacy alias (pre-Account terminology).
-            "categories": sorted(categories),
+            "categories": sorted(account_set),
             "descriptions": descs,
             "descriptions_truncated":
                 len(descs) >= _MAX_DESCRIPTIONS,

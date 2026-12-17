@@ -179,7 +179,7 @@ def _build_parser() -> argparse.ArgumentParser:
     chart.set_defaults(func=_cmd_chart)
 
     tax = sub.add_parser(
-        "tax-export", help="yearly totals by income/expense category")
+        "tax-export", help="yearly totals by income/expense account group")
     tax.add_argument("--year", type=int, required=True, help="YYYY")
     tax.add_argument("--format", default="csv",
                      choices=["csv", "json"])

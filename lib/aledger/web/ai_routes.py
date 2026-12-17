@@ -1,10 +1,10 @@
-"""web.ai_routes — POST /api/ai/suggest (AI category proposals).
+"""web.ai_routes — POST /api/ai/suggest (AI account proposals).
 
 Body: {"description": "..."} XOR {"descriptions": ["...", ...]},
 optional "candidates": ["expenses:...", ...] (default: the
 organization's own expenses:/income: leaf accounts), optional
 "allow_new": bool, optional "per_item": bool (with descriptions:
-one proposal per description instead of one common category),
+one proposal per description instead of one common account),
 optional "organization"/"household" like every other route.
 Response 200: {"organization", "applied": false, "suggestion":
 {suggestion, confidence, source: "ai", rationale, is_new, cached}}
@@ -16,7 +16,7 @@ read-only compute; it mutates nothing (applied is always false and
 there is no write path in this module), and a viewer can already
 read the descriptions via /api/transactions. Requiring "read" (not
 mere token) still stops the endpoint being a free LLM proxy and
-stops probing another organization's category list. Applying a
+stops probing another organization's account list. Applying a
 proposal stays on the existing write-gated routes (entry/edit),
 so viewer read-only enforcement is unchanged.
 

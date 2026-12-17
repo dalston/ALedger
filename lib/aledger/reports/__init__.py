@@ -3,7 +3,7 @@
 Purpose: read-only reporting over an organization's journal:
   monthly income/expense by account + balances (CSV/TSV/JSON/table,
   spreadsheet-friendly), terminal + standalone-SVG charts,
-  yearly tax totals by category, daily budget burn-down.
+  yearly tax totals by account group, daily budget burn-down.
 Layout: compute.py (pure aggregation) · render.py (CSV/TSV/JSON/
   table/terminal/SVG) · tax.py (yearly totals) · cli.py (main(argv)
   with report|chart|tax-export|burndown subcommands; the top-level

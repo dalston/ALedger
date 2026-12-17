@@ -1,6 +1,6 @@
 """mcp.tools — tool registry + handlers for the sandboxed MCP server.
 
-Exposes balance/transactions/categories/categorize/forecast/report,
+Exposes balance/transactions/accounts/categorize/forecast/report,
 confined file read/write/append, and allowlisted hledger_query.
 Invariants (attack cases in tests_new/test_mcp.py): file tools resolve
 through sandbox.resolve_in_data only; write tools refuse unless
@@ -10,7 +10,6 @@ amounts are Decimal strings; errors carry codes, never financial
 data or echoed user input. hledger rules live in mcp/hledger.py.
 """
 from __future__ import annotations
-
 import re
 import subprocess
 from dataclasses import dataclass
@@ -69,7 +68,9 @@ TOOLS: list[dict] = [
     _tool("transactions", "Recent journal transactions.",
           {"organization": _ORG, "limit": _INT, "account_prefix": _STR,
            "begin": _STR, "end": _STR, "query": _STR}),
-    _tool("categories", "Accounts used in the journal.",
+    _tool("accounts", "Accounts used in the journal.",
+          {"organization": _ORG}),
+    _tool("categories", "Legacy alias of accounts.",
           {"organization": _ORG}),
     _tool("categorize", "Suggest an expense account for a description "
           "(rules/keyword; writes nothing).",
@@ -191,7 +192,8 @@ def _categories(ctx, args):
         for p in txn.postings:
             counts[p.account] = counts.get(p.account, 0) + 1
     cats = [{"account": a, "postings": n} for a, n in sorted(counts.items())]
-    return {"organization": org, "categories": cats}
+    return {"organization": org, "accounts": cats,
+            "categories": cats}  # legacy alias
 
 def _categorize(ctx, args):
     org = _org(ctx, args)
@@ -277,12 +279,12 @@ def _hledger(ctx, args):
 
 
 _HANDLERS = {"balance": _balance, "transactions": _transactions,
-             "categories": _categories, "categorize": _categorize,
+             "accounts": _categories, "categories": _categories,
+             "categorize": _categorize,
              "forecast": _forecast, "report": _report, "read_file": _read_file,
              "write_file": lambda c, a: _write(c, a, False),
              "append_file": lambda c, a: _write(c, a, True),
              "hledger_query": _hledger}
-
 
 def call_tool(ctx: ToolContext, name: str, args: dict | None) -> dict:
     """Dispatch one tool. Raises ToolError (coded) on any refusal."""

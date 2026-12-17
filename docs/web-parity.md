@@ -49,7 +49,7 @@ clearly marked “Not yet migrated”, never silently omitted).
 | Original feature | Status | New location / notes |
 |---|---|---|
 | Dashboards: Overview page, widget grid | ✅ | `/` |
-| Widgets: Bank Account Balances, Summary, Latest Month, Monthly Spending, Top Categories, Top Payees | ✅ | Same default set/order |
+| Widgets: Bank Account Balances, Summary, Latest Month, Monthly Spending, Top Accounts, Top Payees | ✅ | Same default set/order |
 | Multiple dashboard pages, add/delete/rename page | ⬜ | Disabled `+ Dashboard` tab, marked |
 | Widget add/remove/move/configure, chart-type switch, group mode | ⬜ | Marked in Dashboards tab bar |
 | Widget expand/fullscreen, prev/next, export CSV/PNG | 🟡 | Expand (wide) ✅; fullscreen/export ⬜ |
@@ -63,12 +63,12 @@ clearly marked “Not yet migrated”, never silently omitted).
 | Search + account filter + filter pills + reset | ✅ | Server-side, in URL (deep-linkable) |
 | Row select, multi-select, bulk edit panel | ✅ | Checkboxes + Bulk Edit in detail pane |
 | Transaction detail panel (read-only + editable) | 🟡 | Details tab ✅; inline field editing via Edit prompts 🟡 |
-| Inline edit in table, category autocomplete | 🟡 | Edit/tag/delete buttons; datalist autocomplete in Quick Entry + rename; table inline edit ⬜ |
+| Inline edit in table, account autocomplete | 🟡 | Edit/tag/delete buttons; datalist autocomplete in Quick Entry + rename; table inline edit ⬜ |
 | Recategorize / batch update | ✅ | Preview (dry-run) + explicit confirm |
-| Category rename from sidebar | 🟡 | Rename Category panel in detail pane (journal + rules rewritten) |
+| Account rename from sidebar | 🟡 | Rename Account panel in detail pane (journal + rules rewritten) |
 | Tags | ✅ | Shown as pills; add/remove via Tag button |
-| Chart dropdown: bar/pie/line/scatter/heatmap (`cb/cp/cl/cs/ch`) | 🟡 | Bar (Top Categories) ✅; pie/line/scatter/heatmap ⬜ marked |
-| Chart click → Transactions drill-down | ✅ | Category/chart links + Shift/Ctrl accumulate-then-release (below); selection-detail pane ⬜ |
+| Chart dropdown: bar/pie/line/scatter/heatmap (`cb/cp/cl/cs/ch`) | 🟡 | Bar (Top Accounts) ✅; pie/line/scatter/heatmap ⬜ marked |
+| Chart click → Transactions drill-down | ✅ | Account/chart links + Shift/Ctrl accumulate-then-release (below); selection-detail pane ⬜ |
 | Calendar month grid, per-day totals, Prev/Today/Next, day select | ✅ | `/calendar`; day → Transactions for that day |
 | Calendar forecast overlay | ⬜ | Disabled button, marked |
 | Statistics detail tab | ✅ | Per-commodity income/expenses/net for period |
@@ -77,7 +77,7 @@ clearly marked “Not yet migrated”, never silently omitted).
 | Agent chat tab: ask, cancel, messages | 🟡 | Ask ✅ `POST /api/agent` (aggregate context, local Ollama); cancel/streaming ⬜ |
 | Workflows list, run, run output | 🟡 | List + Run ✅ (allowlisted, editor/owner, by name only) |
 | Workflow create/edit/delete/toggle/import/export/schedule in web | ⬜ | Disabled buttons, marked; CLI `aledger workflow` |
-| Quick Entry: date/desc/amount/category/from/note, autocomplete, confidence, preview | 🟡 | All fields + datalists + live preview ✅; category confidence ⬜ |
+| Quick Entry: date/desc/amount/account/from/note, autocomplete, confidence, preview | 🟡 | All fields + datalists + live preview ✅; account confidence ⬜ |
 | Quick Entry receipt drop/browse + OCR | ⬜ | Drop zone shell, marked; CLI `aledger receipt` |
 | Entry undo toast | 🟡 | Undo last entry button ✅; toast-embedded undo ⬜ |
 | Status info in header | ✅ | Org · txn count · journal ok/error |
@@ -183,38 +183,38 @@ Picker interaction (all views; drawer opens on phone/tablet):
   sidebar, search form, pagination, and the date form all
   carry the filter state.
 
-## Category + chart-element links (2026-12-15)
+## Account + chart-element links (2026-12-15)
 
 One URL rule (`web/links.py`, mirrored for Rules rows by
-`hlCategoryLink` in `static/chart-links.js`): a category link
-goes to Transactions with that category as a repeatable
+`hlAccountLink` in `static/chart-links.js`): an account link
+goes to Transactions with that account as a repeatable
 `account=` prefix **and the current time range**
 (organization + period/offset + explicit begin/end/month).
 Search, sort, page, and any previous account selection are
-dropped — the link focuses category + range, so a stale search
+dropped — the link focuses account + range, so a stale search
 cannot silently narrow or empty the drill-down. Budget and
 burn-down links use their budget month as explicit begin/end;
 monthly-chart bars use their own month, the legend the current
 range. Real `<a href>` everywhere: middle-click opens a new
 tab natively, Enter activates, no underline except
 hover/focus, background/shadow affordance only (no layout
-shift). Covered: dashboard Top Categories, Bank Account
+shift). Covered: dashboard Top Accounts, Bank Account
 Balances, filter pills, budget lines, burn-down budget
-categories, transaction-row postings, Rules rows (↗ beside the
+accounts, transaction-row postings, Rules rows (↗ beside the
 edit button; the name itself for viewers) and the Rules
-default account. Top Payees are not categories: their bars
+default account. Top Payees are not accounts: their bars
 drill down by `search=<payee>` + range instead, with native
 modifier-click behaviour.
 
-Chart elements (Top Categories bars, monthly income/expense
+Chart elements (Top Accounts bars, monthly income/expense
 bars + legend, budget progress bars) are chart links
 (`static/chart-links.js` + `chart-links.css`, whitelist-served):
 
 | Input | Action |
 |---|---|
-| Plain click / Enter / middle-click | Native link: that category + range (middle = new tab) |
+| Plain click / Enter / middle-click | Native link: that account + range (middle = new tab) |
 | Shift+click or Ctrl+click (⌘ macOS) | Toggle the element in a multi-selection, no navigation; selected = background + inset ring (SVG: stroke ring), live-region count |
-| Release last held modifier | Navigate once to Transactions with all accumulated categories as repeatable `account=`; explicit element ranges widen to their union (one URL, one range) |
+| Release last held modifier | Navigate once to Transactions with all accumulated accounts as repeatable `account=`; explicit element ranges widen to their union (one URL, one range) |
 | Esc while accumulating | Cancel, no navigation |
 | Release with empty selection | No-op |
 | Modifier released before the click lands | The click is plain and navigates immediately |
@@ -230,7 +230,7 @@ rows are not chart links.
 2. Quick charts pie/line/scatter/heatmap + chart-click drill-down.
 3. Budget forecast scenarios + in-web budget editing.
 4. Settings save (AI endpoint/model/date format) with owner ACL.
-5. Receipt upload + OCR in Quick Entry; category confidence.
+5. Receipt upload + OCR in Quick Entry; account confidence.
 6. Workflow create/edit/import/export in web (allowlisted steps).
 7. Inline table editing, header click-sort, PgUp/PgDn, K/J zoom.
 8. Agent cancel/streaming; toast-embedded undo.
@@ -310,19 +310,19 @@ also 320px), portrait and landscape; content/numbers first.
 |---|---|
 | Nav | …Workflows, **Rules (7)**, **Import (8)**; footer/help 1–8 |
 | Clear filters | **Alt+Shift+A**; plain `a` focuses Accounts outside the panel, types inside it; date range kept |
-| Rules toolbar | Search → rules-file dropdown → Save (visible only when dirty; Ctrl+S); diff preview before save; undo after save; last file remembered per org |
-| Rules editing | Category is plain button-text at rest with a ↗ Transactions link beside it (viewers: the name itself is the link); click/Enter edits with fuzzy autocomplete; new category badged `new`; Enter/blur-valid commits, blur-invalid reverts, Esc reverts |
+| Rules toolbar | Search → rules-file dropdown → Save (visible only when dirty AND Editing; Ctrl+S); diff preview before save; undo after save; last file remembered per org. Read-Only toggle = view-only (search/selection only), same client gate as Transactions; server ACL still gates writes |
+| Rules editing | Editing mode only: pattern, account, comment, and priority (↑/↓ row order, first match wins) editable; Matches derived from journal. Account is plain button-text at rest with a ↗ Transactions link beside it (viewers/Read-Only: the name itself is the link); click/Enter edits with fuzzy autocomplete; new account badged `new account`; Enter/blur-valid commits, blur-invalid reverts, Esc reverts |
 | Rules multi-select | Ctrl/⌘-click, Shift-click range, Shift+↑/↓ extend, touch checkbox/long-press; bulk bar >1 with autocomplete + AI Suggestion |
-| Import | Upload/paste/drag-drop CSV (Prosperity + generic mapped), preview source+confidence, low-confidence flagged, dedupe, confirm, learn-rules opt-in, undo; mapping remembered per bank |
-| AI suggestion | Web button right of category (single, bulk, import rows), CLI `categorize --ai` / `rules suggest` / `import --ai-suggest`, TUI classify `i`; proposal only, never auto-applies, only on request; description+candidates only sent |
+| Import | **Upload** tab (default: upload/paste/drag-drop CSV) + **Imports** tab (pick a file already in org `import/`; same flow, archived to `imported/` on confirm, restored on undo; viewer/archived denied like upload). Preview source+confidence, low-confidence flagged, dedupe, confirm, learn-rules opt-in, undo; mapping remembered per bank |
+| AI suggestion | Web button right of account (single, bulk, import rows), CLI `categorize --ai` / `rules suggest` / `import --ai-suggest`, TUI classify `i`; proposal only, never auto-applies, only on request; description+candidates only sent |
 
 ## Import polish + Uncategorized toggle (2026-12-16)
 
 | Item | Behaviour |
 |---|---|
-| Import discoverability | **⇪ Import CSV** button in Transactions toolbar + empty states; Import page heading/panel explains auto + manual categorization; **Try a sample CSV** runs the full flow on synthetic data |
-| Import auto-cat | All org `*.rules` files apply (prosperity → others A–Z → learned last, first match wins); manual/AI-applied rows clear “check me” (`manual/ai (applied) · 100%`); Esc reverts a category edit; invalid category blocks Confirm; mapping change after preview locks Confirm until re-preview (edits preserved); double-submit/double-script guarded |
+| Import discoverability | **⇪ Import CSV** button in Transactions toolbar + empty states; Import page heading/panel explains auto + manual account assignment; **Try a sample CSV** runs the full flow on synthetic data |
+| Import auto-assign | All org `*.rules` files apply (prosperity → others A–Z → learned last, first match wins); manual/AI-applied rows clear “check me” (`manual/ai (applied) · 100%`); Esc reverts an account edit; invalid account blocks Confirm; mapping change after preview locks Confirm until re-preview (edits preserved); double-submit/double-script guarded |
 | Uncategorized toggle | Transactions only: **button** (not checkbox) immediately right of Read-Only, font −/+ after it; default OFF, `aria-pressed`, live count badge; shortcut **`u`** (not while typing) |
 | Filter | `?uncategorized=1`; any posting whose account is/ends `:uncategorized`; composes with period, Accounts, search, pagination; pill × removes it; **Alt+Shift+A** clears it, date kept |
-| Inline categorize | Uncategorized row category is button-text at rest; click/Enter (edit mode) → fuzzy autocomplete, new category allowed, Esc/blur reverts, Enter commits (backup + atomic + re-parse); AI Suggestion beside field; learn-rule checkbox unchecked by default; row leaves queue, next row focused |
+| Inline account assignment | Uncategorized row account is button-text at rest; click/Enter (edit mode) → fuzzy autocomplete, new account allowed, Esc/blur reverts, Enter commits (backup + atomic + re-parse); AI Suggestion beside field; learn-rule checkbox unchecked by default; row leaves queue, next row focused |
 | API | `POST /api/transactions/categorize` (editor/owner; viewer 403; stale 409; split 400) |

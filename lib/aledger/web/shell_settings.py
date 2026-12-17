@@ -52,7 +52,16 @@ def settings_panel() -> str:
  id="cfg-theme-bg" checked> Background image</label></span></div>
 <p>Dark, light, or forest; background image on by default.</p>
 <p>Font size: the −/+ buttons beside the gear in the
-period bar.</p></section>
+period bar.</p>
+<p>Column widths: drag any column header edge (arrows when
+focused, double-click resets).
+<button type="button" id="reset-col-widths">
+Reset all column widths</button></p>
+<div class="txn-colors"><h4>Transaction Colors</h4>
+<p>Account colour index per top-level account; add any
+account. Personal appearance, saved in this browser,
+applied by index in every theme.</p>
+<div id="txn-colors"></div></div></section>
 <section data-settings-panel="general" role="tabpanel" hidden>
 <p class="not-migrated">Not yet migrated: saving AI endpoint /
 model / date-format settings from the web (edit

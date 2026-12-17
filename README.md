@@ -44,7 +44,7 @@ usability and appearance of the original proof of concept: monospace
 dark/light/forest themes (forest replaces slate; a saved `slate` preference migrates to `forest`), inverted `hl` header, time-period bar,
 Accounts sidebar tree, detail pane (Details/Statistics/
 Transactions/Agent; gear right of font −/+ toggles it into
-Settings mode, Alt+,), shortcut footer, help overlay (`?`), Quick Entry slide-over
+Settings mode, Alt+,; Appearance -> Transaction Colors: 64-entry algorithmic account palette per theme, top-level overrides by index; every table column drag-resizable, persisted), shortcut footer, help overlay (`?`), Quick Entry slide-over
 (`n`), edit-mode toggle, toasts. Full inventory:
 [docs/web-parity.md](docs/web-parity.md).
 

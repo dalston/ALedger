@@ -1,0 +1,19 @@
+/* Draggable column widths: handle on header edge, no layout
+   shift, table scrolls inside its wrap (never page scroll). */
+table.col-resizable{table-layout:fixed}
+table.col-resizable th,table.col-resizable td{
+  overflow:hidden;text-overflow:ellipsis}
+th.col-head{position:relative}
+.col-handle{position:absolute;top:0;right:-6px;width:12px;
+  height:100%;cursor:col-resize;touch-action:none;
+  z-index:3;background:transparent;border:none;padding:0}
+.col-handle::after{content:"";position:absolute;top:20%;
+  bottom:20%;left:5px;width:2px;border-radius:2px;
+  background:var(--fg-muted);opacity:0;transition:opacity .15s}
+th.col-head:hover .col-handle::after,
+.col-handle:focus-visible::after{opacity:.85}
+.col-handle:focus-visible{outline:none;
+  box-shadow:var(--ring)}
+body.col-dragging{cursor:col-resize;user-select:none}
+.rules-head{position:relative}
+.rules-head .col-handle{height:100%}

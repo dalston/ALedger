@@ -76,6 +76,17 @@ STATIC_FILES = {
     "/static/bg-light.svg": ("bg-light.svg", "image/svg+xml"),
     "/static/bg-forest.svg": (
         "bg-forest.svg", "image/svg+xml"),
+    "/static/account-colors.css": (
+        "account-colors.css", "text/css; charset=utf-8"),
+    "/static/account-colors.js": (
+        "account-colors.js", "text/javascript; charset=utf-8"),
+    "/static/transaction-colors.js": (
+        "transaction-colors.js",
+        "text/javascript; charset=utf-8"),
+    "/static/columns.css": ("columns.css",
+                            "text/css; charset=utf-8"),
+    "/static/columns.js": ("columns.js",
+                           "text/javascript; charset=utf-8"),
     "/static/journal.css": ("journal.css",
                             "text/css; charset=utf-8"),
     "/static/journal.js": ("journal.js",

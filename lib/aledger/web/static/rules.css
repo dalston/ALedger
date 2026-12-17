@@ -49,7 +49,9 @@
   font-weight:700}
 /* Rows */
 .rules-head,.rules-row{display:grid;align-items:center;gap:10px;
-  grid-template-columns:34px minmax(0,1.35fr) minmax(0,1fr)
+  grid-template-columns:34px
+  minmax(0,var(--rules-pattern-w,1.35fr))
+  minmax(0,var(--rules-account-w,1fr))
   minmax(0,.85fr) auto}
 .rules-head{color:var(--fg-muted);font-size:.8rem;
   text-transform:uppercase;letter-spacing:.5px;padding:2px 12px}

@@ -195,7 +195,7 @@ def render_journal_page(organization: str, can_write: bool,
 <link rel="stylesheet" href="/static/layout.css?v={v}">
 <link rel="stylesheet" href="/static/components.css?v={v}">
 <link rel="stylesheet" href="/static/responsive.css?v={v}">
-<link rel="stylesheet" href="/static/journal.css?v={v}">
+<link rel="stylesheet" href="/static/journal.css?v={v}"><link rel="stylesheet" href="/static/columns.css?v={v}">
 <script src="/static/theme.js?v={v}"></script></head>
 <body data-view="journal"
  data-organization="{esc(organization)}"
@@ -270,5 +270,5 @@ Problems <span id="journal-qf-count" class="badge">0</span>
 <script type="application/json" id="journal-boot">{boot}</script>
 <script src="/static/journal-editor.js?v={v}" defer></script>
 <script src="/static/journal.js?v={v}" defer></script>
-<script src="/static/journal-vim.js?v={v}" defer></script>
+<script src="/static/journal-vim.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script>
 </body></html>"""

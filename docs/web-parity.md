@@ -328,3 +328,6 @@ also 320px), portrait and landscape; content/numbers first.
 | Filter | `?uncategorized=1`; any posting whose account is/ends `:uncategorized`; composes with period, Accounts, search, pagination; pill × removes it; **Alt+Shift+A** clears it, date kept |
 | Inline account assignment | Uncategorized row account is button-text at rest; click/Enter (edit mode) → fuzzy autocomplete, new account allowed, Esc/blur reverts, Enter commits (backup + atomic + re-parse); AI Suggestion beside field; learn-rule checkbox unchecked by default; row leaves queue, next row focused |
 | API | `POST /api/transactions/categorize` (editor/owner; viewer 403; stale 409; split 400) |
+
+| Draggable column widths | Yes: every table + Rules grid; drag header edge (mouse/touch), arrows/Home/End on focused handle, double-click resets column, persisted per view+table+column in localStorage, Settings Appearance resets all |
+| Account colours | Yes: 64-entry golden-angle palette generated per theme (services/account_colors.py + JS mirror, parity + WCAG AA contrast tested); top-level family colour inherited by descendants; defaults expenses bold yellow / assets bold green / liabilities grey; Settings -> Appearance -> Transaction Colors overrides by index (swatch grid, bold, add any account, export/reset), personal localStorage |

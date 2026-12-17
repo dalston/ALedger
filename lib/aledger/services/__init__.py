@@ -9,6 +9,7 @@ Public API (lazy, import submodules directly in new code):
   filtered_views dashboard/budget/calendar filtered computations
   classify       uncategorized queue/apply/learned rule
   recategorize   bulk plan/apply/hash-only history
+  import_files   org import/ listing/reading/archive/restore
 Depends on: core, journal, rules, categorize, entry (tags only).
 Depended on by: cli, tui, web, mcp. Never imports an interface.
 Invariants: module target 120-250 lines, hard cap 300; Decimal
@@ -17,7 +18,8 @@ Invariants: module target 120-250 lines, hard cap 300; Decimal
 from __future__ import annotations
 
 __all__ = ["journal_store", "accounts", "filtering",
-           "filtered_views", "classify", "recategorize"]
+           "filtered_views", "classify", "recategorize",
+           "import_files"]
 
 
 def __getattr__(name: str):

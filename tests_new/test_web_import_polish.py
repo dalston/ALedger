@@ -66,8 +66,8 @@ def test_page_explains_auto_and_manual_and_offers_sample():
                       "assets:bank:checking", "equity:opening",
                       42, "expenses:food"]},
         can_write=True)
-    assert "auto &amp; manual categorization" in html
-    assert "How categorization works" in html
+    assert "auto &amp; manual account assignment" in html
+    assert "How account assignment works" in html
     assert 'id="import-sample-btn"' in html
     assert "Try a sample CSV" in html
     assert "Esc reverts" in html
@@ -78,14 +78,14 @@ def test_page_explains_auto_and_manual_and_offers_sample():
     # Error sits above the upload card, not buried at the bottom.
     assert html.index('id="import-error"') < \
         html.index('id="import-drop"')
-    # Category candidates: no bank/equity/non-strings/dupes, and
+    # Account candidates: no bank/equity/non-strings/dupes, and
     # no raw '<' can break out of the JSON script block.
-    cats = json.loads(html.split('id="import-categories">')[1]
+    cats = json.loads(html.split('id="import-accounts">')[1]
                       .split("</script>")[0])
     assert cats.count("expenses:food") == 1
     assert not any(c.startswith(("assets:bank", "equity:"))
                    for c in cats)
-    assert "<" not in html.split('id="import-categories">')[1] \
+    assert "<" not in html.split('id="import-accounts">')[1] \
         .split("</script>")[0]
 
 
@@ -122,8 +122,8 @@ def test_js_manual_esc_invalid_and_ai_invariants():
     assert "Escape" in js and "snapshot" in js  # Esc reverts edit
     assert '"manual"' in js  # manual edit clears check-me flag
     assert "ai (applied)" in js  # AI only on explicit Apply
-    assert "aria-invalid" in js  # invalid category blocks confirm
-    assert "validCategory" in js
+    assert "aria-invalid" in js  # invalid account blocks confirm
+    assert "validAccount" in js
     assert "uncategorized" in js  # counted + attention filter
     assert "innerHTML" not in js  # textContent only
     assert len(js.splitlines()) <= 300

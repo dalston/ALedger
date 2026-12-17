@@ -1,13 +1,11 @@
 """csv_import.pipeline — preview / confirm / undo for imports.
 
-Preview writes nothing. Confirm re-parses and re-dedupes (never
-trusts the preview), backs up the journal, appends balanced
-transactions atomically, remembers the column mapping, and —
-only with explicit learn_rules=True — merges learned rules.
-Undo removes exactly the transactions one confirm added, via a
-manifest under <org>/config/imports/; if the journal changed
-since, later edits are preserved (blocks removed one by one,
-all-or-nothing). Counts only in results meant for logs.
+Preview writes nothing. Confirm re-parses/re-dedupes (never
+trusts preview), backs up journal, appends atomically, remembers
+mapping, archives an import/ source file to imported/, and —
+only with learn_rules=True — merges learned rules. Undo removes
+exactly one confirm's transactions (manifest in config/imports/;
+all-or-nothing) and restores its source file. Counts only.
 """
 from __future__ import annotations
 
@@ -35,8 +33,8 @@ from .generic import (BankRow, CsvImportError, csv_headers,
                       remember_mapping, sanitize_filename)
 
 __all__ = ["DEFAULT_BANK_ACCOUNT", "LOW_CONFIDENCE", "preview_import",
-           "confirm_import", "undo_import", "category_candidates",
-           "valid_account"]
+           "confirm_import", "undo_import", "account_candidates",
+           "category_candidates", "valid_account"]
 
 DEFAULT_BANK_ACCOUNT = "assets:bank:checking"
 LOW_CONFIDENCE = 0.8
@@ -49,10 +47,8 @@ def valid_account(account) -> bool:
     return isinstance(account, str) and len(account) <= 120 \
         and bool(_ACCOUNT_RE.match(account.strip()))
 
-
 def _journal_txns(journal_path: Path):
     return parse_file(journal_path) if journal_path.is_file() else []
-
 
 def _learned(txns, bank_account: str) -> dict[str, str]:
     """Exact-description -> counter account, when consistent."""
@@ -66,7 +62,7 @@ def _learned(txns, bank_account: str) -> dict[str, str]:
     return {d: next(iter(a)) for d, a in seen.items() if len(a) == 1}
 
 
-def category_candidates(txns, rules: Rules) -> list[str]:
+def account_candidates(txns, rules: Rules) -> list[str]:
     accounts = {p.account for t in txns for p in t.postings}
     accounts |= {r.account for r in rules.rules}
     accounts |= {a for _, a in KEYWORD_TABLE}
@@ -74,6 +70,8 @@ def category_candidates(txns, rules: Rules) -> list[str]:
     return sorted(a for a in accounts
                   if not a.startswith("assets:bank:"))
 
+
+category_candidates = account_candidates  # legacy name
 
 def _categorise(cat: Categoriser, row: BankRow):
     result = cat.categorise(row.description)
@@ -86,7 +84,6 @@ def _categorise(cat: Categoriser, row: BankRow):
         if slug and slug not in ("other", "uncategorized"):
             return f"expenses:{slug}", "csv", 0.8
     return result.account, result.source, result.confidence
-
 
 def _parse(text, filename, mapping, date_format, config_dir):
     """Explicit mapping > remembered mapping > auto-detect."""
@@ -146,7 +143,9 @@ def preview_import(text: str, journal_path, rules: Rules, *,
         "filename": sanitize_filename(filename), "headers": headers,
         "mapping": used, "mapping_source": source,
         "date_format": fmt, "bank_account": bank_account,
-        "rows": out, "categories": category_candidates(txns, rules),
+        "rows": out, "accounts": account_candidates(txns, rules),
+        # Legacy alias (pre-Account terminology).
+        "categories": account_candidates(txns, rules),
         "counts": {"rows": len(out), "duplicates": duplicates,
                    "low_confidence": low,
                    "uncategorised": uncategorised,
@@ -186,11 +185,14 @@ def _learn(org_root: Path, txns, rules: Rules) -> int:
 def confirm_import(text: str, journal_path, rules: Rules, *,
                    org_root, filename=None, mapping=None,
                    date_format=None, overrides=None,
-                   learn_rules: bool = False,
+                   learn_rules: bool = False, source_file=None,
                    bank_account: str = DEFAULT_BANK_ACCOUNT) -> dict:
-    """Write the confirmed import. overrides: {index: {category,
-    include}} (or a plain category string). learn_rules is the
-    explicit permission flag — off by default, never implied."""
+    """Write the confirmed import. overrides: {index: {account,
+    include}} (legacy key: category; or a plain account string).
+    learn_rules is explicit permission — off by default.
+    source_file: basename in org import/ the text came from;
+    after a successful confirm it archives to imported/ (the
+    folder-import fate), and undo restores it."""
     journal_path, org_root = Path(journal_path), Path(org_root)
     config_dir = org_root / "config"
     rows, used, fmt, headers, _src = _parse(
@@ -205,17 +207,18 @@ def confirm_import(text: str, journal_path, rules: Rules, *,
         over = overrides.get(info["index"],
                              overrides.get(str(info["index"]), {}))
         if isinstance(over, str):
-            over = {"category": over}
+            over = {"account": over}
         if info["duplicate"]:
             continue
         if over.get("include") is False:
             excluded += 1
             continue
-        account = (over.get("category") or info["category"]).strip()
+        account = (over.get("account") or over.get("category")
+                   or info["account"]).strip()
         if not valid_account(account) or account == bank_account:
             raise CsvImportError(
                 "csv-bad-category",
-                f"row {info['index'] + 1}: invalid category")
+                f"row {info['index'] + 1}: invalid account")
         txns.append(Transaction(
             date=row.date, description=row.description,
             postings=[Posting(bank_account, row.amount),
@@ -224,6 +227,10 @@ def confirm_import(text: str, journal_path, rules: Rules, *,
     new_text = _append(journal_path, txns) if txns else (
         journal_path.read_text(encoding="utf-8")
         if journal_path.is_file() else "")
+    archived_to = None
+    if source_file:
+        from ..services.import_files import archive_import_file
+        archived_to = archive_import_file(org_root, source_file)
     import_id = "imp-" + secrets.token_hex(8)
     manifest_dir = config_dir / "imports"
     manifest_dir.mkdir(parents=True, exist_ok=True)
@@ -234,6 +241,7 @@ def confirm_import(text: str, journal_path, rules: Rules, *,
         "journal_sha256": hashlib.sha256(
             new_text.encode()).hexdigest(),
         "backup": backup.name if backup else None,
+        "source_file": source_file, "archived_to": archived_to,
         "undone": False}, indent=2))
     remember_mapping(config_dir, headers, filename, used, fmt)
     learned = _learn(org_root, txns, rules) if learn_rules else 0
@@ -243,6 +251,8 @@ def confirm_import(text: str, journal_path, rules: Rules, *,
             "excluded": excluded,
             "uncategorised": counts["uncategorised"],
             "learned_rules": learned, "mapping_remembered": True,
+            "source_file": source_file,
+            "archived_to": archived_to,
             "mapping": used, "date_format": fmt,
             "undo_available": bool(txns)}
 
@@ -281,4 +291,10 @@ def undo_import(org_root, journal_path, import_id: str) -> dict:
     atomic_write(journal_path, new_text)
     manifest["undone"] = True
     atomic_write(path, json.dumps(manifest, indent=2))
-    return {"import_id": import_id, "removed": len(blocks)}
+    restored = None
+    if manifest.get("archived_to"):
+        from ..services.import_files import restore_import_file
+        restored = restore_import_file(
+            org_root, manifest["archived_to"])
+    return {"import_id": import_id, "removed": len(blocks),
+            "restored_file": restored}

@@ -5,6 +5,31 @@
 .import-page{max-width:1100px;margin:0 auto;padding:8px 4px 32px}
 .import-page h1{margin:4px 0 6px}
 .import-page h2{margin:2px 0 10px;font-size:1.05rem}
+/* Upload / Imports tabs: Upload is the default panel. */
+.import-tabs{display:flex;gap:8px;margin:0 0 12px}
+.import-tabs button{min-height:44px;padding:10px 20px;border:none;
+  border-radius:var(--radius);cursor:pointer;font:inherit;
+  background:var(--bg-raised);color:var(--fg-muted);
+  box-shadow:var(--shadow-sm)}
+.import-tabs button[aria-selected="true"]{background:var(--blue);
+  color:var(--bg-inset);font-weight:700}
+.import-tabs button:hover,.import-tabs button:focus-visible{
+  text-decoration:underline;box-shadow:var(--shadow)}
+.import-file-row{display:flex;justify-content:space-between;
+  gap:14px;width:100%;min-height:44px;align-items:center;
+  text-align:left;padding:10px 14px;margin:0 0 8px;border:none;
+  border-radius:var(--radius);cursor:pointer;font:inherit;
+  background:var(--bg-inset);color:var(--fg);
+  box-shadow:var(--shadow-sm)}
+.import-file-row:hover,.import-file-row:focus-visible{
+  background:var(--bg-hover,var(--bg-raised));
+  box-shadow:var(--shadow)}
+.import-file-row:disabled{opacity:.45;cursor:not-allowed}
+.import-file-name{font-family:var(--font-mono);min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.import-file-meta{color:var(--fg-muted);flex:none;
+  font-size:.9rem}
+.import-empty-files{color:var(--fg-muted)}
 .import-steps{color:var(--fg-muted);margin:0 0 8px}
 .import-how{background:var(--bg-inset);border-radius:var(--radius-lg);
   box-shadow:var(--shadow-sm);padding:12px 16px;margin:0 0 14px}
@@ -68,25 +93,25 @@
 .import-badge.manual{color:var(--cyan)}
 .import-neg{color:var(--red)}
 .import-badge.dup{color:var(--fg-muted)}
-.import-cat-wrap{position:relative;min-width:210px}
-.import-cat{width:100%;min-height:44px;padding:9px 11px;
+.import-account-wrap{position:relative;min-width:210px}
+.import-account{width:100%;min-height:44px;padding:9px 11px;
   box-sizing:border-box;background:var(--bg-inset);color:var(--fg);
   border:none;border-radius:var(--radius);
   box-shadow:var(--shadow-sm);font:inherit}
-.import-cat:focus{outline:none;box-shadow:var(--shadow)}
-.import-cat[aria-invalid="true"]{box-shadow:0 0 0 2px var(--red),
+.import-account:focus{outline:none;box-shadow:var(--shadow)}
+.import-account[aria-invalid="true"]{box-shadow:0 0 0 2px var(--red),
   var(--shadow-sm)}
-.import-cat-menu{position:absolute;left:0;right:0;top:100%;z-index:30;
+.import-account-menu{position:absolute;left:0;right:0;top:100%;z-index:30;
   background:var(--bg-raised);border-radius:var(--radius);
   box-shadow:var(--shadow-lg);max-height:264px;overflow:auto;
   padding:4px}
-.import-cat-option{display:flex;align-items:center;min-height:44px;
+.import-account-option{display:flex;align-items:center;min-height:44px;
   padding:8px 11px;border-radius:4px;cursor:pointer;
   overflow-wrap:anywhere}
-.import-cat-option:hover,.import-cat-option.active{
+.import-account-option:hover,.import-account-option.active{
   background:var(--bg-hover,var(--bg-surface));
   text-decoration:underline}
-.import-cat-new{color:var(--cyan);font-size:.88rem;padding:4px 2px}
+.import-account-new{color:var(--cyan);font-size:.88rem;padding:4px 2px}
 .import-ai-btn{min-height:44px;padding:8px 14px;border:none;
   border-radius:var(--radius);background:var(--bg-raised);
   color:var(--fg);box-shadow:var(--shadow-sm);cursor:pointer;
@@ -130,7 +155,7 @@
   .import-table td::before{content:attr(data-label);
     display:block;color:var(--fg-muted);font-size:.82rem;
     text-transform:uppercase;letter-spacing:.5px}
-  .import-cat-wrap{min-width:0}
+  .import-account-wrap{min-width:0}
   .import-actions button,.import-actions a{flex:1;
     justify-content:center}
 }

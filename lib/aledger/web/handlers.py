@@ -81,6 +81,10 @@ def make_handler(acl: ACL, token: str, token_required: bool,
             from .ai_routes import handle_ai
             if handle_ai(self, parsed, self._org_from):
                 return
+            if parsed.path == "/api/import/files":
+                from .import_routes import handle_import
+                handle_import(self, parsed, self._org_from)
+                return
             auth = self._auth()
             if auth is None:
                 self._json(401, {"error":

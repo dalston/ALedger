@@ -87,9 +87,18 @@ def build_vimrc(readonly: bool = False) -> str:
     """Generated vimrc: tree window left, quickfix bottom,
     :w hooked back through the API via jsevalfunc."""
     ro = "set readonly nomodifiable\n" if readonly else ""
-    return f"""set nocompatible number ruler laststatus=2
+    return f"""set nocompatible number cursorline ruler laststatus=2
 set tabstop=4 shiftwidth=4 expandtab hidden
 set backspace=indent,eol,start wildmenu incsearch hlsearch
+" Square block cursor in every mode (GUI frontend shape);
+" bold number on the cursor line, no cursor-line wash.
+set guicursor=n-v-c-i-ci-ve-r-cr-o:block
+highlight CursorLine cterm=NONE gui=NONE
+highlight CursorLineNr cterm=bold gui=bold
+highlight LineNr cterm=NONE gui=NONE
+" Visual selection is stock Vim (v / V / Ctrl-V); nothing here
+" maps it away. selection=inclusive is the Vim default.
+set selection=inclusive mouse=a
 {_runtime_vimscript()}syntax on
 filetype plugin indent on
 {ro}
@@ -244,7 +253,9 @@ Problems <span id="journal-qf-count" class="badge">0</span>
 <div id="journal-fallback">
 <div id="journal-gutter" aria-hidden="true"></div>
 <div id="journal-code-wrap">
+<div id="journal-cursor-line" aria-hidden="true"></div>
 <pre id="journal-highlight" aria-hidden="true"></pre>
+<div id="journal-block-cursor" aria-hidden="true"></div>
 <textarea id="journal-text" spellcheck="false"
  aria-label="File contents" wrap="off"></textarea>
 </div></div>
@@ -261,6 +272,8 @@ Problems <span id="journal-qf-count" class="badge">0</span>
 </div>
 <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
 <script type="application/json" id="journal-boot">{boot}</script>
+<script src="/static/journal-core.js?v={v}" defer></script>
+<script src="/static/journal-cursor.js?v={v}" defer></script>
 <script src="/static/journal-editor.js?v={v}" defer></script>
 <script src="/static/journal.js?v={v}" defer></script>
 <script src="/static/journal-vim.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script>

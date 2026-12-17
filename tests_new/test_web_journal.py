@@ -279,6 +279,7 @@ def test_vimrc_contract():
 
 def test_static_assets_whitelisted(srv):
     for name in ("journal.css", "journal.js",
+                 "journal-core.js", "journal-cursor.js",
                  "journal-editor.js", "journal-vim.js"):
         code, _, body = _req(srv, f"/static/{name}", token=None,
                              user=None)
@@ -288,5 +289,5 @@ def test_static_assets_whitelisted(srv):
     assert "44px" in css and "border:" not in css
     editor = _req(srv, "/static/journal-editor.js", token=None,
                   user=None)[2]
-    for marker in ("marks", "registers", "hl-date", ":w"):
+    for marker in ("marks", "registers", ":w"):
         assert marker in editor

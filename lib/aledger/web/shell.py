@@ -28,7 +28,8 @@ NAV = (("dashboards", "Dashboards", "/"), ("budget", "Budget", "/budget"),
        ("burndown", "Burn-down", "/burndown"),
        ("transactions", "Transactions", "/transactions"),
        ("calendar", "Calendar", "/calendar"), ("workflows", "Workflows", "/workflows"),
-       ("rules", "Rules", "/rules"), ("import", "Import", "/import"))
+       ("rules", "Rules", "/rules"), ("import", "Import", "/import"),
+       ("journal", "Journal", "/journal"))
 # Font-size +/- right of Read-Only; theme.js wires + persists.
 _FONT_CONTROLS = (
     '<span class="font-controls" role="group" aria-label="Font size">'
@@ -76,9 +77,13 @@ def page_qs(data: dict, **over) -> str:
 _qs = page_qs
 
 
-def _header(data: dict, active: str) -> str:
+def _header(data: dict, active: str,
+            can_write: bool = False) -> str:
+    # Journal (9) is raw-file access: owner/editor only, so
+    # viewers get no nav entry at all (server also 403s).
+    entries = NAV if can_write else NAV[:-1]
     nav = "".join(f'<a class="nav-btn{" active" if key == active else ""}" '
-        f'data-view="{key}" href="{path}{_qs(data)}">{label}</a>' for key, label, path in NAV)
+        f'data-view="{key}" href="{path}{_qs(data)}">{label}</a>' for key, label, path in entries)
     status = (f'{esc(data["org_display"])} · {data["txn_count"]} transactions · '
               f'journal: {"ok" if data["journal_ok"] else "error"}')
     return f"""<header id="header">
@@ -248,14 +253,14 @@ def render_page(data: dict, active: str, title: str, content: str,
 <link rel="stylesheet" href="/static/selection.css?v={v}">
 <link rel="stylesheet" href="/static/settings.css?v={v}">
 <link rel="stylesheet" href="/static/org-picker.css?v={v}">
-<link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}">
+<link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}"><link rel="stylesheet" href="/static/journal.css?v={v}">
 <script src="/static/theme.js?v={v}"></script></head>
 <body data-view="{esc(active)}"
  data-organization="{esc(data['organization'])}"
  data-can-write="{'1' if can_write else '0'}">
 <a class="skip-link" href="#content">Skip to content</a>
 <div id="app">
-{_header(data, active)}
+{_header(data, active, can_write)}
 {_period_bar(data, active, can_write)}
 <div id="main">
 {account_sidebar(data, active, NAV, page_qs)}
@@ -275,7 +280,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <span><kbd>Esc</kbd> clear</span>
 <span><kbd>?</kbd> help</span>
 <span><kbd>⇧</kbd><kbd>↑↓←→</kbd> period</span>
-<span><kbd>1</kbd>–<kbd>8</kbd> views</span>
+<span><kbd>1</kbd>–<kbd>9</kbd> views</span>
 <span id="edit-status" role="status"></span>
 </footer></div>
 <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>

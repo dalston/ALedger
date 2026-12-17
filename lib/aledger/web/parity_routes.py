@@ -55,6 +55,10 @@ def handle_page(handler, parsed, user: str,
     data["org_can_create"] = handler._can_create(user)
     html = render_view(data, view,
                        can_write(handler, user, organization))
+    from .degraded import banner_html, ignore_errors
+    if ignore_errors(handler.headers):
+        html = html.replace('<div id="app">',
+                            '<div id="app">' + banner_html(), 1)
     handler._send(200, html.encode(), "text/html; charset=utf-8",
                   {"X-Content-Type-Options": "nosniff",
                    "Cache-Control": "no-store"})

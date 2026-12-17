@@ -43,6 +43,9 @@ def make_handler(acl: ACL, token: str, token_required: bool,
             parsed = urlparse(self.path)
             if handle_static(self, parsed):
                 return
+            from .journal_routes import handle_journal
+            if handle_journal(self, parsed):
+                return
             if parsed.path == "/api/health":
                 qs = parse_qs(parsed.query)
                 organization = self._org_from(qs, self.headers)
@@ -67,7 +70,7 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                     "journal_error": journal_error})
                 return
             if (parsed.path in PAGE_PATHS
-                    or parsed.path == "/login") \
+                    or parsed.path in ("/login", "/journal")) \
                     and token_required \
                     and not token_ok(self.headers, token):
                 # Browser, no token: login page (200 HTML), not
@@ -158,13 +161,19 @@ def make_handler(acl: ACL, token: str, token_required: bool,
 
         def _handle_post(self):
             parsed = urlparse(self.path)
+            from .journal_routes import handle_journal
+            if handle_journal(self, parsed):
+                return
             if parsed.path == "/login":
                 handle_login(self, token)
                 return
             if parsed.path == "/logout":
+                from .degraded import clear_cookie
                 self._send(303, b"", "text/plain",
-                           {"Set-Cookie": f"{cookie_name}=; HttpOnly; "
-                            "SameSite=Strict; Path=/; Max-Age=0",
+                           {"Set-Cookie": [
+                               f"{cookie_name}=; HttpOnly; "
+                               "SameSite=Strict; Path=/; Max-Age=0",
+                               clear_cookie()],
                             "Location": "/login"})
                 return
             if parsed.path == "/api/organizations":

@@ -214,9 +214,17 @@ Recovery after delete: move the trashed dir back —
 `mv $ALEDGER_DATA/trash/organizations/acme-<timestamp> $ALEDGER_DATA/organizations/acme`
 (and reset `organizations.default` in `config/aledger.yaml` if it was the default).
 
+Web: the header Organization drop-down switches organizations and,
+for owners in Editing mode, adds (`+ Add a new Organization`, ID
+auto-slugged from the name), renames (pencil: name and/or ID — an ID
+change renames the directory and updates metadata, ACL grants, and
+the config default), and deletes (trash icon, confirm first, moves
+to trash; the last organization cannot be deleted). Non-owners see
+no CRUD controls.
+
 Web/API (token + owner role for writes): `GET/POST /api/organizations`,
-`GET/PATCH/DELETE /api/organizations/<id>`,
-`POST /api/organizations/<id>/archive|restore`. No TUI surface for
+`GET/PATCH/DELETE /api/organizations/<id>` (PATCH accepts
+`{name, new_id}`), `POST /api/organizations/<id>/archive|restore`. No TUI surface for
 organizations exists in the new code (the `hl` TUIs under `lib/hl/` are
 legacy, untouched by the rename, and have no org-management screen),
 so org management is CLI / Web / API only.

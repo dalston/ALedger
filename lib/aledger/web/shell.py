@@ -16,13 +16,14 @@ from .html import esc  # noqa: F401  (canonical)
 import html
 from urllib.parse import urlencode
 
+from .shell_org import org_picker
 from .shell_panels import HELP_HTML, account_sidebar, entry_panel
 from .shell_settings import GEAR_HTML, settings_panel
 
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "gear1"
+STATIC_VERSION = "orgcrud1"
 NAV = (("dashboards", "Dashboards", "/"), ("budget", "Budget", "/budget"),
        ("burndown", "Burn-down", "/burndown"),
        ("transactions", "Transactions", "/transactions"),
@@ -78,9 +79,6 @@ _qs = page_qs
 def _header(data: dict, active: str) -> str:
     nav = "".join(f'<a class="nav-btn{" active" if key == active else ""}" '
         f'data-view="{key}" href="{path}{_qs(data)}">{label}</a>' for key, label, path in NAV)
-    options = "".join(
-        f'<option value="{esc(o)}"{" selected" if o == data["organization"] else ""}>'
-        f'{esc(o)}</option>' for o in data["organizations"])
     status = (f'{esc(data["org_display"])} · {data["txn_count"]} transactions · '
               f'journal: {"ok" if data["journal_ok"] else "error"}')
     return f"""<header id="header">
@@ -90,7 +88,7 @@ def _header(data: dict, active: str) -> str:
  aria-label="Open navigation">☰ Menu</button>
 <nav class="nav" id="primary-nav" aria-label="Primary">{nav}</nav>
 <span class="status-info" id="status-info">{status}</span>
-<select id="org-switcher" aria-label="Organization">{options}</select>
+{org_picker(data)}
 <button class="nav-btn print-hide" id="print-btn" type="button"
  title="Print / Save as PDF">🖶</button>
 <button class="nav-btn" id="theme-toggle" type="button"
@@ -249,6 +247,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <link rel="stylesheet" href="/static/accounts.css?v={v}">
 <link rel="stylesheet" href="/static/selection.css?v={v}">
 <link rel="stylesheet" href="/static/settings.css?v={v}">
+<link rel="stylesheet" href="/static/org-picker.css?v={v}">
 <link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}">
 <script src="/static/theme.js?v={v}"></script></head>
 <body data-view="{esc(active)}"
@@ -287,6 +286,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/app.js?v={v}" defer></script>
 <script src="/static/selection.js?v={v}" defer></script>
 <script src="/static/settings.js?v={v}" defer></script>
+<script src="/static/org-picker.js?v={v}" defer></script>
 <script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>

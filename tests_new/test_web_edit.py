@@ -345,9 +345,10 @@ def test_dashboard_has_edit_forms_actions_and_calendar(tmp_path):
         for path in ("/api/entry", "/api/recategorize",
                      "/api/categories/rename"):
             assert path in js
-        # Current org first in the switcher.
-        assert html.index('value="organization-1"') < \
-            html.index('value="organization-2"')
+        # Picker lists orgs the user may access (editor: only
+        # organization-1); organization-2 is not leaked.
+        assert 'data-org="organization-1"' in html
+        assert 'data-org="organization-2"' not in html
     finally:
         srv.shutdown()
 

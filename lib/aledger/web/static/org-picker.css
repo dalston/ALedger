@@ -1,0 +1,85 @@
+/* Organization picker menu + CRUD dialogs. Separation by
+   background step + shadow only, never border lines. Icons
+   visible in the open menu, emphasized on row hover/focus. */
+.org-picker{position:relative;display:inline-block}
+.org-switcher{min-height:44px;padding:6px 12px;border:0;
+  border-radius:var(--radius);background:var(--bg-raised);
+  color:var(--fg);font:inherit;cursor:pointer;
+  box-shadow:var(--shadow-sm);max-width:16rem;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.org-switcher:hover{background:var(--bg-hover)}
+.org-switcher:focus-visible,.org-row-main:focus-visible,
+.org-icon-btn:focus-visible,.org-add-btn:focus-visible{
+  outline:0;box-shadow:var(--ring)}
+.org-menu{position:absolute;top:calc(100% + 6px);right:0;
+  z-index:1200;min-width:19rem;max-width:min(24rem,94vw);
+  max-height:70vh;overflow:auto;padding:6px;
+  background:var(--bg-surface);color:var(--fg);
+  border-radius:var(--radius-lg);box-shadow:var(--shadow-lg)}
+.org-menu[hidden]{display:none}
+.org-row{display:flex;align-items:stretch;gap:2px;
+  border-radius:var(--radius)}
+.org-row:hover,.org-row:focus-within{background:var(--bg-raised)}
+.org-row.current{background:var(--selected-bg);
+  color:var(--selected-fg)}
+.org-row.current .org-row-id{color:var(--selected-fg)}
+.org-row-main{flex:1;min-height:44px;display:flex;
+  flex-direction:column;align-items:flex-start;justify-content:center;
+  gap:0;padding:4px 10px;border:0;border-radius:var(--radius);
+  background:transparent;color:inherit;font:inherit;
+  text-align:left;cursor:pointer;min-width:0}
+.org-row-name{font-weight:600;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.org-row-id{font-size:.82em;color:var(--fg-muted);
+  font-family:var(--font-mono)}
+.org-icon-btn{flex:0 0 44px;width:44px;min-height:44px;
+  display:flex;align-items:center;justify-content:center;
+  border:0;border-radius:var(--radius);background:transparent;
+  color:inherit;cursor:pointer;opacity:.75}
+.org-icon-btn svg{width:18px;height:18px}
+.org-row:hover .org-icon-btn,.org-row:focus-within .org-icon-btn{
+  opacity:1}
+.org-icon-btn:hover{background:var(--bg-hover)}
+.org-row.current .org-icon-btn:hover{
+  background:var(--highlighted-bg);color:var(--highlighted-fg)}
+.org-icon-btn:disabled,.org-add-btn:disabled{opacity:.35;
+  cursor:not-allowed}
+.org-add-btn{display:block;width:100%;min-height:44px;
+  margin-top:6px;padding:8px 10px;border:0;
+  border-radius:var(--radius);background:var(--bg-raised);
+  color:var(--fg);font:inherit;font-weight:600;
+  text-align:left;cursor:pointer}
+.org-add-btn:hover:not(:disabled){background:var(--bg-hover)}
+.org-menu-hint{margin:6px 4px 2px;color:var(--fg-muted);
+  font-size:.88em}
+.org-dialog{border:0;border-radius:var(--radius-lg);
+  background:var(--bg-surface);color:var(--fg);
+  box-shadow:var(--shadow-lg);padding:20px;
+  width:min(26rem,92vw)}
+.org-dialog::backdrop{background:var(--scrim)}
+.org-dialog h2{margin:0 0 14px;font-size:1.15rem}
+.org-dialog .field{display:block;margin-bottom:12px}
+.org-dialog .field span{display:block;margin-bottom:4px;
+  color:var(--fg-muted);font-size:.9em}
+.org-dialog input{width:100%;min-height:44px;padding:8px 10px;
+  border:0;border-radius:var(--radius);background:var(--bg-inset);
+  color:var(--fg);font:inherit;box-sizing:border-box}
+.org-dialog input:focus-visible{outline:0;box-shadow:var(--ring)}
+.org-dialog-note{color:var(--fg-muted);font-size:.9em}
+.org-dialog-error{color:var(--red);font-weight:600}
+.org-dialog-actions{display:flex;gap:10px;justify-content:flex-end;
+  margin-top:16px;flex-wrap:wrap}
+.org-dialog-actions button{min-height:44px;padding:8px 16px;
+  border:0;border-radius:var(--radius);background:var(--bg-raised);
+  color:var(--fg);font:inherit;cursor:pointer}
+.org-dialog-actions .btn-primary{background:var(--selected-bg);
+  color:var(--selected-fg);font-weight:700}
+.org-dialog-actions .btn-danger{background:var(--red);
+  color:var(--bg);font-weight:700}
+.org-dialog-actions button:focus-visible{outline:0;
+  box-shadow:var(--ring)}
+@media (max-width:720px){
+  .org-menu{position:fixed;top:auto;left:8px;right:8px;
+    min-width:0;max-width:none}
+  .org-switcher{max-width:11rem}
+}

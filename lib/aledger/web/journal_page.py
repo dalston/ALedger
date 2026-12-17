@@ -38,8 +38,7 @@ VIM_WASM_FILES = {
     "vim.data": "application/octet-stream",
 }
 
-# Minimal inline syntax until slice C runtime files are wired
-# in (they can replace this block via ~/.vim/syntax on disk).
+# Fallback inline syntax if share/vim runtime is not found.
 _SYNTAX = r"""
 augroup aledger_ft
   autocmd!
@@ -57,6 +56,29 @@ highlight default link JournalAmount Number
 """
 
 
+def _runtime_vimscript() -> str:
+    """Embed share/vim runtime (same files as `aledger edit`) into
+    the wasm FS under /.vim — hooks/arguments only, vim.wasm
+    itself unmodified. Falls back to inline syntax if missing."""
+    try:
+        from ..services.vim_runtime import vim_runtime
+        root = vim_runtime()
+    except Exception:
+        root = None
+    if root is None:
+        return _SYNTAX
+    out = ['" --- ALedger share/vim runtime (embedded) ---']
+    for sub in ("syntax", "ftdetect", "ftplugin"):
+        for path in sorted((root / sub).glob("*.vim")):
+            lines = path.read_text(encoding="utf-8").splitlines()
+            out.append(f"call mkdir('/.vim/{sub}', 'p')")
+            out.append(
+                f"call writefile({json.dumps(lines)}, "
+                f"'/.vim/{sub}/{path.name}')")
+    out.append("set runtimepath^=/.vim")
+    return "\n".join(out) + "\n"
+
+
 def build_vimrc(readonly: bool = False) -> str:
     """Generated vimrc: tree window left, quickfix bottom,
     :w hooked back through the API via jsevalfunc."""
@@ -64,9 +86,9 @@ def build_vimrc(readonly: bool = False) -> str:
     return f"""set nocompatible number ruler laststatus=2
 set tabstop=4 shiftwidth=4 expandtab hidden
 set backspace=indent,eol,start wildmenu incsearch hlsearch
-syntax on
+{_runtime_vimscript()}syntax on
 filetype plugin indent on
-{ro}{_SYNTAX}
+{ro}
 " --- ALedger: save hook (:w writes the wasm FS, then POSTs) ---
 function! AledgerSave() abort
   let l:path = expand('%:p')

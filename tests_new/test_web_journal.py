@@ -60,6 +60,11 @@ def _mock_services(monkeypatch):
                         "aledger.services.files", files)
     monkeypatch.setitem(sys.modules,
                         "aledger.services.lint", lint)
+    # Routes do `from ..services import files` — the package
+    # attribute wins over sys.modules once the real module loaded.
+    import aledger.services as services_pkg
+    monkeypatch.setattr(services_pkg, "files", files, raising=False)
+    monkeypatch.setattr(services_pkg, "lint", lint, raising=False)
 
 
 @pytest.fixture()
@@ -256,7 +261,8 @@ def test_vimrc_contract():
     vimrc = build_vimrc()
     for marker in ("BufWritePost", "jsevalfunc", "copen",
                    "tree.txt", "quickfix.txt", "AledgerEdit",
-                   "setfiletype journal"):
+                   "hledger.vim", "aledger-rules.vim",
+                   "runtimepath^=/.vim"):
         assert marker in vimrc, marker
     assert "set readonly" in build_vimrc(readonly=True)
 

@@ -35,6 +35,7 @@ from pathlib import Path
 from .core.errors import AledgerError, guard
 from .core.paths import data_root, organization_root
 from .edit_session import build_vimscript
+from .services.vim_runtime import vim_runtime
 
 __all__ = ["main", "find_editor", "build_vimscript", "is_secret_path",
            "cache_dir", "vim_runtime", "SECRET_BASENAMES"]
@@ -58,18 +59,6 @@ def cache_dir() -> Path:
     base = os.environ.get("XDG_CACHE_HOME", "").strip()
     root = Path(base).expanduser() if base else Path.home() / ".cache"
     return root / "aledger"
-
-
-def vim_runtime() -> Path | None:
-    """share/vim: $ALEDGER_VIM_RUNTIME, repo checkout, installed."""
-    env = os.environ.get("ALEDGER_VIM_RUNTIME", "").strip()
-    cands = [Path(env).expanduser()] if env else []
-    cands.append(Path(__file__).resolve().parents[2] / "share" / "vim")
-    cands.append(Path(sys.prefix) / "share" / "aledger" / "vim")
-    for cand in cands:
-        if (cand / "syntax" / "hledger.vim").is_file():
-            return cand
-    return None
 
 
 def find_editor(env=None, which=shutil.which):
@@ -105,7 +94,7 @@ def _lint(root: Path):
         from .services import lint as lint_svc
         items = lint_svc.lint_tree(root)
         items = [i for i in items if not is_secret_path(i["file"])]
-        return items, lint_svc.format_quickfix(items), True
+        return items, lint_svc.format_quickfix(items).splitlines(), True
     except ImportError:
         return [], [], False
 

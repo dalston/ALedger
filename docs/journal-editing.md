@@ -36,11 +36,16 @@ aledger web
 
 | Item | Value |
 |---|---|
-| Editor | vim.wasm (same `share/vim/` runtime as console) |
-| Layout | file tree + editor + quickfix (same as console) |
-| vim.wasm sourcing | TBD (slice B: vendored build + licence note here) |
-| ACL | raw file access = organization owner/editor only; viewer read-only |
-| Secrets | never listed, never served (see SECURITY.md) |
+| Shortcut | `9` (nav: Journal) |
+| Editor | vim.wasm (rhysd/vim.wasm, unmodified) or fallback editor |
+| Layout | file tree left + editor + quickfix bottom (same as console) |
+| vim.wasm sourcing | npm `vim-wasm@0.0.13` (Vim licence, ~2 MB), pinned jsDelivr CDN via same-origin proxy `/journal/vim-wasm/*`; vendored copy in `web/static/vim-wasm/` takes precedence (offline); optional `ALEDGER_VIM_WASM_SHA256_<FILE>` pins enforced |
+| Headers | COOP/COEP/CORP on `/journal*` routes only (SharedArrayBuffer) |
+| Fallback | no SharedArrayBuffer / CDN failure / phone: built-in editor, line numbers, highlighting, vim subset (modes, hjkl, dd/yy/p, marks, registers, `:w`), banner states why |
+| ACL | raw file access = organization owner/editor only; viewer: no nav entry, 403 |
+| Secrets | shown locked in tree, never read/written (see SECURITY.md) |
+| Save | atomic + timestamped `.bak` + re-lint; broken save allowed, errors banner + quickfix refresh |
+| Ignore errors | error page button / session cookie; degraded banner + Revoke; cleared on logout, never persisted |
 
 ## Shortcuts (console + web vim)
 
@@ -64,18 +69,19 @@ aledger web
 
 ## Lint rules per file type
 
-Codes: TBD — final code names land with `services/lint.py`
-(slice A); categories below are the contract surface.
 Format: `file:line:col: severity: message` (quickfix).
+Messages never embed amounts, descriptions, or raw lines.
 
-| File | Checks |
+| File | Checks (codes) |
 |---|---|
-| `*.journal` | parse errors, unbalanced transactions, bad dates, unknown accounts (declared), amount/commodity format, directive syntax (`account`/`commodity`/`P`/`D`/`include`), include targets exist, posting indentation |
-| budget `*.journal` | same as journal + periodic rule (`~ monthly`) syntax |
-| `*.rules` | directive names/values (`skip`/`fields`/`date-format`/`account1`/`account2`…), `if`/`endif` balance, assignment indentation (1 space), account values, regex compiles |
-| `*.yaml` | YAML parses (vim built-in syntax) |
-| `*.csv` | header/field count, date format (vim built-in syntax) |
-| `*.md` | none / minimal (vim built-in syntax) |
+| `*.journal` | `journal-parse`, `journal-unbalanced`, `journal-bad-date`, `journal-bad-account`, `journal-bad-amount`, `journal-amount-spacing`, `journal-orphan-posting`, `journal-no-postings`, `journal-single-posting`, `journal-balancing-postings`, `journal-duplicate-include`, `journal-include-missing/outside`, `journal-uncategorized` (warning), `journal-undeclared-account/commodity` (warning), `journal-future-date`/`journal-date-order`/`journal-zero-amount` (info) |
+| budget `*.journal` | same + `journal-period`, `journal-budget-amount` (`~` blocks, no balance requirement) |
+| `*.rules` | `rules-parse`, `rules-bad-pattern`, `rules-bad-account`, `rules-duplicate`, `rules-shadowed`, `rules-duplicate-default`, `rules-unknown-header/field`, `rules-fields`, `rules-date-format`, `rules-no-default` (info) |
+| `*.yaml` | `yaml-parse`, `yaml-duplicate-key`, `yaml-unknown-key` (known config files), `yaml-shape` |
+| `*.csv` | `csv-ragged-row`, `csv-duplicate/empty-header`, `csv-bad-date/amount`, `csv-empty-date`, `csv-unmapped` (info) |
+| `*.json`/`*.toml` | `json-parse`, `toml-parse` |
+| `*.md` | none (no linting) |
+| locked/binary | `locked-file`, `binary-content` |
 
 ## `--ignore-errors` semantics
 
@@ -87,7 +93,7 @@ Format: `file:line:col: severity: message` (quickfix).
 | Effect | no auto-jump; opens FILE/`main.journal`; quickfix still shown |
 | Lint | never suppressed: `:make`, save re-lint, `--lint-only` exit 1 |
 | Revoke | editor exit (auto), or `aledger edit --no-ignore-errors` |
-| Web/CLI | flag file is the shared signal; web honours same file (TBD slice B) |
+| Web | separate session cookie (`aledger-ignore-errors`, no expiry); degraded banner + Revoke; cleared on logout; editor always reachable |
 
 ## Recovery: `422 bad-journal line 735: cannot parse line`
 

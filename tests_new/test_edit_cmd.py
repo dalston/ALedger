@@ -49,10 +49,12 @@ def data_root(tmp_path, monkeypatch):
 def stub_lint(monkeypatch):
     mod = types.ModuleType("aledger.services.lint")
     mod.lint_tree = lambda root: list(ITEMS)
-    mod.format_quickfix = lambda items: [
+    mod.format_quickfix = lambda items: "".join(
         f"{i['file']}:{i['line']}:{i['col']}: "
-        f"{i['severity']}: {i['message']}" for i in items]
+        f"{i['severity']}: {i['message']}\n" for i in items)
     monkeypatch.setitem(sys.modules, "aledger.services.lint", mod)
+    import aledger.services as services_pkg
+    monkeypatch.setattr(services_pkg, "lint", mod, raising=False)
     return mod
 
 
@@ -99,12 +101,13 @@ def test_lint_only_clean_exit_0(data_root, stub_lint, monkeypatch,
     assert "warning: warn one" in capsys.readouterr().out
 
 
-def test_lint_absent_degrades_honestly(data_root, monkeypatch, capsys):
-    monkeypatch.setitem(sys.modules, "aledger.services.lint", None)
-    assert main(["--lint-only"]) == 1
-    assert "lint service unavailable" in capsys.readouterr().err
+def test_lint_only_real_service(data_root, capsys):
+    # Real services.lint (merged): one-line journal warns, no errors.
+    assert main(["--lint-only"]) == 0
+    out = capsys.readouterr().out
+    assert "main.journal:1:1: warning:" in out
     assert main(["--print-vimscript"]) == 0
-    assert "lint service unavailable" in capsys.readouterr().out
+    assert "cgetexpr" in capsys.readouterr().out
 
 
 def test_secret_and_outside_file_refused(data_root, stub_lint, capsys):

@@ -24,6 +24,10 @@ STATIC_FILES = {
         "accounts.css", "text/css; charset=utf-8"),
     "/static/selection.css": (
         "selection.css", "text/css; charset=utf-8"),
+    "/static/settings.css": (
+        "settings.css", "text/css; charset=utf-8"),
+    "/static/settings.js": ("settings.js",
+                            "text/javascript; charset=utf-8"),
     "/static/theme.js": ("theme.js",
                          "text/javascript; charset=utf-8"),
     "/static/keys.js": ("keys.js",

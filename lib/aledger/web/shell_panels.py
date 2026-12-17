@@ -70,8 +70,14 @@ together in Transactions; Esc cancels</span></div>
 <div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>[</kbd></span>
 <span>Focus Accounts panel</span></div>
 <div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>]</kbd></span>
-<span>Focus right-hand panel (Details / Statistics / Settings /
-Transactions / Agent)</span></div>
+<span>Focus right-hand panel (Details / Statistics /
+Transactions / Agent, or the Settings sub-tab when the gear
+has put the panel in Settings mode)</span></div>
+<div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>,</kbd></span>
+<span>Toggle Settings mode (gear right of the font −/+):
+right panel shows only Settings — Appearance (theme,
+background image) and General sub-tabs. Gear again (or
+Alt+,) returns to the previous tab</span></div>
 <div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>|</kbd></span>
 <span>Focus middle/main panel of the current view</span></div>
 <div class="help-row"><span class="help-key"><kbd>Space</kbd></span>

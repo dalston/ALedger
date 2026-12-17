@@ -1,0 +1,22 @@
+/* Settings gear (period bar, right of font -/+) + Settings
+   panel mode. No border lines: background steps + shadow,
+   like every other pane. Pressed gear uses the shared
+   selected colours (themes.css), same as Accounts. */
+.gear-btn{display:inline-flex;align-items:center;
+  justify-content:center;width:44px;height:44px;
+  min-width:44px;min-height:44px;padding:0;flex:none;
+  color:var(--fg)}
+.gear-btn svg{width:1.35rem;height:1.35rem;flex:none}
+.gear-btn[aria-pressed="true"]{
+  background:var(--selected-bg);color:var(--selected-fg);
+  box-shadow:var(--shadow-sm)}
+#detail-normal,#detail-settings{display:flex;
+  flex-direction:column;flex:1;min-height:0}
+#detail-normal[hidden],#detail-settings[hidden]{
+  display:none!important}
+.settings-head{padding:10px 14px 2px;font-weight:700;
+  font-size:1.05rem;color:var(--fg)}
+.settings-tabs .settings-tab{min-height:44px}
+@media (max-width:720px){
+  .time-period-bar>.gear-btn{order:9}
+}

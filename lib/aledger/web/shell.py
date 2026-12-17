@@ -4,8 +4,9 @@ detail/footer/help/entry/toast) shared by every parity page.
 Appearance parity with legacy hl_web_templates: inverted status
 header with `hl` logo + Dashboards/Budget/Burn-down/Transactions/
 Calendar/Workflows nav (that order), time-period bar, Accounts
-sidebar tree, right detail pane (Details/Statistics/Settings/
-Agent), shortcut footer, help overlay, Quick Entry slide-over.
+sidebar tree, right detail pane (Details/Statistics/
+Transactions/Agent; Settings is a gear-toggled panel mode),
+shortcut footer, help overlay, Quick Entry slide-over.
 All strings escaped; assets are local /static/* (no CDN).
 """
 from __future__ import annotations
@@ -16,11 +17,12 @@ import html
 from urllib.parse import urlencode
 
 from .shell_panels import HELP_HTML, account_sidebar, entry_panel
+from .shell_settings import GEAR_HTML, settings_panel
 
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "sel1"
+STATIC_VERSION = "gear1"
 NAV = (("dashboards", "Dashboards", "/"), ("budget", "Budget", "/budget"),
        ("burndown", "Burn-down", "/burndown"),
        ("transactions", "Transactions", "/transactions"),
@@ -155,7 +157,7 @@ def _period_bar(data: dict, active: str, can_write: bool) -> str:
  href="{path}{_qs(data, offset=data['offset'] + 1)}">▶</a></span>
 <button class="tp-btn" id="entry-open" type="button"
  title="Quick Entry (n)">+ Entry</button>
-{edit}{uncat}{_FONT_CONTROLS}</div>"""
+{edit}{uncat}{_FONT_CONTROLS}{GEAR_HTML}</div>"""
 
 
 def _detail(data: dict, can_write: bool) -> str:
@@ -166,16 +168,16 @@ def _detail(data: dict, can_write: bool) -> str:
         f'<dd class="amount-neg">{esc(s["expenses"])}</dd><dt>Net</dt><dd>{esc(s["net"])}</dd>'
         f'<dt>Transactions</dt><dd>{s["transactions"]}</dd></dl></div></div>'
         for s in data["stats"]) or '<div class="empty">No statistics for this period</div>'
-    return f"""<aside id="detail" aria-label="Details panel">
+    return f"""<aside id="detail" aria-label="Details panel"
+ data-panel-mode="normal">
 <button class="drawer-close" type="button"
  aria-label="Close details panel">×</button>
+<div id="detail-normal">
 <div class="detail-tabs" role="tablist">
 <button class="detail-tab active" data-detail-tab="details"
  type="button"><span class="tab-label">Details</span></button>
 <button class="detail-tab" data-detail-tab="stats"
  type="button"><span class="tab-label">Statistics</span></button>
-<button class="detail-tab" data-detail-tab="settings"
- type="button"><span class="tab-label">Settings</span></button>
 <button class="detail-tab" data-detail-tab="chart-txns"
  type="button"><span class="tab-label">Transactions</span></button>
 <button class="detail-tab" data-detail-tab="agent"
@@ -220,17 +222,6 @@ Transactions</div><div class="detail-panel-body">
  for t in data['all_transactions'][:20]) or
  '<div class="empty">No transactions</div>'}
 </div></div></section>
-<section data-detail-panel="settings" hidden><div class="field"><span>Color Theme</span><span class="theme-controls">
-<select id="cfg-theme"><option value="dark">dark</option>
-<option value="light">light</option><option value="forest">forest</option>
-</select><label class="theme-bg-toggle"><input type="checkbox"
- id="cfg-theme-bg" checked> Background image</label></span></div>
-<p>Dark, light, or forest; background image on by default.</p>
-<p class="not-migrated">Not yet migrated: saving AI endpoint /
-model / date-format settings from the web (edit
-$ALEDGER_DATA/config/aledger.yaml).</p>
-<form method="post" action="/logout">
-<button type="submit">Log out</button></form></section>
 <section data-detail-panel="agent" hidden>
 <div id="agent-messages"></div>
 <label class="field"><span>Ask the AI agent</span>
@@ -239,7 +230,8 @@ $ALEDGER_DATA/config/aledger.yaml).</p>
 <button id="agent-submit" class="btn-primary" type="button">
 Ask</button>
 <p>Aggregate context only; local Ollama; optional.</p>
-</section></div></aside>"""
+</section></div></div>
+{settings_panel()}</aside>"""
 
 
 def render_page(data: dict, active: str, title: str, content: str,
@@ -256,6 +248,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <link rel="stylesheet" href="/static/responsive.css?v={v}">
 <link rel="stylesheet" href="/static/accounts.css?v={v}">
 <link rel="stylesheet" href="/static/selection.css?v={v}">
+<link rel="stylesheet" href="/static/settings.css?v={v}">
 <link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}">
 <script src="/static/theme.js?v={v}"></script></head>
 <body data-view="{esc(active)}"
@@ -277,6 +270,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <span><kbd>Space</kbd> toggle selection</span>
 <span><kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>A</kbd> clear filters</span>
 <span><kbd>Alt</kbd>+<kbd>[</kbd>/<kbd>]</kbd>/<kbd>|</kbd> panels</span>
+<span><kbd>Alt</kbd>+<kbd>,</kbd> settings</span>
 <span><kbd>Enter</kbd> select</span>
 <span><kbd>g</kbd><kbd>G</kbd> top/bottom</span>
 <span><kbd>Esc</kbd> clear</span>
@@ -292,6 +286,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/keys.js?v={v}" defer></script>
 <script src="/static/app.js?v={v}" defer></script>
 <script src="/static/selection.js?v={v}" defer></script>
+<script src="/static/settings.js?v={v}" defer></script>
 <script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>

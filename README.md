@@ -40,8 +40,9 @@ bin/aledger web                  # web/API on http://127.0.0.1:8080 (token requi
 `aledger web` (localhost, Bearer token or login cookie) adopts the
 usability and appearance of the original proof of concept: monospace
 dark/light/forest themes (forest replaces slate; a saved `slate` preference migrates to `forest`), inverted `hl` header, time-period bar,
-Accounts sidebar tree, detail pane (Details/Statistics/Settings/
-Agent), shortcut footer, help overlay (`?`), Quick Entry slide-over
+Accounts sidebar tree, detail pane (Details/Statistics/
+Transactions/Agent; gear right of font −/+ toggles it into
+Settings mode, Alt+,), shortcut footer, help overlay (`?`), Quick Entry slide-over
 (`n`), edit-mode toggle, toasts. Full inventory:
 [docs/web-parity.md](docs/web-parity.md).
 
@@ -58,7 +59,8 @@ Routes: pages above · `GET /login` sign-in page · `POST /login`
 `GET /static/*` (whitelist assets) · `GET /api/health`
 (`journal_ok`, transaction count, never raises).
 Theme: dark/light/forest cycle in the header, saved as `hl-theme`.
-Settings has a background-image checkbox beside the theme select
+Settings mode (gear) Appearance sub-tab has a background-image
+checkbox beside the theme select
 (per-theme in-repo SVG art — dark is a colourful nebula space
 scene, full-page with a portrait phone variant; light/forest are
 subtle tiles — default on, saved as `aledger-background-image`).

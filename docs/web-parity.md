@@ -30,7 +30,7 @@ Sources inventoried:
 | Time-period bar: ◀ period-label range date-inputs ▶, zoom | Yes; period day/week/month/quarter/year/all, offset, explicit begin/end |
 | 3-column shell: Accounts sidebar `clamp(180px,18vw,260px)`, content, detail `clamp(220px,20vw,300px)`, 100vh grid | Exact |
 | Accounts sidebar: header + 🔒/➕/➖, `Filter accounts…`, tree with balances | Yes; click filters by account, expand/collapse, lock toggle |
-| Right detail pane tabs: Details / Statistics / Settings / Transactions / Agent | Yes, same order (Transactions tab was Dashboards-only in original) |
+| Right detail pane tabs: Details / Statistics / Transactions / Agent | Settings moved out of the tab strip (Dec 17): gear right of font −/+ toggles panel into Settings mode (Appearance/General sub-tabs); Alt+, toggles; gear again restores previous tab |
 | Footer shortcut bar: j/k, /, Enter, g/G, Esc, ?, ⇧arrows, 1–5 views | Yes, 1–6 views (Burn-down added to numbering) |
 | Help overlay `?` with grouped shortcuts | Yes |
 | Toast notifications | Yes (`#toast`, errors red) |
@@ -72,7 +72,7 @@ clearly marked “Not yet migrated”, never silently omitted).
 | Calendar month grid, per-day totals, Prev/Today/Next, day select | ✅ | `/calendar`; day → Transactions for that day |
 | Calendar forecast overlay | ⬜ | Disabled button, marked |
 | Statistics detail tab | ✅ | Per-commodity income/expenses/net for period |
-| Settings detail tab: theme select + background-image checkbox beside it | ✅ | dark/light/forest, persisted `hl-theme`; checkbox persisted `aledger-background-image`, **default ON**, immediate toggle, pre-paint class (no flash) |
+| Settings mode (gear / Alt+,): Appearance sub-tab theme select + background-image checkbox beside it; General sub-tab config note + Log out | ✅ | dark/light/forest, persisted `hl-theme`; checkbox persisted `aledger-background-image`, **default ON**, immediate toggle, pre-paint class (no flash) |
 | Settings: AI endpoint/model/timeout, web port, date format, default period, Save/Reset | ⬜ | Marked; edit `$ALEDGER_DATA/config/aledger.yaml` |
 | Agent chat tab: ask, cancel, messages | 🟡 | Ask ✅ `POST /api/agent` (aggregate context, local Ollama); cancel/streaming ⬜ |
 | Workflows list, run, run output | 🟡 | List + Run ✅ (allowlisted, editor/owner, by name only) |
@@ -159,7 +159,8 @@ Picker interaction (all views; drawer opens on phone/tablet):
 | Plain click | Select only that account; All Transactions clears the selection (search + date range kept) |
 | `⇧`-click | Toggle that account in the selection |
 | `Alt+Shift+A` | Clear all filters (accounts, search, sort, page, uncategorized) except the date range. Distinguishable from `Shift+A` via `KeyboardEvent.altKey`; plain `Alt+A` no longer clears |
-| `Alt+[` / `Alt+]` / `Alt+\|` | Focus Accounts / right-hand panel (Details/Statistics/Settings/Transactions/Agent) / middle-main panel; drawers open on small widths |
+| `Alt+[` / `Alt+]` / `Alt+\|` | Focus Accounts / right-hand panel (active tab, or Settings sub-tab in Settings mode) / middle-main panel; drawers open on small widths |
+| `Alt+,` / gear | Toggle Settings mode in the right panel (gear right of font −/+; drawer opens on small widths, closes on toggle-off if the gear opened it) |
 | `Space` (transaction highlighted) | Toggle that transaction's multi-selection (also Rules rows, Import Include; TUI classify Space + `A` bulk-accept). Ctrl-click toggles, Shift-click range-selects. Checkboxes invisible at rest (space reserved, opacity only), visible on hover, when checked/selected, on cursor/focus row, and while selection mode is active. Transaction/Rules/Import rows use the Accounts selected/highlighted colours via shared `--selected-*`/`--highlighted-*` theme vars |
 | Filter pills | One per selected account (+ search); name links to its Transactions, × removes only that one |
 

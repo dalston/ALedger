@@ -1,7 +1,7 @@
 """rules.store — file operations for one org's rules/ directory.
 
 Confines filenames to <org>/rules/<basename>.rules, lists files,
-builds the editor payload (rules + categories + aggregated
+builds the editor payload (rules + accounts + aggregated
 journal descriptions for live match counts + conflicts), and
 performs save/undo as backup -> atomic write -> re-parse
 (restore on failure). HTTP/ACL live in web.rules_routes; this
@@ -139,6 +139,8 @@ def load_rules_file(organization: str, name: str) -> dict:
             "rules": [r.as_dict() for r in doc.rules],
             "default_account": doc.default_account,
             "header": doc.header,
+            "accounts": sorted(categories),
+            # Legacy alias (pre-Account terminology).
             "categories": sorted(categories),
             "descriptions": descs,
             "descriptions_truncated":
@@ -165,7 +167,7 @@ def save_rules_file(organization: str, name, submitted: list,
                  if not c.get("duplicate")]
     if conflicts and not confirm_conflicts:
         raise StoreError("conflict", "duplicate patterns map to "
-                         "different categories",
+                         "different accounts",
                          {"conflicts": conflicts})
     _require_writable(organization)
     doc = parse_document(text)

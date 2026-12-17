@@ -109,7 +109,8 @@
    (opacity only); visible on hover, checked (included),
    cursor/focus rows. Selected/cursor row colours are the
    shared Accounts scheme in selection.css. */
-.import-include{width:22px;height:22px;opacity:0;
+.import-include{width:22px;height:22px;opacity:0;padding:0;
+  background:none;box-shadow:none;
   transition:opacity var(--transition)}
 .import-table tbody tr:hover .import-include,
 .import-table tbody tr:focus-within .import-include,

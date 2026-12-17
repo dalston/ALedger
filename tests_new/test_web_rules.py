@@ -252,7 +252,7 @@ def test_toolbar_order_and_dirty_save_hook():
     assert 'id="rules-save" class="btn-primary" type="button" ' \
         'hidden' in html  # visible only when dirty (JS unhides)
     for hook in ("rules-add", "rules-select-mode", "rules-undo",
-                 "rules-bulk-category", "rules-bulk-ai",
+                 "rules-bulk-account", "rules-bulk-ai",
                  "rules-diff", "rules-list"):
         assert f'id="{hook}"' in html
     viewer = render_rules_content(can_write=False)
@@ -270,7 +270,7 @@ def test_js_css_interaction_contract():
                    "aledger-rules-file:", "localStorage",
                    "beforeunload", "guardLeave", "ctrlKey",
                    "shiftKey", "selectRange", "attachAutocomplete",
-                   "new category", "rules-new-badge", "pointerdown",
+                   "new account", "rules-new-badge", "pointerdown",
                    "select-mode", "openDiff", "matchInfo",
                    "isContentEditable"):
         assert needle in js, needle
@@ -279,3 +279,90 @@ def test_js_css_interaction_contract():
     assert "min-height:44px" in css
     assert "@media (max-width:720px)" in css
     assert "var(--bg-surface)" in css and "var(--shadow" in css
+
+
+# -- Account terminology, read-only gate, every-column edit -------
+
+def test_comment_edit_clear_preserve_and_reorder():
+    doc = parse_document(_RULES)
+    sub = [RuleItem(r.id, r.pattern, r.account) for r in doc.rules]
+    assert "# --- groceries ---" in doc.render(sub)  # None preserves
+    sub[0].comment = "weekly shop"
+    out = doc.render(sub)
+    assert "# weekly shop" in out
+    assert "# --- groceries ---" not in out
+    sub[0].comment = ""
+    assert "# weekly shop" not in doc.render(sub)  # "" clears
+    moved = [RuleItem(1, "ACME STORE",
+                      "expenses:household:supplies"),
+             RuleItem(0, "WALMART|COSTCO",
+                      "expenses:food:grocery")]
+    out = doc.render(moved)  # priority = file order
+    assert [r.pattern for r in parse_rules(out).rules] == \
+        ["ACME STORE", "WALMART|COSTCO"]
+    assert "# ACME — seen 3 times" in out  # comment travels
+    assert out.rstrip().endswith("account2 expenses:uncategorized")
+    d = diff_rules(doc.rules, moved)
+    assert d["reordered"] is True
+
+
+def test_api_comment_round_trip_and_accounts_alias(org):
+    code, body = _call("GET", "/api/rules?file=prosperity.rules")
+    assert code == 200 and body["accounts"] == body["categories"]
+    save = {"file": "prosperity.rules", "rules": [
+        {"id": 1, "pattern": "ACME STORE",
+         "account": "expenses:home", "comment": "moved up"},
+        {"id": 0, "pattern": "WALMART|COSTCO",
+         "account": "expenses:food:grocery", "comment": ""}]}
+    code, body = _call("POST", "/api/rules/save", body=save)
+    assert code == 200 and body["saved"]
+    text = (org / "prosperity.rules").read_text()
+    assert text.index("if ACME") < text.index("if WALMART")
+    assert "# moved up" in text and "groceries" not in text
+    code, body = _call("POST", "/api/rules/save", user="viewer",
+                       body=save)
+    assert code == 403  # viewer denied server-side
+
+
+def test_page_account_column_and_readonly_hooks():
+    html = render_rules_content(can_write=True)
+    assert "<span>Account</span>" in html
+    assert "Category" not in html
+    assert 'id="rules-add" type="button" hidden' in html
+    assert 'id="rules-select-mode" type="button" hidden' in html
+    assert "Account for selected" in html
+    assert "account" in RULES_HELP_HTML
+    assert "category" not in RULES_HELP_HTML.lower()
+
+
+def test_checkbox_and_pattern_layout_regression():
+    """Stray-letter bug: global text-input padding squeezed the
+    20px checkbox; the comment flex-sibling was clipped to one
+    letter; negative margins reached into the checkbox column."""
+    css = (STATIC / "rules.css").read_text()
+    layout = (STATIC / "layout.css").read_text()
+    assert 'input[type="checkbox"]{padding:0' in layout
+    check = css.split(".rules-check{")[1].split("}")[0]
+    assert "padding:0" in check and "background:none" in check
+    assert "box-shadow:none" in check and "opacity:0" in check
+    assert "margin:-" not in css  # value never overlaps neighbour
+    pattern = css.split(".rules-pattern{")[1].split("}")[0]
+    assert "flex-direction:column" in pattern  # comment below
+    for name in ("selection.css", "import.css"):
+        text = (STATIC / name).read_text()
+        assert "padding:0" in text, name
+
+
+def test_js_readonly_vs_editing_contract():
+    js = (STATIC / "rules.js").read_text()
+    assert 'document.body.classList.contains("editing")' in js
+    assert "aledger-edit-mode" in js
+    assert "editable()" in js
+    # Mutations all gate on editable(), not just canWrite.
+    for needle in ("if (!editable()) return",
+                   "hidden = !dirty() || !editable()",
+                   "hidden = !editable() || S.selected.size < 2",
+                   "moveRule", "Edit comment",
+                   "comment: r.comment"):
+        assert needle in js, needle
+    assert "Category" not in js

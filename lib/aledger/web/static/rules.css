@@ -9,7 +9,7 @@
 #rules-file{flex:1 1 180px;min-width:0;max-width:340px;
   padding:8px 10px}
 #rules-save{flex:none;padding:8px 20px}
-#rules-save[hidden]{display:none}
+#rules-save[hidden],.rules-toolbar button[hidden]{display:none}
 .rules-toolbar button{flex:none;padding:8px 13px}
 #rules-select-mode[aria-pressed="true"]{background:var(--blue);
   color:var(--bg);font-weight:700}
@@ -34,7 +34,7 @@
 .rules-proposal{color:var(--fg-muted);font-size:.92rem;
   display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
 .rules-proposal b{color:var(--fg)}
-/* Autocomplete dropdown (category fields) */
+/* Autocomplete dropdown (account fields) */
 .rules-ac{position:absolute;left:0;right:0;top:calc(100% + 4px);
   z-index:30;background:var(--bg-surface);
   border-radius:var(--radius);box-shadow:var(--shadow-lg);
@@ -74,8 +74,12 @@
 .rules-row.conflict{box-shadow:inset 3px 0 0 var(--yellow),
   var(--shadow-sm)}
 /* Invisible at rest, space reserved (opacity only): visible
-   on hover, checked/selected, cursor/focus, selection mode. */
+   on hover, checked/selected, cursor/focus, selection mode.
+   padding/background/shadow reset: the global text-input style
+   squeezed this 20px box to a 2px content box and clipped the
+   native glyph into a stray fragment beside Pattern. */
 .rules-check{width:20px;height:20px;accent-color:var(--blue);
+  padding:0;margin:0;background:none;box-shadow:none;
   opacity:0;justify-self:center;
   transition:opacity var(--transition)}
 .rules-row:hover .rules-check,.rules-row:focus-within .rules-check,
@@ -83,15 +87,23 @@
 #rules-app.select-mode .rules-check,
 #rules-app.has-selection .rules-check,
 .rules-check:checked,.rules-check:focus-visible{opacity:1}
-.rules-cell{min-width:0}
-.rules-pattern,.rules-category{display:flex;align-items:center;
+.rules-cell{min-width:0;overflow:hidden}
+/* Pattern cell is a column: value, then its comment BELOW it.
+   (As a flex row sibling the comment was squeezed into the
+   leftover sliver beside a long pattern, showing one clipped
+   letter.) Account cell is a row (value, link, new badge). */
+.rules-pattern{display:flex;flex-direction:column;
+  align-items:flex-start;gap:1px;min-width:0}
+.rules-account{display:flex;align-items:center;
   gap:7px;min-width:0}
-/* Category/pattern at rest: plain text on the row background,
-   NOT input-looking (no inset, no shadow) until editing. */
+/* Account/pattern at rest: plain text on the row background,
+   NOT input-looking (no inset, no shadow) until editing. No
+   negative margins: the value never reaches into the checkbox
+   column or under a neighbour, at any width or font size. */
 .rules-value{background:none;box-shadow:none;text-align:left;
-  padding:5px 7px;margin:-5px -7px;border-radius:4px;color:var(--fg);
+  padding:5px 7px;margin:0;border-radius:4px;color:var(--fg);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  max-width:100%}
+  min-width:0;max-width:100%}
 .rules-value:hover{background:var(--bg-raised);box-shadow:none}
 .rules-value:focus-visible{box-shadow:var(--ring)}
 .rules-pattern .rules-value{font-family:var(--font-mono);
@@ -99,7 +111,11 @@
 span.rules-value{cursor:default}
 span.rules-value:hover{background:none}
 .rules-comment{display:block;color:var(--fg-dim);font-size:.83rem;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  min-width:0;max-width:100%;padding:0 7px;text-align:left}
+button.rules-comment{background:none;box-shadow:none;cursor:pointer}
+button.rules-comment:hover{background:var(--bg-raised);
+  box-shadow:none;color:var(--fg)}
 .rules-new-badge{flex:none;background:var(--yellow);color:var(--bg);
   font-size:.72rem;font-weight:700;border-radius:999px;
   padding:1px 7px;text-transform:uppercase;letter-spacing:.4px}
@@ -152,11 +168,11 @@ span.rules-value:hover{background:none}
   .rules-row{
     grid-template-columns:34px minmax(0,1fr) auto;
     grid-template-areas:"check pattern actions"
-    "check category category" "check match match";
+    "check account account" "check match match";
     row-gap:3px;padding:10px 12px}
   .rules-check{grid-area:check}
   .rules-pattern{grid-area:pattern}
-  .rules-category{grid-area:category}
+  .rules-account{grid-area:account}
   .rules-match{grid-area:match}
   .rules-actions{grid-area:actions;opacity:1}
   #rules-search{flex:1 1 100%}

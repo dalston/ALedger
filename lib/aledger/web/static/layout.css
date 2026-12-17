@@ -43,6 +43,11 @@ input::placeholder,textarea::placeholder{color:var(--fg-muted);
   opacity:1}
 input,textarea{background:var(--bg-inset);
   box-shadow:inset 0 1px 3px rgba(0,0,0,.18)}
+/* Checkboxes are not text fields: the text-input padding above
+   (5px 9px in a 20px box) squeezed the native glyph into a
+   clipped fragment. Reset for every checkbox, everywhere. */
+input[type="checkbox"]{padding:0;background:none;
+  box-shadow:none;flex:none}
 button{cursor:pointer;transition:background var(--transition),
   box-shadow var(--transition),color var(--transition)}
 button:hover{background:var(--bg-hover);box-shadow:var(--shadow)}

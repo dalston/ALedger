@@ -2,12 +2,12 @@
 
 Toolbar order is contractual, left to right: Search, rules-file
 dropdown, Save (rendered hidden; rules.js shows it only while
-dirty, and never for viewers). Secondary actions (Add rule,
-Select, Undo) follow. Rows are built by rules.js from
-GET /api/rules — no rule data is baked into the page, so the
-remembered-per-org file choice stays a client concern.
-Viewer (can_write=False): no Save/Add/Select/Undo in the DOM,
-rows render as plain text (rules.js keys off data-can-write).
+dirty AND the shell is in Editing mode, never for viewers).
+Secondary actions (Add rule, Select, Undo) follow, also
+Editing-only: the Read-Only toggle makes Rules view-only
+(selection/search still work), exactly like Transactions.
+Rows are built by rules.js from GET /api/rules. Viewer
+(can_write=False): no Save/Add/Select/Undo in the DOM.
 
 Coordinator wiring (shell/handlers/views/static_routes):
   NAV += ("rules", "Rules", "/rules") after Workflows;
@@ -35,7 +35,7 @@ RULES_HELP_HTML = """<div class="help-section"><h4>Rules</h4>
 <div class="help-row"><span class="help-key"><kbd>7</kbd></span>
 <span>Rules view</span></div>
 <div class="help-row"><span class="help-key"><kbd>/</kbd></span>
-<span>Search rules (pattern, category, comment)</span></div>
+<span>Search rules (pattern, account, comment)</span></div>
 <div class="help-row"><span class="help-key"><kbd>↑</kbd>/
 <kbd>↓</kbd></span><span>Move between rules</span></div>
 <div class="help-row"><span class="help-key"><kbd>⇧</kbd>+
@@ -43,11 +43,13 @@ RULES_HELP_HTML = """<div class="help-section"><h4>Rules</h4>
 <span>Extend selection</span></div>
 <div class="help-row"><span class="help-key">Ctrl/⌘-click</span>
 <span>Toggle a rule in the selection; Shift-click selects a
-range</span></div>
+range (bulk assign account needs Editing mode)</span></div>
 <div class="help-row"><span class="help-key"><kbd>Enter</kbd>
-</span><span>Edit the category (click pattern/category too);
-Enter commits, Esc cancels. ↗ beside a category opens its
-Transactions for the current range</span></div>
+</span><span>Editing mode: edit pattern, account, or comment
+(click them too; ↑/↓ in row actions change priority — first
+match wins); Enter commits, Esc cancels. Read-Only mode is
+view-only. ↗ beside an account opens its Transactions for the
+current range. Matches is derived from the journal</span></div>
 <div class="help-row"><span class="help-key"><kbd>Ctrl</kbd>+
 <kbd>S</kbd></span><span>Preview changes and save</span></div>
 <div class="help-row"><span class="help-key"><kbd>Delete</kbd>
@@ -64,27 +66,26 @@ def render_rules_content(can_write: bool = False) -> str:
             'type="button" hidden title="Preview and save '
             '(Ctrl+S)">Save</button>') if can_write else ""
     actions = (
-        '<button id="rules-add" type="button" '
-        'title="Add a rule">+ Rule</button>'
-        '<button id="rules-select-mode" type="button" '
+        '<button id="rules-add" type="button" hidden '
+        'title="Add a rule (Editing mode)">+ Rule</button>'
+        '<button id="rules-select-mode" type="button" hidden '
         'aria-pressed="false" title="Select multiple rules">'
-        'Select</button>'
-        '<button id="rules-undo" type="button" hidden '
+        'Select</button>'         '<button id="rules-undo" type="button" hidden '
         'title="Restore the backup from before the last save">'
         'Undo save</button>') if can_write else ""
     bulk = (
         '<div id="rules-bulk" class="rules-bulk" hidden>'
         '<span id="rules-bulk-count" role="status"></span>'
         '<span class="rules-ac-wrap">'
-        '<input id="rules-bulk-category" type="text" '
-        'placeholder="Category for selected" autocomplete="off" '
-        'aria-label="Category for selected rules">'
+        '<input id="rules-bulk-account" type="text" '
+        'placeholder="Account for selected" autocomplete="off" '
+        'aria-label="Account for selected rules">'
         '<span class="rules-ac" id="rules-bulk-ac" hidden>'
         '</span></span>'
         '<button id="rules-bulk-apply" type="button">Apply'
         '</button>'
         '<button id="rules-bulk-ai" type="button" '
-        'title="Ask AI for a category suggestion (proposal '
+        'title="Ask AI for an account suggestion (proposal '
         'only)">AI Suggestion</button>'
         '<button id="rules-bulk-clear" type="button">Clear'
         '</button>'
@@ -94,7 +95,7 @@ def render_rules_content(can_write: bool = False) -> str:
  aria-label="Rules editor">
 <div class="rules-toolbar" role="toolbar" aria-label="Rules">
 <input id="rules-search" type="search" placeholder="Search rules…"
- aria-label="Search rules by pattern, category, or comment"
+ aria-label="Search rules by pattern, account, or comment"
  autocomplete="off">
 <select id="rules-file" aria-label="Rules file"></select>
 {save}{actions}
@@ -105,7 +106,7 @@ def render_rules_content(can_write: bool = False) -> str:
 </div>
 {bulk}
 <div class="rules-head" aria-hidden="true"><span></span>
-<span>Pattern</span><span>Category</span><span>Matches</span>
+<span>Pattern</span><span>Account</span><span title="Derived from the journal; not editable">Matches</span>
 <span></span></div>
 <div id="rules-list" role="listbox" aria-multiselectable="true"
  aria-label="Rules"></div>

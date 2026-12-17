@@ -31,7 +31,7 @@
    never stranded. First touch tap selects the row, which
    reveals its checked checkbox. */
 .txn-select{width:20px;height:20px;accent-color:var(--blue);
-  opacity:0;transition:opacity var(--transition)}
+  padding:0;background:none;box-shadow:none;opacity:0;transition:opacity var(--transition)}
 #txn-table tbody tr:hover .txn-select,
 #txn-table tbody tr:focus-within .txn-select,
 #txn-table tbody tr.cursor .txn-select,

@@ -3,10 +3,13 @@
 Routes (token/cookie gated like web.edit_routes; reads need ACL
 "read", mutations "write" so viewers get 403; archived 409):
   GET  /api/rules/files    basenames in org rules/ + rule counts
-  GET  /api/rules?file=N   rules, categories, aggregated journal
+  GET  /api/rules?file=N   rules, accounts (legacy alias:
+                           categories), aggregated journal
                            descriptions (live match counts),
                            conflicts, hash, can_write, can_undo
-  POST /api/rules/save     {file, rules:[{id,pattern,account}],
+  POST /api/rules/save     {file, rules:[{id,pattern,account,
+                           comment?}] (order = priority; comment
+                           absent preserves, "" clears),
                            base_hash?, confirm_conflicts?}
   POST /api/rules/undo     {file} restore newest backup
 File work (confinement, round-trip render, backup, atomic
@@ -23,7 +26,8 @@ import sys
 from urllib.parse import parse_qs
 
 from ..core.logging import redact
-from ..rules.checks import validate_category, validate_pattern
+from ..rules.checks import (check_account, validate_comment,
+                            validate_pattern)
 from ..rules.document import RuleItem
 from ..rules.store import (StoreError, list_rule_files,
                            load_rules_file, save_rules_file,
@@ -67,7 +71,7 @@ def _submitted(data: dict):
             else account
         for field_name, value, check in (
                 ("pattern", pattern, validate_pattern),
-                ("account", account, validate_category)):
+                ("account", account, check_account)):
             problem = check(value)
             if problem:
                 errors.append({"index": i, "field": field_name,
@@ -78,7 +82,15 @@ def _submitted(data: dict):
             errors.append({"index": i, "field": "id",
                            "error": "id must be an integer or null"})
             rid = None
-        rules.append(RuleItem(rid, pattern or "", account or ""))
+        comment = entry.get("comment")  # absent -> preserve
+        problem = validate_comment(comment)
+        if problem:
+            errors.append({"index": i, "field": "comment",
+                           "error": problem})
+        rules.append(RuleItem(rid, pattern or "", account or "",
+                              comment.strip()
+                              if isinstance(comment, str)
+                              else None))
     if errors:
         return None, {"error": "invalid rules",
                       "code": "bad-input", "errors": errors}
@@ -136,7 +148,8 @@ def handle_rules(handler, parsed, org_from) -> bool:
             if not name:
                 handler._json(200, {
                     "organization": organization, "file": None,
-                    "files": [], "rules": [], "categories": [],
+                    "files": [], "rules": [], "accounts": [],
+                    "categories": [],
                     "descriptions": [], "conflicts": [],
                     "cross_file_conflicts": [],
                     "can_write": can_write(handler, user,

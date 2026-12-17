@@ -1,8 +1,8 @@
 """rules.checks — validation, conflicts, diff for rule edits.
 
 Pure functions over RuleItem-shaped objects (pattern/account/id);
-no file or HTTP knowledge. Category syntax is core.accounts
-(the one definition, shared with services.validate_account).
+no file or HTTP knowledge. Account syntax is core.accounts
+(the one definition, shared with services.validate_account raises).
 """
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ import re
 
 from ..core.accounts import is_valid_account
 
-__all__ = ["validate_pattern", "validate_category",
+__all__ = ["validate_pattern", "check_account",
+           "validate_category", "validate_comment",
            "find_conflicts", "diff_rules"]
 
 
@@ -34,20 +35,34 @@ def validate_pattern(pattern) -> str | None:
     return None
 
 
-def validate_category(account) -> str | None:
-    """Error or None (colon-path account syntax)."""
+def check_account(account) -> str | None:
+    """Error or None (colon-path hledger account syntax)."""
     if not isinstance(account, str) or not account.strip():
-        return "category is required"
+        return "account is required"
     if not is_valid_account(account.strip()):
-        return ("invalid category (use colon-separated segments, "
+        return ("invalid account (use colon-separated segments, "
                 "e.g. expenses:food:grocery)")
+    return None
+
+
+# Legacy name, kept for existing imports; prefer check_account.
+validate_category = check_account
+
+
+def validate_comment(comment) -> str | None:
+    """Error or None. None = preserve existing; "" clears."""
+    if comment is None:
+        return None
+    if not isinstance(comment, str) or len(comment) > 500 \
+            or "\r" in comment:
+        return "comment must be short plain text"
     return None
 
 
 def find_conflicts(rules: list[RuleItem]) -> list[dict]:
     """Same pattern (case/space-insensitive) -> different
-    categories: first match wins, so the later rule is silently
-    dead unless surfaced. Same-category repeats are flagged
+    accounts: first match wins, so the later rule is silently
+    dead unless surfaced. Same-account repeats are flagged
     duplicate=True instead."""
     seen: dict[str, RuleItem] = {}
     out = []
@@ -78,16 +93,23 @@ def diff_rules(original: list[RuleItem],
             continue
         kept.add(rule.id)
         before = orig[rule.id]
-        if (before.pattern, before.account) != \
-                (rule.pattern, rule.account):
+        comment = before.comment if rule.comment is None \
+            else rule.comment
+        if (before.pattern, before.account, before.comment) != \
+                (rule.pattern, rule.account, comment):
             changed.append({"pattern": rule.pattern,
                             "old_pattern": before.pattern,
                             "old_account": before.account,
-                            "account": rule.account})
+                            "account": rule.account,
+                            "old_comment": before.comment or "",
+                            "comment": comment or ""})
     removed = [{"pattern": r.pattern, "account": r.account}
                for r in original if r.id not in kept]
+    submitted_ids = [r.id for r in submitted if r.id in orig]
+    reordered = submitted_ids != [r.id for r in original
+                                  if r.id in set(submitted_ids)]
     return {"added": added, "removed": removed,
-            "changed": changed,
+            "changed": changed, "reordered": reordered,
             "counts": {"added": len(added),
                        "removed": len(removed),
                        "changed": len(changed)}}

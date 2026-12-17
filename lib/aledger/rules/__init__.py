@@ -108,7 +108,7 @@ def parse_rules(text: str) -> Rules:
 
 # --- learning: journal history -> merchant rules -------------------------
 
-def _merchant_key(description: str) -> str:
+def merchant_key(description: str) -> str:
     """Normalise a description to a matchable merchant key.
 
     Uppercase, drop a trailing store number ('WALMART SUPERCENTER
@@ -136,7 +136,7 @@ def learn_mappings(transactions: list["Transaction"],
     counter-account (splits, bank-only, opening balances) or an
     uncategorised counter-account cannot be learned from.
     """
-    confirmed_keys = {_merchant_key(c) for c in (confirmed or ())}
+    confirmed_keys = {merchant_key(c) for c in (confirmed or ())}
     per_merchant: dict[str, dict[str, int]] = {}
     order: list[str] = []
     for txn in transactions:
@@ -147,7 +147,7 @@ def learn_mappings(transactions: list["Transaction"],
         account = next(iter(counter))
         if account == DEFAULT_ACCOUNT:
             continue
-        key = _merchant_key(txn.description)
+        key = merchant_key(txn.description)
         if not key:
             continue
         if existing_rules is not None and any(

@@ -5,6 +5,7 @@ used by cli.py only. Kept out of cli.py so it stays <=300 lines.
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 
@@ -12,8 +13,8 @@ from .core.config import web_token_source
 from .core.errors import is_verbose, vlog
 from .core.paths import config_file, data_root, journal_file
 
-__all__ = ["NO_JOURNAL_HINT", "bold", "migration_offer",
-           "verbose_context"]
+__all__ = ["NO_JOURNAL_HINT", "bold", "confirm", "emit_result",
+           "migration_offer", "organization_arg", "verbose_context"]
 
 
 def bold(text: str) -> str:
@@ -49,3 +50,33 @@ def migration_offer() -> None:
         print("legacy layout: a pre-rename $ALEDGER_DATA/households/ "
               "directory exists. Move it with:")
         print("  aledger org migrate --yes")
+
+
+def organization_arg(args) -> str:
+    """Resolve --organization/--household args to an org id.
+    The one adapter helper; domain code takes the id string."""
+    from .org import resolve_organization
+    return resolve_organization(args)
+
+
+def confirm(prompt: str, already_yes: bool) -> bool:
+    """TTY confirmation; non-TTY requires --yes/--force."""
+    if already_yes:
+        return True
+    if not sys.stdin.isatty():
+        return False
+    try:
+        answer = input(f"{prompt} [y/N] ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        return False
+    return answer in ("y", "yes")
+
+
+def emit_result(args, result, human: str) -> int:
+    """Print --json result or human text; return exit code 0.
+    default=str keeps Decimal/date JSON-safe in every CLI."""
+    if getattr(args, "json", False):
+        print(json.dumps(result, indent=2, default=str))
+    else:
+        print(human)
+    return 0

@@ -18,6 +18,8 @@ Invariants:
 """
 from __future__ import annotations
 
+from ..cli_helpers import organization_arg
+
 import argparse
 import os
 import sys
@@ -39,14 +41,9 @@ from .tax import render_tax, tax_totals
 __all__ = ["main"]
 
 
-def _organization(args) -> str:
-    from ..org import resolve_organization
-    return resolve_organization(args)
-
-
 def _load(args):
     """(organization, journal_path, transactions) or AledgerError."""
-    org = _organization(args)
+    org = organization_arg(args)
     try:
         path = journal_file(org)
     except ValueError as exc:

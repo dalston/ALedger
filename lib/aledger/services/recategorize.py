@@ -24,7 +24,7 @@ from ..categorize import Categoriser, Categorization
 from ..core.atomic import atomic_write
 from ..core.paths import organization_root
 from ..journal import Transaction
-from ..rules import DEFAULT_ACCOUNT
+from ..rules import DEFAULT_ACCOUNT, merchant_key
 from .journal_store import (BARE_POST_RE, POST_RE, counter_account,
                             txn_block_bounds)
 
@@ -36,14 +36,6 @@ __all__ = ["plan_changes", "apply_changes", "history_record",
 _MIN_CONFIDENCE = {"uncategorized": 0.7, "categorized": 0.9}
 
 
-def _merchant_key(description: str) -> str:
-    """Normalised merchant key, matching rules.learn_mappings keys
-    (uppercase, trailing store number dropped)."""
-    key = re.sub(r"\s+#\S+$", "", (description or "").upper().strip())
-    key = re.sub(r"\s+\d+$", "", key)
-    return re.sub(r"\s+", " ", key).replace("|", " ").strip()
-
-
 def _suggest(cat: Categoriser, learned: dict[str, str],
              description: str) -> Categorization:
     """Categoriser suggestion, with a learned-map fallback keyed by
@@ -51,7 +43,7 @@ def _suggest(cat: Categoriser, learned: dict[str, str],
     description, which misses store-number variants)."""
     result = cat.categorise(description)
     if result.account == DEFAULT_ACCOUNT:
-        account = learned.get(_merchant_key(description))
+        account = learned.get(merchant_key(description))
         if account and account != DEFAULT_ACCOUNT:
             return Categorization(account, "learned", 0.9)
     return result

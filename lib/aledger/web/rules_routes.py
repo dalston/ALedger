@@ -17,6 +17,8 @@ _org_from) in GET and POST, before the entry/import fallback.
 """
 from __future__ import annotations
 
+from .handler_base import can_write
+
 import sys
 from urllib.parse import parse_qs
 
@@ -41,14 +43,6 @@ def _log(handler, verb: str, **counts) -> None:
         print("rules " + verb + " " + " ".join(
             f"{k}={v}" for k, v in counts.items()),
             file=sys.stderr)
-
-
-def _can_write(handler, user, organization) -> bool:
-    try:
-        handler._require(user, organization, "write")
-        return True
-    except PermissionError:
-        return False
 
 
 def _submitted(data: dict):
@@ -93,7 +87,7 @@ def _submitted(data: dict):
 
 def _payload(handler, user, organization, name) -> dict:
     payload = load_rules_file(organization, name)
-    payload["can_write"] = _can_write(handler, user, organization)
+    payload["can_write"] = can_write(handler, user, organization)
     return payload
 
 
@@ -145,7 +139,7 @@ def handle_rules(handler, parsed, org_from) -> bool:
                     "files": [], "rules": [], "categories": [],
                     "descriptions": [], "conflicts": [],
                     "cross_file_conflicts": [],
-                    "can_write": _can_write(handler, user,
+                    "can_write": can_write(handler, user,
                                             organization),
                     "can_undo": False})
             else:

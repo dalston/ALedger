@@ -13,6 +13,8 @@ Invariants: money stays Decimal and is formatted with str() (no
 """
 from __future__ import annotations
 
+from .html import esc
+
 import html
 from decimal import Decimal, InvalidOperation
 
@@ -50,7 +52,6 @@ def _chart_link(data, account, begin, end, inner):
     href = category_href(data, account, begin=begin, end=end)
     aria = (f"View transactions for {account}, "
             f"{range_label(data, begin, end)}")
-    esc = lambda v: html.escape(str(v), quote=True)
     attrs = (f'class="chart-link" href="{esc(href)}" tabindex="0" '
              f'focusable="true" data-account="{esc(account)}" '
              f'aria-label="{esc(aria)}"')
@@ -163,7 +164,6 @@ def top_bars(data, rows, empty="No expenses in this period",
     Category rows are chart links (whole bar; Shift/Ctrl-click
     accumulates). Payee rows are search drill-downs, not
     categories, so they keep native modifier-click behaviour."""
-    esc = lambda v: html.escape(str(v), quote=True)
     if not rows:
         return f'<div class="empty">{esc(empty)}</div>'
     out = []

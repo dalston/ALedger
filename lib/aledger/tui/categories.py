@@ -13,6 +13,8 @@ to verify the journal still balances.
 """
 from __future__ import annotations
 
+from ..cli_helpers import organization_arg
+
 import argparse
 import sys
 
@@ -28,10 +30,6 @@ HELP = ("j/k move · Enter collapse/expand · r rename · m merge · "
         "q quit · ? help")
 
 
-def _organization(args) -> str:
-    return resolve_organization(args)
-
-
 def _print_tree(organization: str) -> int:
     _, _, txns = logic.load_journal(organization)
     rows = logic.flatten_tree(logic.build_tree(txns))
@@ -44,11 +42,11 @@ def _print_tree(organization: str) -> int:
 
 
 def _cmd_list(args) -> int:
-    return _print_tree(_organization(args))
+    return _print_tree(organization_arg(args))
 
 
 def _write(args, old: str, new: str, verb: str) -> int:
-    organization = _organization(args)
+    organization = organization_arg(args)
     if not args.yes:
         raise AledgerError(
             "usage",
@@ -176,7 +174,7 @@ def main(argv: list[str] | None = None) -> int:
         return _write(args, args.merge[0], args.merge[1], "merge")
     common.require_tty("`aledger categories --list`")
     common.curses_or_error("`aledger categories --list`")
-    organization = _organization(args)
+    organization = organization_arg(args)
     if not (data_root() / "organizations" / organization
             / "journal" / "main.journal").is_file():
         from ..core.errors import AledgerError as _E

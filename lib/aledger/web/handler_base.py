@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlparse
 from ..org import organization_exists
 from .util import token_ok
 
-__all__ = ["HandlerBase"]
+__all__ = ["HandlerBase", "can_write"]
 
 
 class HandlerBase:
@@ -138,3 +138,12 @@ class HandlerBase:
                 self._json(500, {"error": "internal_error"})
             except (BrokenPipeError, ConnectionResetError):
                 pass
+
+
+def can_write(handler, user: str, organization: str) -> bool:
+    """True when the ACL allows write; never raises."""
+    try:
+        handler._require(user, organization, "write")
+        return True
+    except PermissionError:
+        return False

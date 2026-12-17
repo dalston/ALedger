@@ -11,6 +11,8 @@ Missing journal? Every journal command prints the exact
 """
 from __future__ import annotations
 
+from .cli_helpers import organization_arg
+
 import argparse
 import json
 import os
@@ -45,16 +47,12 @@ except (ModuleNotFoundError, ImportError) as exc:
 
 __all__ = ["main"]
 
-def _organization(args) -> str:
-    from .org import resolve_organization
-    return resolve_organization(args)
-
 
 def _cmd_status(args) -> int:
     from .initcmd import status as _init_status
     cfg = load_config()
     if getattr(args, "json", False):
-        org = _organization(args)
+        org = organization_arg(args)
         jpath = journal_file(org)
         print(json.dumps({
             "version": __version__, "organization": org,
@@ -67,7 +65,7 @@ def _cmd_status(args) -> int:
             "config_errors": cfg.get("errors") or []}, indent=2))
         return 0
     print(f"aledger {__version__}")
-    _init_status(data_root(), _organization(args))
+    _init_status(data_root(), organization_arg(args))
     _migration_offer()
     print(f"ollama:    {cfg['ollama']['endpoint']} "
           f"model={cfg['ollama']['model']}")
@@ -90,7 +88,7 @@ def _cmd_doctor(args) -> int:
     print(f"ollama:    {cfg['ollama']['endpoint']} "
           f"model={cfg['ollama']['model']} "
           f"(fallback {cfg['ollama']['fallback_model']})")
-    jpath = journal_file(_organization(args))
+    jpath = journal_file(organization_arg(args))
     if jpath.is_file():
         try:
             print(f"journal:   {len(parse_file(jpath))} transactions "
@@ -105,7 +103,7 @@ def _cmd_doctor(args) -> int:
 
 
 def _cmd_check(args) -> int:
-    organization = _organization(args)
+    organization = organization_arg(args)
     path = journal_file(organization)
     _verbose_context("check", organization)
     if not path.is_file():
@@ -124,7 +122,7 @@ def _cmd_check(args) -> int:
 
 def _cmd_balance(args) -> int:
     from .services.accounts import balances
-    org = _organization(args)
+    org = organization_arg(args)
     data = balances(org, getattr(args, "account", "") or "")
     if getattr(args, "json", False):
         print(json.dumps({"organization": org, "balances": data},
@@ -139,7 +137,7 @@ def _cmd_balance(args) -> int:
 
 
 def _cmd_import(args) -> int:
-    organization = _organization(args)
+    organization = organization_arg(args)
     jpath = journal_file(organization)
     _verbose_context("import", organization)
     if not jpath.is_file():
@@ -207,7 +205,7 @@ def _cmd_categorize(args) -> int:
         try:
             return run_suggest_cli(
                 " ".join(args.description),
-                organization=_organization(args),
+                organization=organization_arg(args),
                 candidates=args.candidate or None,
                 allow_new=args.allow_new, json_out=args.json)
         except SuggestError as exc:

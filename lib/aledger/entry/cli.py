@@ -20,6 +20,8 @@ lives in entry.logic.
 """
 from __future__ import annotations
 
+from ..cli_helpers import confirm as _confirm, emit_result
+
 import argparse
 import json
 import sys
@@ -31,32 +33,12 @@ from . import logic
 __all__ = ["main", "build_parser"]
 
 
-def _confirm(prompt: str, yes: bool) -> bool:
-    if yes:
-        return True
-    if not sys.stdin.isatty():
-        return False
-    try:
-        answer = input(f"{prompt} [y/N] ").strip().lower()
-    except (EOFError, KeyboardInterrupt):
-        return False
-    return answer in ("y", "yes")
-
-
 def _require_yes(args, prompt: str) -> None:
     if not _confirm(prompt, args.yes):
         raise AledgerError(
             "usage",
             "cancelled (confirm on a TTY, or pass --yes when "
             "non-interactive)")
-
-
-def _emit(args, result: dict, human: str) -> int:
-    if getattr(args, "json", False):
-        print(json.dumps(result, indent=2))
-    else:
-        print(human)
-    return 0
 
 
 def _entry_line(entry: dict) -> str:
@@ -166,7 +148,7 @@ def _run(args) -> int:
                  if result["changed"] else "no change")
     else:  # pragma: no cover - argparse restricts commands
         raise AledgerError("usage", f"unknown entry command {cmd!r}")
-    return _emit(args, {"organization": organization, **result}, human)
+    return emit_result(args, {"organization": organization, **result}, human)
 
 
 @guard

@@ -10,6 +10,8 @@ All strings escaped; assets are local /static/* (no CDN).
 """
 from __future__ import annotations
 
+from .html import esc  # noqa: F401  (canonical)
+
 import html
 from urllib.parse import urlencode
 
@@ -33,10 +35,6 @@ _FONT_CONTROLS = (
     '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button>'
     '<span class="visually-hidden" id="font-size-status" '
     'role="status" aria-live="polite"></span></span>')
-
-
-def esc(value) -> str:
-    return html.escape("" if value is None else str(value), quote=True)
 
 
 def page_qs(data: dict, **over) -> str:

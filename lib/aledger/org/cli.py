@@ -19,6 +19,8 @@ stdin is not a TTY.
 """
 from __future__ import annotations
 
+from ..cli_helpers import confirm as _confirm
+
 import argparse
 import sys
 from pathlib import Path
@@ -31,19 +33,6 @@ from . import (archive_organization, create_organization,
                restore_organization)
 
 __all__ = ["main", "build_parser"]
-
-
-def _confirm(prompt: str, force: bool) -> bool:
-    """TTY confirmation; non-TTY requires --force (returns False)."""
-    if force:
-        return True
-    if not sys.stdin.isatty():
-        return False
-    try:
-        answer = input(f"{prompt} [y/N] ").strip().lower()
-    except (EOFError, KeyboardInterrupt):
-        return False
-    return answer in ("y", "yes")
 
 
 def _print_org(meta: dict) -> None:

@@ -22,12 +22,13 @@ Invariants:
 """
 from __future__ import annotations
 
+from .cli_helpers import bold, organization_arg
+
 import argparse
 import json
 import os
 import shutil
 import sys
-from .cli_helpers import bold
 from datetime import date
 
 from .budget import (PERIODS, budget_from_actuals, recommend_period,
@@ -46,25 +47,18 @@ _NO_JOURNAL_HINT = ("No journal data found\n"
                     "  or import a bank CSV: aledger quickstart FILE.csv")
 
 
-def _organization(args) -> str:
-    from .org import resolve_organization
-    return resolve_organization(args)
-
-
-
-
 def _cmd_init(args) -> int:
     if args.write:
         from .org import require_writable
         try:
-            require_writable(_organization(args))
+            require_writable(organization_arg(args))
         except ValueError as exc:
             raise AledgerError("archived", redact(str(exc))) from exc
     try:
         start, end = parse_fuzzy_range(args.from_date, args.to_date)
     except ValueError as exc:
         raise AledgerError("bad-date", redact(str(exc))) from exc
-    path = journal_file(_organization(args))
+    path = journal_file(organization_arg(args))
     if not path.is_file():
         raise AledgerError("no-journal", f"no journal at {path}")
     txns = parse_file(path)
@@ -75,7 +69,7 @@ def _cmd_init(args) -> int:
     if not args.write:
         print(text, end="")
         return 0
-    out = organization_root(_organization(args)) / "journal" \
+    out = organization_root(organization_arg(args)) / "journal" \
         / f"budget-{period}.journal"
     if out.is_file():
         shutil.copy2(out, out.with_suffix(out.suffix + ".bak"))
@@ -86,7 +80,7 @@ def _cmd_init(args) -> int:
 
 
 def _cmd_show(args) -> int:
-    path = journal_file(_organization(args))
+    path = journal_file(organization_arg(args))
     if not path.is_file():
         raise AledgerError("no-journal", f"no journal at {path}")
     month = args.month
@@ -98,7 +92,7 @@ def _cmd_show(args) -> int:
     except ValueError as exc:
         raise AledgerError("bad-date", redact(str(exc))) from exc
     if result["budget_path"] is None:
-        print(f"No budget file found for organization {_organization(args)}.")
+        print(f"No budget file found for organization {organization_arg(args)}.")
         print("Generate one with:")
         print("  aledger budget init --from \"last 6 months\" "
               "--to today --period auto --write")
@@ -116,7 +110,7 @@ def _cmd_show(args) -> int:
 
 
 def _cmd_rollover(args) -> int:
-    organization = _organization(args)
+    organization = organization_arg(args)
     if not args.dry_run:
         from .org import require_writable
         try:

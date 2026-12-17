@@ -18,6 +18,8 @@ Security: token/cookie + ACL enforced by caller/helpers here;
 """
 from __future__ import annotations
 
+from .handler_base import can_write
+
 from datetime import date
 from urllib.parse import parse_qs
 
@@ -35,14 +37,6 @@ PAGE_PATHS = {"/": "dashboards", "/index.html": "dashboards",
               "/rules": "rules", "/import": "import"}
 
 
-def _can_write(handler, user: str, organization: str) -> bool:
-    try:
-        handler._require(user, organization, "write")
-        return True
-    except PermissionError:
-        return False
-
-
 def handle_page(handler, parsed, user: str,
                 organization: str) -> bool:
     """Render a parity page. Caller already did auth + read ACL."""
@@ -55,7 +49,7 @@ def handle_page(handler, parsed, user: str,
     qs["account"] = raw.get("account", [])
     data = build_page_data(organization, qs)
     html = render_view(data, view,
-                       _can_write(handler, user, organization))
+                       can_write(handler, user, organization))
     handler._send(200, html.encode(), "text/html; charset=utf-8",
                   {"X-Content-Type-Options": "nosniff",
                    "Cache-Control": "no-store"})

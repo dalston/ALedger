@@ -13,7 +13,7 @@ Invariants:
     income is stored positive (amount received).
   - Amounts are Decimal, never float, never summed across
     commodities by callers (grouping keys include commodity).
-  - merchant_key is a grouping heuristic only; the raw description
+  - grouping_key is a grouping heuristic only; the raw description
     is preserved on Entry for local display.
 """
 from __future__ import annotations
@@ -29,7 +29,8 @@ from ..core.paths import journal_file
 from ..journal import Transaction, parse_file
 
 __all__ = ["Entry", "add_journal_arguments", "load_transactions",
-           "spend_entries", "income_entries", "merchant_key",
+           "spend_entries", "income_entries", "grouping_key",
+           "merchant_key",  # alias, grouping semantics
            "category_of"]
 
 
@@ -44,20 +45,24 @@ class Entry:
 
     @property
     def merchant(self) -> str:
-        return merchant_key(self.description)
+        return grouping_key(self.description)
 
 
 _NON_WORD = re.compile(r"[^A-Z0-9 ]+")
 _DIGITS = re.compile(r"\d+")
 
 
-def merchant_key(description: str) -> str:
-    """Normalize a bank description for grouping: upper-case, drop
+def grouping_key(description: str) -> str:
+    """Normalize a bank description for grouping (NOT the rules
+    merchant_key pattern; digits/punctuation are dropped): upper-case, drop
     digits (store numbers, dates) and punctuation, collapse spaces.
     'WALMART SUPERCENTER #4521' -> 'WALMART SUPERCENTER'."""
     text = _DIGITS.sub(" ", (description or "").upper())
     text = _NON_WORD.sub(" ", text)
     return " ".join(text.split()) or "(unknown)"
+
+
+merchant_key = grouping_key  # compat alias; grouping semantics
 
 
 def category_of(account: str) -> str:

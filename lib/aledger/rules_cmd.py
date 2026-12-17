@@ -20,6 +20,8 @@ the path instead of opening an editor.
 """
 from __future__ import annotations
 
+from .cli_helpers import organization_arg
+
 import argparse
 import os
 import shlex
@@ -39,11 +41,6 @@ __all__ = ["main"]
 
 LEARNED_RULES_NAME = "learned.rules"
 DEFAULT_RULES_NAME = "prosperity.rules"
-
-
-def _organization(args) -> str:
-    from .org import resolve_organization
-    return resolve_organization(args)
 
 
 def _rules_files() -> list[Path]:
@@ -98,7 +95,7 @@ def _cmd_list(args) -> int:
 
 
 def _cmd_show(args) -> int:
-    path = _resolve_rules_file(args.file, _organization(args))
+    path = _resolve_rules_file(args.file, organization_arg(args))
     if path is None:
         _print_available()
         raise AledgerError("no-rules",
@@ -108,7 +105,7 @@ def _cmd_show(args) -> int:
 
 
 def _cmd_generate(args) -> int:
-    organization = _organization(args)
+    organization = organization_arg(args)
     if args.write:
         from .org import require_writable
         try:
@@ -131,7 +128,7 @@ def _cmd_generate(args) -> int:
 
 
 def _cmd_edit(args) -> int:
-    path = _resolve_rules_file(args.file, _organization(args))
+    path = _resolve_rules_file(args.file, organization_arg(args))
     if path is None:
         _print_available()
         raise AledgerError("no-rules",
@@ -160,7 +157,7 @@ def _cmd_suggest(args) -> int:
     pattern = " ".join(args.pattern).strip()
     try:
         return run_suggest_cli(
-            pattern, organization=_organization(args),
+            pattern, organization=organization_arg(args),
             candidates=args.candidate or None,
             allow_new=args.allow_new, json_out=args.json,
             rule_pattern=pattern)

@@ -13,6 +13,8 @@ Wiring only; logic lives in the sibling modules.
 """
 from __future__ import annotations
 
+from ..cli_helpers import emit_result
+
 import argparse
 import json
 import sys
@@ -42,14 +44,6 @@ def _require_yes(yes: bool, prompt: str) -> None:
     raise AledgerError(
         "usage", "cancelled (confirm on a TTY, or pass --yes "
         "when non-interactive)")
-
-
-def _emit(args, result, human: str) -> int:
-    if getattr(args, "json", False):
-        print(json.dumps(result, indent=2, default=str))
-    else:
-        print(human)
-    return 0
 
 
 def _common(parser, org: bool = False, yes: bool = False):
@@ -154,7 +148,7 @@ def _run_git(args) -> int:
     else:  # log
         result = gitops.git_log(args.limit, org)
         human = "\n".join(result["commits"]) or "(no commits yet)"
-    return _emit(args, result, human)
+    return emit_result(args, result, human)
 
 
 def _run_workflow(args) -> int:
@@ -167,16 +161,16 @@ def _run_workflow(args) -> int:
             + (f"  [daily {r['schedule']['daily']}]"
                if r["schedule"] else "")
             for r in rows) or "(no workflows)"
-        return _emit(args, {"workflows": rows}, human)
+        return emit_result(args, {"workflows": rows}, human)
     if cmd == "add":
         result = workflow.add_workflow(args.name, args.step,
                                        force=args.force)
-        return _emit(args, result,
+        return emit_result(args, result,
                      f"workflow {args.name}: "
                      f"{len(result['steps'])} step(s) saved")
     if cmd == "schedule":
         result = workflow.schedule_workflow(args.name, args.daily)
-        return _emit(args, result,
+        return emit_result(args, result,
                      "\n".join(result["instructions"]))
     result = workflow.run_workflow(args.name)  # run
     if getattr(args, "json", False):
@@ -192,7 +186,7 @@ def _run_template(args) -> int:
         human = "\n".join(
             f"{r['name']}: {r['description']}  {r['account']}  "
             f"{r['amount']}" for r in rows) or "(no templates)"
-        return _emit(args, {"organization": org,
+        return emit_result(args, {"organization": org,
                             "templates": rows}, human)
     if cmd == "add":
         result = templates.add_template(
@@ -200,16 +194,16 @@ def _run_template(args) -> int:
             account=args.account, amount=args.amount,
             from_account=args.from_account, tags=args.tag,
             force=args.force)
-        return _emit(args, result, f"template {args.name} saved")
+        return emit_result(args, result, f"template {args.name} saved")
     if cmd == "delete":
         _require_yes(args.yes, f"delete template {args.name!r}?")
         result = templates.delete_template(org, args.name)
-        return _emit(args, result, f"template {args.name} deleted")
+        return emit_result(args, result, f"template {args.name} deleted")
     _require_yes(args.yes,
                  f"apply template {args.name!r} to {org!r}?")
     result = templates.apply_template(org, args.name, date=args.date)
     entry = result["entry"]
-    return _emit(args, {"organization": org, **result},
+    return emit_result(args, {"organization": org, **result},
                  f"added {entry['date']} {entry['description']}")
 
 
@@ -219,7 +213,7 @@ def _run(args) -> int:
         return _run_git(args)
     if cmd == "backup":
         result = backup_mod.create_backup(args.out)
-        return _emit(
+        return emit_result(
             args, result,
             f"backup: {result['path']} ({result['files']} files, "
             f"{result['bytes']} bytes)\n"
@@ -233,7 +227,7 @@ def _run(args) -> int:
         if result["pre_restore_backup"]:
             human += (f"\npre-restore backup: "
                       f"{result['pre_restore_backup']}")
-        return _emit(args, result, human)
+        return emit_result(args, result, human)
     if cmd == "completions":
         sys.stdout.write(completions_mod.generate(args.shell))
         return 0

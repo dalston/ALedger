@@ -25,6 +25,8 @@ keeps working on rules/keyword suggestions.
 """
 from __future__ import annotations
 
+from ..cli_helpers import organization_arg
+
 import argparse
 import sys
 
@@ -61,10 +63,6 @@ def request_ai_suggestion(description: str, organization: str,
         client=client, cache=cache)
 
 
-def _organization(args) -> str:
-    return resolve_organization(args)
-
-
 def _print_queue(organization: str) -> int:
     _, items = queue.classify_queue(organization)
     if not items:
@@ -79,7 +77,7 @@ def _print_queue(organization: str) -> int:
 
 
 def _apply(args) -> int:
-    organization = _organization(args)
+    organization = organization_arg(args)
     if not args.yes:
         raise AledgerError(
             "usage",
@@ -252,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     if is_verbose():
         args.verbose = True
-    organization = _organization(args)
+    organization = organization_arg(args)
     if args.list or args.dry_run:
         return _print_queue(organization)
     if args.apply is not None:

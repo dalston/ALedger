@@ -2,14 +2,12 @@
 Quick Entry panel."""
 from __future__ import annotations
 
+from .html import esc  # noqa: F401  (canonical)
+
 import html
 
 __all__ = ["HELP_HTML", "entry_panel",
            "account_sidebar"]
-
-
-def esc(value) -> str:
-    return html.escape("" if value is None else str(value), quote=True)
 
 
 HELP_HTML = """<div id="help-overlay" role="dialog"

@@ -5,6 +5,8 @@ default; --json and --organization on all. Writes need --write/
 """
 from __future__ import annotations
 
+from ..cli_helpers import emit_result
+
 import argparse
 import json
 import sys
@@ -51,16 +53,10 @@ def _require_writable_org(args) -> None:
         raise AledgerError("archived", str(exc)) from exc
 
 
-def _emit(args, report: dict, lines: list[str]) -> int:
-    print(json.dumps(report, indent=2) if args.json
-          else "\n".join(lines))
-    return 0
-
-
 def _report(args, report, summary, sections=()) -> int:
     lines = [summary] + [line for title, entries in sections
                          for line in section_lines(title, entries)]
-    return _emit(args, report, lines)
+    return emit_result(args, report, "\n".join(lines))
 
 
 def _wrote(report, target, backup, verb) -> str:
@@ -110,7 +106,7 @@ def _cmd_journal_diff(args) -> int:
 def _cmd_latest(args) -> int:
     path = args.file or journal_file(_organization(args))
     r = latest_report(load_journal(path))
-    return _emit(args, r, [f"latest: {r['latest'] or '(empty journal)'} "
+    return emit_result(args, r, [f"latest: {r['latest'] or '(empty journal)'} "
                            f"({r['transactions']} transactions)"])
 
 
@@ -132,7 +128,7 @@ def _cmd_rules_diff(args) -> int:
     if r["default_change"]:
         d = r["default_change"]
         lines.append(f"  default: {d['from']} -> {d['to']}")
-    return _emit(args, r, lines)
+    return emit_result(args, r, lines)
 
 
 def _cmd_dedupe(args) -> int:
@@ -183,7 +179,7 @@ def _cmd_merge(args) -> int:
         _require_writable_org(args)
         backup = append_transactions(path, added) if added else None
         done = _wrote(r, path, backup, f"appended {len(added)} to")
-    return _emit(args, r, [summary, done])
+    return emit_result(args, r, [summary, done])
 
 
 def _cmd_preprocess(args) -> int:
@@ -198,14 +194,14 @@ def _cmd_preprocess(args) -> int:
     lines += [f"  {c['before']}  ->  {c['after']}" for c in r["changed"]]
     if not (args.write or args.out):
         lines.append("(preview only; use --write --yes to rewrite)")
-        return _emit(args, r, lines)
+        return emit_result(args, r, lines)
     _require_yes(args)
     target = Path(args.out) if args.out else path
     backup = backup_file(target)
     atomic_write(target, new_text)
     preprocess_csv(target.read_text(encoding="utf-8"))  # re-parse
     lines.append(_wrote(r, target, backup, "wrote"))
-    return _emit(args, r, lines)
+    return emit_result(args, r, lines)
 
 
 def _cmd_ofx(args) -> int:
@@ -233,13 +229,13 @@ def _cmd_ofx(args) -> int:
               for p in r["preview"]]
     if not args.write:
         lines.append("(preview only; use --write --yes to import)")
-        return _emit(args, r, lines)
+        return emit_result(args, r, lines)
     _require_yes(args)
     _require_writable_org(args)
     backup = append_transactions(path, new_txns) if new_txns else None
     lines.append(_wrote(r, path, backup,
                         f"imported {len(new_txns)} into"))
-    return _emit(args, r, lines)
+    return emit_result(args, r, lines)
 
 
 def _build_parser() -> argparse.ArgumentParser:

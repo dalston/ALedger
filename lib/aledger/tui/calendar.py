@@ -11,6 +11,8 @@ per commodity — never summed across commodities.
 """
 from __future__ import annotations
 
+from ..cli_helpers import organization_arg
+
 import argparse
 import calendar as _calendar
 import sys
@@ -56,10 +58,6 @@ def month_grid(year: int, month: int) -> list[list[int]]:
 def day_transactions(txns: list[Transaction], day: date
                      ) -> list[Transaction]:
     return [t for t in txns if t.date == day]
-
-
-def _organization(args) -> str:
-    return resolve_organization(args)
 
 
 def _parse_month(text: str | None) -> tuple[int, int]:
@@ -236,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     if is_verbose():
         args.verbose = True
-    organization = _organization(args)
+    organization = organization_arg(args)
     if args.day:
         return _print_day(organization, _parse_day(args.day))
     if args.print is not None:

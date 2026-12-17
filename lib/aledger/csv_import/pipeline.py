@@ -1,11 +1,8 @@
 """csv_import.pipeline — preview / confirm / undo for imports.
-
-Preview writes nothing. Confirm re-parses/re-dedupes (never
-trusts preview), backs up journal, appends atomically, remembers
-mapping, archives an import/ source file to imported/, and —
-only with learn_rules=True — merges learned rules. Undo removes
-exactly one confirm's transactions (manifest in config/imports/;
-all-or-nothing) and restores its source file. Counts only.
+Preview writes nothing. Confirm re-parses/re-dedupes, backs up,
+validates the new journal text BEFORE appending atomically,
+remembers mapping, archives source to imported/, learns rules
+only with learn_rules=True. Undo removes exactly one confirm.
 """
 from __future__ import annotations
 
@@ -21,16 +18,15 @@ from pathlib import Path
 from ..categorize import KEYWORD_TABLE, Categoriser
 from ..core.atomic import atomic_write, backup_file
 
-
-def _backup(journal_path: Path) -> Path | None:
+def _backup(journal_path):
     return backup_file(journal_path, style="stamp-bak")
-from ..journal import Posting, Transaction, parse_file, \
-    render_transaction
+from ..journal import (Posting, Transaction, parse_file,
+                       parse_journal, render_transaction)
 from ..rules import DEFAULT_ACCOUNT, Rules, generate_rules_text, \
     learn_mappings, parse_rules
 from .generic import (BankRow, CsvImportError, csv_headers,
-                      load_remembered_mapping, parse_generic,
-                      remember_mapping, sanitize_filename)
+                      parse_generic, sanitize_filename)
+from .mapping_memory import load_remembered_mapping, remember_mapping
 
 __all__ = ["DEFAULT_BANK_ACCOUNT", "LOW_CONFIDENCE", "preview_import",
            "confirm_import", "undo_import", "account_candidates",
@@ -42,7 +38,6 @@ _ACCOUNT_RE = re.compile(
     r"^[A-Za-z][A-Za-z0-9_-]*(:[A-Za-z0-9][A-Za-z0-9_-]*)*$")
 _IMPORT_ID_RE = re.compile(r"^imp-[0-9a-f]{16}$")
 
-
 def valid_account(account) -> bool:
     return isinstance(account, str) and len(account) <= 120 \
         and bool(_ACCOUNT_RE.match(account.strip()))
@@ -51,7 +46,6 @@ def _journal_txns(journal_path: Path):
     return parse_file(journal_path) if journal_path.is_file() else []
 
 def _learned(txns, bank_account: str) -> dict[str, str]:
-    """Exact-description -> counter account, when consistent."""
     seen: dict[str, set[str]] = {}
     for txn in txns:
         counters = {p.account for p in txn.postings
@@ -61,7 +55,6 @@ def _learned(txns, bank_account: str) -> dict[str, str]:
                             set()).update(counters)
     return {d: next(iter(a)) for d, a in seen.items() if len(a) == 1}
 
-
 def account_candidates(txns, rules: Rules) -> list[str]:
     accounts = {p.account for t in txns for p in t.postings}
     accounts |= {r.account for r in rules.rules}
@@ -69,7 +62,6 @@ def account_candidates(txns, rules: Rules) -> list[str]:
     accounts.add(DEFAULT_ACCOUNT)
     return sorted(a for a in accounts
                   if not a.startswith("assets:bank:"))
-
 
 category_candidates = account_candidates  # legacy name
 
@@ -85,11 +77,12 @@ def _categorise(cat: Categoriser, row: BankRow):
             return f"expenses:{slug}", "csv", 0.8
     return result.account, result.source, result.confidence
 
-def _parse(text, filename, mapping, date_format, config_dir):
+def _parse(text, filename, mapping, date_format, config_dir,
+           errors=None):
     """Explicit mapping > remembered mapping > auto-detect."""
     if mapping or date_format:
         rows, used, fmt, headers = parse_generic(
-            text, mapping, date_format)
+            text, mapping, date_format, errors=errors)
         return rows, used, fmt, headers, "explicit"
     if config_dir is not None:
         remembered = load_remembered_mapping(
@@ -98,13 +91,12 @@ def _parse(text, filename, mapping, date_format, config_dir):
             try:
                 rows, used, fmt, headers = parse_generic(
                     text, remembered["mapping"],
-                    remembered["date_format"])
+                    remembered["date_format"], errors=errors)
                 return rows, used, fmt, headers, "remembered"
             except CsvImportError:
                 pass  # stale memory: fall through to auto-detect
-    rows, used, fmt, headers = parse_generic(text)
+    rows, used, fmt, headers = parse_generic(text, errors=errors)
     return rows, used, fmt, headers, "auto"
-
 
 def preview_import(text: str, journal_path, rules: Rules, *,
                    filename: str | None = None, mapping=None,
@@ -112,8 +104,10 @@ def preview_import(text: str, journal_path, rules: Rules, *,
                    bank_account: str = DEFAULT_BANK_ACCOUNT) -> dict:
     """Categorised preview; writes nothing, remembers nothing."""
     journal_path = Path(journal_path)
+    row_errors: list = []
     rows, used, fmt, headers, source = _parse(
-        text, filename, mapping, date_format, config_dir)
+        text, filename, mapping, date_format, config_dir,
+        errors=row_errors)
     txns = _journal_txns(journal_path)
     cat = Categoriser(rules, _learned(txns, bank_account))
     seen = {(t.date, t.description, p.money.amount)
@@ -146,11 +140,12 @@ def preview_import(text: str, journal_path, rules: Rules, *,
         "rows": out, "accounts": account_candidates(txns, rules),
         # Legacy alias (pre-Account terminology).
         "categories": account_candidates(txns, rules),
+        "errors": row_errors,
         "counts": {"rows": len(out), "duplicates": duplicates,
                    "low_confidence": low,
                    "uncategorised": uncategorised,
+                   "errors": len(row_errors),
                    "to_import": len(out) - duplicates}}
-
 
 def _append(journal_path: Path, txns: list[Transaction]) -> str:
     existing = journal_path.read_text(encoding="utf-8") \
@@ -158,9 +153,9 @@ def _append(journal_path: Path, txns: list[Transaction]) -> str:
     body = "\n\n".join(render_transaction(t) for t in txns)
     new_text = (existing.rstrip("\n") + "\n\n" + body + "\n") \
         if existing.strip() else (body + "\n")
+    parse_journal(new_text)  # validate BEFORE write: never poison
     atomic_write(journal_path, new_text)
     return new_text
-
 
 def _learn(org_root: Path, txns, rules: Rules) -> int:
     """Merge learned rules; caller checked explicit permission."""
@@ -181,22 +176,27 @@ def _learn(org_root: Path, txns, rules: Rules) -> int:
         merged, source="web import (explicitly confirmed)"))
     return len(mappings)
 
-
 def confirm_import(text: str, journal_path, rules: Rules, *,
                    org_root, filename=None, mapping=None,
                    date_format=None, overrides=None,
                    learn_rules: bool = False, source_file=None,
                    bank_account: str = DEFAULT_BANK_ACCOUNT) -> dict:
-    """Write the confirmed import. overrides: {index: {account,
-    include}} (legacy key: category; or a plain account string).
-    learn_rules is explicit permission — off by default.
-    source_file: basename in org import/ the text came from;
-    after a successful confirm it archives to imported/ (the
-    folder-import fate), and undo restores it."""
+    """Write the confirmed import. overrides {index:{account,
+    include}}; learn_rules explicit, off by default; source_file
+    archives to imported/ on success, undo restores it."""
     journal_path, org_root = Path(journal_path), Path(org_root)
     config_dir = org_root / "config"
+    row_errors: list = []
     rows, used, fmt, headers, _src = _parse(
-        text, filename, mapping, date_format, config_dir)
+        text, filename, mapping, date_format, config_dir,
+        errors=row_errors)
+    if row_errors:  # hard errors: write nothing, report all
+        first = row_errors[0]
+        raise CsvImportError(
+            first["code"],
+            f"{first['message']} (+{len(row_errors) - 1} more "
+            f"row errors; fix and re-import)"
+            if len(row_errors) > 1 else first["message"])
     preview = preview_import(text, journal_path, rules,
                              filename=filename, mapping=used,
                              date_format=fmt, bank_account=bank_account)
@@ -255,7 +255,6 @@ def confirm_import(text: str, journal_path, rules: Rules, *,
             "archived_to": archived_to,
             "mapping": used, "date_format": fmt,
             "undo_available": bool(txns)}
-
 
 def undo_import(org_root, journal_path, import_id: str) -> dict:
     """Remove exactly one confirmed import's transactions."""

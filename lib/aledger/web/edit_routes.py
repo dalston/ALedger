@@ -89,8 +89,10 @@ _MONTH_RE = re.compile(r"^(\d{4})-(\d{2})$")
 
 def _fail(handler, code: str) -> None:
     handler._json(_STATUS.get(code, 500),
-                  {"error": _MESSAGES.get(code, "internal_error"),
-                   "code": code})
+                  {"error": code, "code": code,
+                   "message": _MESSAGES.get(
+                       code, "request could not be completed"),
+                   "hint": "check docker logs aledger"})
 
 def _validate(action: str, data: dict) -> str | None:
     """Error message or None. Type/shape checks only."""
@@ -113,7 +115,6 @@ def _validate(action: str, data: dict) -> str | None:
         if data["old"].strip() == data["new"].strip():
             return "old and new must differ"
     return None
-
 
 def _recategorize(organization: str, data: dict) -> dict:
     """Preview or apply batch recategorization. Caller has already
@@ -169,7 +170,6 @@ def _recategorize(organization: str, data: dict) -> dict:
     result["applied"] = True
     return result
 
-
 def _rename(organization: str, data: dict) -> dict:
     old, new = data["old"].strip(), data["new"].strip()
     validate_account(old)
@@ -187,7 +187,6 @@ def _rename(organization: str, data: dict) -> dict:
             "rules_changed": result["rules_changed"],
             "changed": True}
 
-
 def _parse_month(text: str | None) -> tuple[int, int]:
     if not text:
         today = date.today()
@@ -197,7 +196,6 @@ def _parse_month(text: str | None) -> tuple[int, int]:
             or int(m.group(1)) < 1:
         raise AledgerError("bad-date", "bad month")
     return int(m.group(1)), int(m.group(2))
-
 
 def _calendar(organization: str, month_text: str | None) -> dict:
     year, month = _parse_month(month_text)
@@ -243,7 +241,6 @@ def _calendar(organization: str, month_text: str | None) -> dict:
                        sorted(month_totals.items())},
             "transaction_count": sum(d["count"]
                                      for d in days.values())}
-
 
 def handle_edit(handler, parsed, org_from) -> bool:
     """Handle one edit-API request. True when the path matched
@@ -293,8 +290,8 @@ def handle_edit(handler, parsed, org_from) -> bool:
     except AledgerError as exc:
         _fail(handler, exc.code)
         return True
-    except Exception:  # never leak journal/body content in errors
-        handler._json(500, {"error": "internal_error"})
+    except Exception as exc:  # never leak journal/body content
+        handler._error_response(exc)
         return True
     handler._json(200, payload)
     return True

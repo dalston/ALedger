@@ -18,6 +18,8 @@ services:
       # the host mapping below still restricts exposure to localhost.
       ALEDGER_IN_DOCKER: "1"
       ALEDGER_WEB_HOST: 0.0.0.0
+      # ALEDGER_VERBOSE=1 adds tracebacks to docker logs.
+      ALEDGER_VERBOSE: ${ALEDGER_VERBOSE:-}
       # Host uid/gid, so the container writes /data with the
       # permissions of the user running it. Empty (the default) =
       # entrypoint infers them from the owner of the bind-mounted

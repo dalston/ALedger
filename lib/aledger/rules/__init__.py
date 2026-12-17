@@ -100,9 +100,9 @@ def parse_rules(text: str) -> Rules:
             key, _, val = line.partition(" ")
             out.header[key.strip()] = val.strip()
             continue
-        raise ValueError(f"line {lineno}: cannot parse {raw!r}")
+        raise ValueError(f"line {lineno}: cannot parse line")
     if pattern is not None:
-        raise ValueError(f"rule for {pattern!r} has no account2")
+        raise ValueError("a rule pattern has no account2 line")
     return out
 
 

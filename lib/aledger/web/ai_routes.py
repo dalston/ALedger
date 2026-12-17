@@ -158,8 +158,8 @@ def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
                       {"error": exc.message, "code": exc.code,
                        "hint": exc.hint})
         return True
-    except Exception:  # never leak body/journal content in errors
-        handler._json(500, {"error": "internal_error"})
+    except Exception as exc:  # never leak body/journal content
+        handler._error_response(exc)
         return True
     handler._json(200, payload)
     return True

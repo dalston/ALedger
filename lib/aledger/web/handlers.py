@@ -47,18 +47,24 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                 qs = parse_qs(parsed.query)
                 organization = self._org_from(qs, self.headers)
                 path = journal_file(organization)
-                n, journal_ok = 0, False
+                n, journal_ok, journal_error = 0, False, None
                 if path.is_file():
                     try:
                         n = len(parse_file(path))
                         journal_ok = True
-                    except Exception:
-                        n, journal_ok = 0, False
-                self._json(200, {"status": "ok",
-                                 "organization": organization,
-                                 "household": organization,
-                                 "transactions": n,
-                                 "journal_ok": journal_ok})
+                    except Exception as exc:
+                        from .errors import classify
+                        _st, code, message, hint = classify(exc)
+                        journal_error = {"error": code,
+                                         "message": message,
+                                         "hint": hint}
+                self._json(200, {
+                    "status": "ok" if journal_ok else "degraded",
+                    "organization": organization,
+                    "household": organization,
+                    "transactions": n,
+                    "journal_ok": journal_ok,
+                    "journal_error": journal_error})
                 return
             if (parsed.path in PAGE_PATHS
                     or parsed.path == "/login") \

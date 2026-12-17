@@ -255,11 +255,14 @@ def test_journal_errors_carry_no_financial_data():
     assert "unbalanced" in str(exc.value)
 
 
-def test_journal_error_detail_only_when_verbose():
+def test_journal_error_never_embeds_raw_line_even_verbose():
+    # Verbose tracebacks reach docker logs; raw journal content
+    # (descriptions/amounts) must never ride along.
     set_verbose(True)
     with pytest.raises(JournalError) as exc:
         parse_journal("garbage line\n")
-    assert "garbage line" in str(exc.value)
+    assert "garbage line" not in str(exc.value)
+    assert "line 1: cannot parse line" in str(exc.value)
 
 
 # --- ephemeral token gating ---------------------------------------------

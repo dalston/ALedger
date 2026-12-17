@@ -1,6 +1,5 @@
 """csv_import.generic — header-mapped CSV for any bank.
-Auto-detects columns, honours explicit mapping, detects date
-format, remembers mappings in org config ($ALEDGER_DATA only).
+Auto-detect/explicit mapping, debit/credit, date detection.
 Decimal only; coded errors carrying no row data."""
 from __future__ import annotations
 
@@ -16,8 +15,9 @@ from pathlib import Path
 
 from ..core.atomic import atomic_write
 from ..core.money import Money
+from ..journal import clean_description
 
-__all__ = ["BankRow", "CsvImportError", "FIELDS", "detect_mapping",
+__all__ = ["BankRow", "CsvImportError", "FIELDS", "detect_mapping",  # noqa: F401
            "parse_generic", "parse_amount", "detect_date_format",
            "csv_headers", "mapping_signature", "sanitize_filename",
            "load_remembered_mapping", "remember_mapping",
@@ -46,14 +46,12 @@ _DATE_FORMATS = ("%Y-%m-%d %Y/%m/%d %m/%d/%Y %d/%m/%Y %m-%d-%Y "
     ["%d %b %Y", "%b %d, %Y", "%B %d, %Y", "%Y-%m-%dT%H:%M:%S",
      "%m/%d/%Y %H:%M"]
 
-
 class CsvImportError(ValueError):
     """Coded CSV failure (stable ``code``, one-line message)."""
 
     def __init__(self, code: str, message: str):
         super().__init__(message)
         self.code = code
-
 
 @dataclass(frozen=True)
 class BankRow:
@@ -112,7 +110,6 @@ def _reader(text: str):
 def csv_headers(text: str) -> list[str]:
     return _reader(text)[0]  # headers only, for mapping memory
 
-
 def detect_mapping(headers: list[str]) -> dict[str, str | None]:
     """Best header per field (alias match, first wins)."""
     by_norm = {}
@@ -127,7 +124,6 @@ def detect_mapping(headers: list[str]) -> dict[str, str | None]:
         if found:
             used.add(found)
     return mapping
-
 
 def _resolve_mapping(headers, override):
     mapping = detect_mapping(headers)
@@ -157,7 +153,6 @@ def _resolve_mapping(headers, override):
             + " — map them explicitly")
     return mapping
 
-
 def parse_amount(text: str) -> Decimal:
     """Decimal from '$1,234.56', '(45.00)', '45.00-', '45 DR'."""
     raw = (text or "").strip()
@@ -180,7 +175,6 @@ def parse_amount(text: str) -> Decimal:
         raise CsvImportError("csv-bad-amount", "bad amount") from exc
     return -abs(value) if neg else value
 
-
 def detect_date_format(values: list[str]) -> str:
     """Format parsing every sample; slash order disambiguated by
     any component > 12, else US month-first (Prosperity canon)."""
@@ -202,21 +196,40 @@ def detect_date_format(values: list[str]) -> str:
     raise CsvImportError("csv-bad-date",
         "could not detect date format — set it explicitly")
 
-
 def parse_generic(text: str, mapping: dict | None = None,
-                  date_format: str | None = None
+                  date_format: str | None = None,
+                  errors: list | None = None
                   ) -> tuple[list[BankRow], dict, str, list[str]]:
     """(rows, mapping, date_format, headers). Debit = out
-    (negative), credit = in; amount column wins when present."""
+    (negative), credit = in; amount column wins when present.
+    errors list given: bad rows are skipped and reported as
+    {line, code, message} instead of raising on the first."""
     headers, reader = _reader(text)
     used = _resolve_mapping(headers, mapping)
-    raw_rows = [(n, r) for n, r in enumerate(reader, 2) if any(
-        (v or "").strip() for v in r.values()
-        if isinstance(v, str))]
+    try:
+        raw_rows = [(n, r) for n, r in enumerate(reader, 2) if any(
+            (v or "").strip() for v in r.values()
+            if isinstance(v, str))]
+    except csv.Error as exc:
+        raise CsvImportError("csv-bad-format",
+                             f"CSV unreadable: {exc}") from exc
     if not raw_rows:
         raise CsvImportError("csv-empty", "CSV has no data rows")
-    fmt = date_format or detect_date_format(
-        [r.get(used["date"]) or "" for _, r in raw_rows])
+    if date_format:
+        fmt = date_format
+    elif errors is None:
+        fmt = detect_date_format(
+            [r.get(used["date"]) or "" for _, r in raw_rows])
+    else:  # one bad date must not hide the rest: detect per row
+        fmt = None
+        for _, r in raw_rows:
+            try:
+                fmt = detect_date_format([r.get(used["date"]) or ""])
+                break
+            except CsvImportError:
+                continue
+        if fmt is None:
+            raise CsvImportError("csv-bad-date", "no parseable dates")
     rows: list[BankRow] = []
     for lineno, raw in raw_rows:
         def cell(field):
@@ -228,8 +241,13 @@ def parse_generic(text: str, mapping: dict | None = None,
         try:
             day = datetime.strptime(cell("date"), fmt).date()
         except ValueError as exc:
-            raise CsvImportError("csv-bad-date",
-                f"line {lineno}: bad date (expected {fmt})") from exc
+            err = CsvImportError("csv-bad-date",
+                f"line {lineno}: bad date (expected {fmt})")
+            if errors is None:
+                raise err from exc
+            errors.append({"line": lineno, "code": err.code,
+                           "message": str(err)})
+            continue
         try:
             if cell("amount"):
                 amount = parse_amount(cell("amount"))
@@ -243,58 +261,34 @@ def parse_generic(text: str, mapping: dict | None = None,
                 raise CsvImportError("csv-bad-amount", "empty amount")
             balance = (Money(parse_amount(cell("balance")))
                        if cell("balance") else None)
+            money = Money(amount)
         except CsvImportError as exc:
-            raise CsvImportError(exc.code,
-                                 f"line {lineno}: {exc}") from exc
-        check = cell("check_number")
-        desc = cell("description") or (
+            err = CsvImportError(exc.code, f"line {lineno}: {exc}")
+            if errors is None:
+                raise err from exc
+            errors.append({"line": lineno, "code": err.code,
+                           "message": str(err)})
+            continue
+        except InvalidOperation as exc:  # absurd magnitude
+            err = CsvImportError("csv-bad-amount",
+                                 f"line {lineno}: bad amount")
+            if errors is None:
+                raise err from exc
+            errors.append({"line": lineno, "code": err.code,
+                           "message": str(err)})
+            continue
+        check = clean_description(cell("check_number"))
+        desc = clean_description(cell("description")) or (
             f"Check {check}" if check else "Bank transaction")
-        rows.append(BankRow(day, desc, check, Money(amount), balance,
+        rows.append(BankRow(day, desc, check, money, balance,
                             "", cell("category")))
     return rows, used, fmt, headers
 
-
-def mapping_signature(headers, filename=None) -> str:
-    """Headers + filename stem (numbers stripped, so next
-    month's 'chase-2026-02.csv' matches this month's)."""
-    stem = re.sub(r"\d+", "", Path(
-        sanitize_filename(filename)).stem.lower()).strip("-_ ")
-    basis = "|".join(_norm(h) for h in headers) + "#" + stem
-    return hashlib.sha256(basis.encode()).hexdigest()[:24]
-
-
-def _memory_path(config_dir: Path) -> Path:
-    return Path(config_dir) / "import-mappings.json"
-
-
-def load_remembered_mapping(config_dir, headers, filename=None):
-    """Remembered {mapping, date_format} or None (a corrupt
-    memory file is a miss, never an error)."""
-    try:
-        data = json.loads(_memory_path(Path(config_dir))
-                          .read_text(encoding="utf-8"))
-        entry = data[mapping_signature(headers, filename)]
-        mapping = {k: v for k, v in entry["mapping"].items()
-                   if k in FIELDS}
-        return {"mapping": mapping, "date_format":
-                entry.get("date_format")}
-    except Exception:
-        return None
-
-
-def remember_mapping(config_dir, headers, filename, mapping,
-                     date_format):
-    """Persist a confirmed mapping under the org config dir only."""
-    path = _memory_path(Path(config_dir))
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        data = {}
-    if not isinstance(data, dict):
-        data = {}
-    data[mapping_signature(headers, filename)] = {
-        "mapping": {k: mapping.get(k) for k in FIELDS},
-        "date_format": date_format, "headers": list(headers),
-        "filename": sanitize_filename(filename)}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write(path, json.dumps(data, indent=2, sort_keys=True))
+# Mapping memory lives in .mapping_memory (size cap); re-exported
+# lazily to avoid a circular import at module load.
+def __getattr__(name):
+    if name in ("mapping_signature", "load_remembered_mapping",
+                "remember_mapping"):
+        from . import mapping_memory
+        return getattr(mapping_memory, name)
+    raise AttributeError(name)

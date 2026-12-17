@@ -16,11 +16,11 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from ..core.errors import is_verbose
 from ..core.money import Money, parse_money
 
 __all__ = ["Posting", "Transaction", "parse_journal", "parse_file",
-           "render_transaction", "check_balanced", "JournalError"]
+           "render_transaction", "check_balanced", "JournalError",
+           "clean_description"]
 
 _DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})\s+(.*)$")
 _POST_RE = re.compile(r"^\s+(\S.*?)\s{2,}(\S.*)$")
@@ -31,13 +31,21 @@ class JournalError(ValueError):
     """Journal is malformed or unbalanced."""
 
 
+def clean_description(text: str) -> str:
+    """One-line journal-safe description: every whitespace run
+    (incl. embedded newlines/CR/VT/FF/NEL/U+2028 from quoted CSV
+    memos) collapses to one space; NUL/surrogates dropped. An
+    embedded newline written verbatim orphans a line in the
+    journal and poisons every later parse — never allow it."""
+    cleaned = "".join(c for c in str(text or "")
+                      if c != "\x00" and not 0xD800 <= ord(c) <= 0xDFFF)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
 def _parse_error(lineno: int, line: str) -> str:
-    """Parse-failure message. The raw line is journal content
-    (descriptions, amounts, accounts) — include it only in verbose
-    mode, where the operator asked for detail; otherwise line number
-    only, so the error is safe to print or log."""
-    if is_verbose():
-        return f"line {lineno}: cannot parse {line!r}"
+    """Parse-failure message: line number only. The raw line is
+    journal content (descriptions/amounts/accounts) and must
+    never reach an error body or a log, verbose or not."""
     return f"line {lineno}: cannot parse line"
 
 
@@ -177,6 +185,12 @@ def parse_file(path: str | Path) -> list[Transaction]:
 def render_transaction(txn: Transaction) -> str:
     """Render one transaction in hledger format."""
     check_balanced(txn)
+    for field in (txn.description, txn.comment or "",
+                  *(p.account for p in txn.postings)):
+        if any(c in field for c in "\n\r\x0b\x0c\x85\u2028\u2029"):
+            raise JournalError(
+                "description/account contains a line break; "
+                "collapse whitespace before writing")
     head = f"{txn.date.isoformat()}"
     if txn.status:
         head += f" {txn.status}"

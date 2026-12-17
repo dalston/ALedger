@@ -119,9 +119,15 @@ aledger quickstart FILE.csv --organization organization-1
 | `--version` | Version |
 
 Errors are one line, coded, no prose: `aledger: <code>: <message> (hint: <fix>)`.
+Web/API errors: `{"error": "<code>", "message": "...", "hint": "..."}` with
+400/403/404/409/422/500 as fits; browser page loads get an HTML error page.
+Every caught web error logs one redacted line to stderr — `docker logs
+aledger` shows `<time> aledger-web GET /path 422 bad-journal JournalError`.
 `-v` / `--verbose` (or `ALEDGER_VERBOSE=1`) adds resolved paths, config/token
 sources (never the token value), timings, and tracebacks. Logs never contain
 passwords or specific financial data (descriptions, amounts, accounts).
+Journal broken? `/api/health` reports `status: degraded` + `journal_error`;
+fix the reported line or restore the newest `.bak` beside the journal.
 
 Legacy launcher (unchanged in this PR): `bin/hl <command>` — see `AGENTS.md`.
 

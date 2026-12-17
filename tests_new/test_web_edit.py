@@ -203,7 +203,7 @@ def test_edit_route_validation_and_methods(tmp_path):
         code, body = _json(srv, "POST", "/api/categories/rename",
                            {"old": "expenses:nope",
                             "new": "expenses:x"})
-        assert code == 404 and body["error"] == "not found"
+        assert code == 404 and body["error"] == "not-found"
         assert "expenses:nope" not in json.dumps(body)
         assert _json(srv, "GET", "/api/recategorize")[0] == 405
         assert _json(srv, "POST", "/api/calendar", {})[0] == 405

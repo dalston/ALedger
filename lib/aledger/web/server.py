@@ -40,13 +40,13 @@ def run_server(host: str = "127.0.0.1", port: int = 8080,
     if single_user and token_required is False:
         print("WARNING: --single-user: user management + token auth "
               "bypassed for testing. Do not expose this server.",
-              file=sys.stderr)
+              file=sys.stderr, flush=True)
     print(f"ALedger web on http://{bound_host}:{bound_port} "
-          f"(token_required={token_required})")
+          f"(token_required={token_required})", flush=True)
     if bound_host == "0.0.0.0":
         print("container mode: bound 0.0.0.0 inside the container; "
               "host exposure is limited by the -p mapping "
               "(127.0.0.1:8080:8080 in docker-compose.yml)")
     print("Token: $ALEDGER_WEB_TOKEN or "
-          "$ALEDGER_DATA/config/.web-token")
+          "$ALEDGER_DATA/config/.web-token", flush=True)
     server.serve_forever()

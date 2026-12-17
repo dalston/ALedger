@@ -174,8 +174,8 @@ def handle_entry(handler, parsed, org_from) -> bool:
         handler._json(_STATUS.get(exc.code, 500),
                       {"error": redact(exc.message), "code": exc.code})
         return True
-    except Exception:  # never leak journal/body content in errors
-        handler._json(500, {"error": "internal_error"})
+    except Exception as exc:  # never leak journal/body content
+        handler._error_response(exc)
         return True
     handler._json(status, {"organization": organization, **payload})
     return True

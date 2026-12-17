@@ -205,13 +205,14 @@ def test_dashboard_no_token_no_accept_gets_401(tmp_path):
 
 
 # -- corrupt journal ------------------------------------------------------
-def test_dashboard_corrupt_journal_is_500_not_reset(tmp_path):
+def test_dashboard_corrupt_journal_is_422_not_reset(tmp_path):
     srv, token = _serve(tmp_path, journal_text=_CORRUPT,
                         budget_text=None)
     try:
         code, body = _get_json(srv, "/", token)
-        assert code == 500
-        assert body == {"error": "internal_error"}
+        assert code == 422
+        assert body["error"] == "bad-journal"
+        assert body["message"] and body["hint"]
         # The journal was not reset/rewritten by the failed render.
         assert journal_file("organization-1").read_text() == _CORRUPT
     finally:
@@ -262,13 +263,13 @@ def test_dashboard_request_leaks_no_financial_data_to_stderr(
         srv.server_close()
 
 
-def test_dashboard_500_leaks_no_journal_content_to_stderr(
+def test_dashboard_422_leaks_no_journal_content_to_stderr(
         tmp_path, capsys):
     srv, token = _serve(tmp_path, journal_text=_CORRUPT,
                         budget_text=None, verbose=True)
     try:
         code, _ = _get_json(srv, "/", token)
-        assert code == 500
+        assert code == 422
         err = capsys.readouterr().err
         assert "not a journal" not in err
         assert "this is not a journal" not in err

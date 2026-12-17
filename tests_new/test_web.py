@@ -105,24 +105,26 @@ def test_health_corrupt_journal_is_200_journal_ok_false(tmp_path):
         srv.shutdown()
 
 
-def test_corrupt_journal_balance_is_500_json_not_reset(tmp_path):
+def test_corrupt_journal_balance_is_422_json_not_reset(tmp_path):
     srv, token = _serve_journal(tmp_path, _CORRUPT)
     try:
         code, body = _get(
             srv, "/api/balance?organization=organization-1", token)
-        assert code == 500
-        assert body == {"error": "internal_error"}
+        assert code == 422
+        assert body["error"] == "bad-journal"
+        assert body["message"] and body["hint"]
         assert "not a journal" not in json.dumps(body)
     finally:
         srv.shutdown()
 
 
-def test_corrupt_journal_dashboard_is_500_json(tmp_path):
+def test_corrupt_journal_dashboard_is_422_json(tmp_path):
     srv, token = _serve_journal(tmp_path, _CORRUPT)
     try:
         code, body = _get(srv, "/", token)
-        assert code == 500
-        assert body == {"error": "internal_error"}
+        assert code == 422
+        assert body["error"] == "bad-journal"
+        assert body["message"] and body["hint"]
     finally:
         srv.shutdown()
 

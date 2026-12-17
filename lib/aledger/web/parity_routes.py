@@ -207,12 +207,14 @@ def _categorize(handler, user, organization, data) -> None:
             organization, index - 1, account.strip(), learn=learn)
     except AledgerError as exc:
         handler._json(_CAT_STATUS.get(exc.code, 500),
-                      {"error": _CAT_MESSAGES.get(
-                          exc.code, "internal_error"),
-                       "code": exc.code})
+                      {"error": exc.code, "code": exc.code,
+                       "message": _CAT_MESSAGES.get(
+                           exc.code,
+                           "request could not be completed"),
+                       "hint": "check docker logs aledger"})
         return
-    except Exception:  # never leak journal/body content
-        handler._json(500, {"error": "internal_error"})
+    except Exception as exc:  # never leak journal/body content
+        handler._error_response(exc)
         return
     handler._json(200, {
         "organization": organization, "index": index,

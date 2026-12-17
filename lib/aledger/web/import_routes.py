@@ -1,11 +1,8 @@
 """web.import_routes — CSV import APIs: legacy multipart POST
 /api/import, JSON preview/confirm/undo, GET /api/import/files
-(Imports tab; preview/confirm accept source_file instead of
-content, read from org import/, archived to imported/ on
-confirm — see web.import_source). Token + write ACL on every
-route (viewer/archived denied, same as upload); 5 MB cap;
-coded, counts-only errors. Row field "account" ("category"
-legacy alias)."""
+(Imports tab; source_file read from org import/, archived to
+imported/ on confirm). Token + write ACL; 5 MB cap; coded
+errors {error:code,message,hint}. "account" ("category" alias)."""
 from __future__ import annotations
 
 import json
@@ -29,7 +26,10 @@ IMPORT_PATHS = ("/api/import", "/api/import/preview",
 _MAX_BODY = MAX_CSV_BYTES + 1024 * 1024  # JSON envelope slack
 
 def _fail(handler, code, error, err_code=None):
-    body = {"error": error}
+    body = {"error": err_code or "bad-input",
+            "message": error,
+            "hint": "fix the reported CSV/request problem and "
+                    "retry; nothing was written"}
     if err_code:
         body["code"] = err_code
     handler._json(code, body)

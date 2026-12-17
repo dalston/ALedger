@@ -129,7 +129,7 @@ def log(message: str, *, verbose_only: bool = False) -> None:
     from .errors import is_verbose  # local import: no import cycle
     if verbose_only and not is_verbose():
         return
-    print(redact(message), file=sys.stderr)
+    print(redact(message), file=sys.stderr, flush=True)
 
 
 def import_summary(rows: int, imported: int, duplicates: int,

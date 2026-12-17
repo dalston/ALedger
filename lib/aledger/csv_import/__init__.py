@@ -20,8 +20,9 @@ from pathlib import Path
 from ..categorize import Categoriser
 from ..core.atomic import atomic_write, backup_file
 from ..core.money import Money
-from ..journal import Posting, Transaction, parse_file, \
-    render_transaction
+from ..journal import (Posting, Transaction, clean_description,
+                       parse_file, parse_journal,
+                       render_transaction)
 from ..rules import Rules, generate_rules_text, learn_mappings
 from .generic import (MAX_CSV_BYTES, BankRow, CsvImportError,
                       detect_mapping, parse_amount, parse_generic,
@@ -56,7 +57,12 @@ def parse_csv(text: str, date_fmt: str = PROSPERITY_DATE_FMT,
     if missing:
         raise ValueError(f"missing CSV columns: {missing}")
     rows: list[BankRow] = []
-    for lineno, raw in enumerate(reader, 2):
+    try:
+        raw_rows = list(enumerate(reader, 2))
+    except csv.Error as exc:
+        raise CsvImportError("csv-bad-format",
+                             f"CSV unreadable: {exc}") from exc
+    for lineno, raw in raw_rows:
         if not any((v or "").strip() for v in raw.values()
                    if isinstance(v, str)):
             continue
@@ -67,10 +73,13 @@ def parse_csv(text: str, date_fmt: str = PROSPERITY_DATE_FMT,
             raise ValueError(f"line {lineno}: bad date") from exc
         balance = _money(raw["balance"]) \
             if (raw.get("balance") or "").strip() else None
+        check = clean_description(raw.get("check_number") or "")
+        desc = clean_description(raw.get("description") or "") or (
+            f"Check {check}" if check else "Bank transaction")
         rows.append(BankRow(
             date=day,
-            description=(raw.get("description") or "").strip(),
-            check_number=(raw.get("check_number") or "").strip(),
+            description=desc,
+            check_number=check,
             amount=_money(raw.get("amount") or "0"),
             balance=balance,
             order=(raw.get("order") or "").strip(),
@@ -159,6 +168,11 @@ def import_csv(path: str | Path, journal_path: str | Path,
             skipped += 1
             continue
         uncategorised += c.source == "uncategorized"
+        from .pipeline import valid_account
+        if not valid_account(c.account):
+            raise CsvImportError(
+                "csv-bad-category",
+                f"row {len(preview)}: invalid account from rules")
         new_txns.append(Transaction(
             date=row.date, description=row.description,
             postings=[Posting(bank_account, row.amount),
@@ -182,9 +196,10 @@ def import_csv(path: str | Path, journal_path: str | Path,
         existing = journal_path.read_text(encoding="utf-8") \
             if journal_path.is_file() else ""
         body = "\n\n".join(render_transaction(t) for t in new_txns)
-        atomic_write(journal_path,
-                     (existing.rstrip("\n") + "\n\n" + body + "\n")
-                     if existing.strip() else (body + "\n"))
+        new_text = (existing.rstrip("\n") + "\n\n" + body + "\n") \
+            if existing.strip() else (body + "\n")
+        parse_journal(new_text)  # validate BEFORE write
+        atomic_write(journal_path, new_text)
     target_dir = Path(archive_dir) if archive_dir is not None \
         else journal_path.parent.parent / "imported"
     result["archived_to"] = str(_archive_csv(csv_path, target_dir))

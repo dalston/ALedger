@@ -125,19 +125,35 @@ class HandlerBase:
         parts = [p for p in rest.split("/") if p]
         return parts if parts else None
 
+    def _error_response(self, exc, verb=""):
+        """Coded JSON, or HTML page for browser page loads.
+        Always logs one redacted line (docker logs)."""
+        from .errors import error_body, error_html, log_error
+        status, body = error_body(exc)
+        log_error(verb or getattr(self, "command", "?"),
+                  self.path, status, body["code"], exc,
+                  verbose=self.verbose)
+        accept = self.headers.get("Accept", "")
+        path = self.path.split("?")[0]
+        try:
+            if "text/html" in accept \
+                    and not path.startswith("/api/"):
+                self._send(status, error_html(
+                    status, body["code"], body["message"],
+                    body["hint"]), "text/html; charset=utf-8",
+                    {"Cache-Control": "no-store"})
+            else:
+                self._json(status, body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def _safe(self, verb, fn):
         try:
             fn()
         except (BrokenPipeError, ConnectionResetError):
             pass
         except Exception as exc:  # never a bare connection reset
-            if self.verbose:
-                print(f"{verb} {self.path.split('?')[0]} -> 500 "
-                      f"({type(exc).__name__})", file=sys.stderr)
-            try:
-                self._json(500, {"error": "internal_error"})
-            except (BrokenPipeError, ConnectionResetError):
-                pass
+            self._error_response(exc, verb)
 
 
 def can_write(handler, user: str, organization: str) -> bool:

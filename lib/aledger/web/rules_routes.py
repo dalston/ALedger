@@ -194,6 +194,6 @@ def handle_rules(handler, parsed, org_from) -> bool:
         handler._json(422, {"error": "rules file does not parse; "
                             "fix it as text first",
                             "code": "unparseable"})
-    except Exception:
-        handler._json(500, {"error": "internal_error"})
+    except Exception as exc:
+        handler._error_response(exc)
     return True

@@ -124,7 +124,8 @@ def test_preview_categorises_dedupes_writes_nothing(tmp_path):
     assert unknown["low_confidence"] is True
     assert result["counts"] == {"rows": 3, "duplicates": 1,
                                 "low_confidence": 1,
-                                "uncategorised": 1, "to_import": 2}
+                                "uncategorised": 1, "errors": 0,
+                                "to_import": 2}
     assert journal_file("organization-1").read_text() == before
     assert not (root / "config" / "import-mappings.json").exists()
 
@@ -300,7 +301,7 @@ def test_api_viewer_read_only_and_size_cap(tmp_path):
                       {"archived_at": "2026-01-01T00:00:00"})
         code, body = _post(srv, "/api/import/preview", {
             "organization": "organization-1", "content": GENERIC})
-        assert code == 400 and "archived" in body["error"]
+        assert code == 400 and "archived" in body["message"]
     finally:
         srv.shutdown()
 

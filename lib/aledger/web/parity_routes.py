@@ -134,7 +134,7 @@ def _report(handler, parsed, user, organization) -> None:
     txns = parse_file(path) if path.is_file() else []
     raw = parse_qs(parsed.query)
     filters = parse_account_filters(raw.get("account", []))
-    search = (raw.get("search", [""])[0] or "").strip().lower()
+    search = (raw.get("search", [""])[0] or "").strip()
     uncat = parse_uncategorized(raw.get("uncategorized", [""])[0])
     if filters or search or uncat:
         txns = [t for t in txns if txn_matches(t, filters)

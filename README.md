@@ -134,6 +134,20 @@ fix the reported line or restore the newest `.bak` beside the journal.
 
 Legacy launcher (unchanged in this PR): `bin/hl <command>` — see `AGENTS.md`.
 
+## Search
+
+Live filtering in the search box (`/` focuses, `Esc` clears):
+
+```
+walmrt              fuzzy term (approximate substring)
+amzn mktp           unquoted spaces split terms; ALL must match
+"amazon mktp"       exact phrase ('...' also)
+ /wal.*t|target/    extended regex; flags i,m,s,c after (i default)
+```
+
+Fields: description, accounts, comments/tags, date, amount.
+Same language: Web, TUI classify (`/`), `classify --search`, `?search=`.
+
 ## Docker
 
 ```bash

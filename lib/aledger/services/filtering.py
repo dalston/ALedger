@@ -84,12 +84,30 @@ def parse_uncategorized(raw) -> bool:
         "1", "true", "yes", "on")
 
 
-def search_matches(txn, search_lower: str) -> bool:
-    if not search_lower:
+def search_matches(txn, search) -> bool:
+    """search: raw query string or compiled services.search
+    Query. Invalid regex matches NOTHING (never match-all);
+    callers surface the error via compile_query."""
+    if search is None or search == "":
         return True
-    return (search_lower in txn.description.lower()
-            or any(search_lower in p.account.lower()
-                   for p in txn.postings))
+    from .search import Query, SearchError, compile_query, \
+        query_matches
+    if isinstance(search, Query):
+        return query_matches(search, txn)
+    try:
+        query = _compiled(str(search))
+    except SearchError:
+        return False
+    return query_matches(query, txn)
+
+
+from functools import lru_cache as _lru_cache
+
+
+@_lru_cache(maxsize=64)
+def _compiled(raw: str):
+    from .search import compile_query
+    return compile_query(raw)
 
 
 def filter_txns(txns, filters: list[str] | None = None,
@@ -97,10 +115,9 @@ def filter_txns(txns, filters: list[str] | None = None,
                 begin=None, end=None) -> list:
     """Compose account + search + uncategorized + date-range
     filters. The one composition every view calls."""
-    search_lower = (search or "").lower()
     return [t for t in txns
             if txn_matches(t, filters or [])
-            and search_matches(t, search_lower)
+            and search_matches(t, search or "")
             and (not uncat_only or txn_is_uncategorized(t))
             and (begin is None or t.date >= begin)
             and (end is None or t.date <= end)]

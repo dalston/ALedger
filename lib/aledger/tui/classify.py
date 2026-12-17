@@ -1,8 +1,6 @@
-"""tui.classify — `aledger classify`: uncategorized queue.
-Headless: --list/--dry-run, --apply N --account ACCT [--learn] --yes.
-Keys: j/k · Space select · A accept selected · a/e/l/i/s ·
-Delete prompted (Alt+Shift+Delete bypass) · u undo · q · ? legend.
-Writes are backup+atomic+re-parse; learned rules never silent."""
+"""tui.classify — uncategorized queue. Headless: --list/
+--dry-run/--apply. Keys: j/k Space A a/e/l/i/s / search
+Delete (prompted) u undo q ? legend. Backup+atomic writes."""
 from __future__ import annotations
 
 from ..cli_helpers import organization_arg
@@ -14,21 +12,19 @@ from ..core.errors import (AledgerError, extract_verbose, guard,
                            is_verbose, set_verbose)
 from ..org import require_writable, resolve_organization
 from ..rules import DEFAULT_ACCOUNT
-from . import classify_actions, common, queue
+from . import classify_actions, classify_search, common, queue
 
 __all__ = ["main"]
 
 HELP = ("j/k move · Space select · A accept selected · a accept · "
-        "e edit · l learn · i AI proposal · s skip · Del delete · "
-        "u undo · q quit · ? help")
+        "e edit · l learn · i AI proposal · s skip · / search · "
+        "Del delete · u undo · q quit · ? help")
 AI_HELP = ("AI proposal · a/Enter accept · e edit · "
            "l accept + learn · Esc reject")
-
 
 def ai_proposal_line(suggestion) -> str:
     from ..ai.suggest import format_suggestion
     return f"AI proposal: {format_suggestion(suggestion)}"
-
 
 def request_ai_suggestion(description: str, organization: str,
                           cache, client=None, candidates=None):
@@ -38,19 +34,6 @@ def request_ai_suggestion(description: str, organization: str,
     return suggest_category(
         description, candidates or default_candidates(organization),
         client=client, cache=cache)
-
-
-def _print_queue(organization: str) -> int:
-    _, items = queue.classify_queue(organization)
-    if not items:
-        print("(queue empty — nothing uncategorized)")
-        return 0
-    for item in items:
-        s = item.suggestion
-        print(f"[{item.index}] {item.txn.date} {item.txn.description} "
-              f"-> {s.account} ({s.source}, {s.confidence})")
-    print(f"{len(items)} uncategorized")
-    return 0
 
 
 def _apply(args) -> int:
@@ -77,23 +60,33 @@ def _apply(args) -> int:
                   "matches this description)")
     return 0
 
-
 def _screen(stdscr, organization: str) -> int:
     import curses
     from ..ai.suggest import SuggestError, SuggestionCache
     curses.curs_set(0)
     selected, message, proposal = 0, "", None
+    search = ""
     marked: set[int] = set()  # Space multi-selection (journal idx)
     ai_cache = SuggestionCache()  # session-only; no repeat calls
     while True:
         _, items = queue.classify_queue(organization)
+        if search:
+            items = classify_search.filter_items(items, search)
         if not items:
             stdscr.erase()
             common.addstr(stdscr, 0, 0, "Classify — queue empty", curses.A_BOLD)
-            common.help_line(stdscr, "q quit")
-            common.status(stdscr, message or "nothing uncategorized")
+            common.help_line(stdscr, "/ search · Esc clear · q quit")
+            common.status(stdscr, message or
+                          (f"no match for {search!r}" if search
+                           else "nothing uncategorized"))
             stdscr.refresh()
-            if stdscr.getch() in (ord("q"), 27):
+            key0 = stdscr.getch()
+            if key0 == ord("/"):
+                search = classify_search.prompt_search(stdscr, search, common) or search
+                message = ""
+            elif key0 == 27 and search:
+                search, message = "", "search cleared"
+            elif key0 in (ord("q"), 27):
                 return 0
             continue
         selected = max(0, min(selected, len(items) - 1))
@@ -154,6 +147,13 @@ def _screen(stdscr, organization: str) -> int:
             continue
         elif key in (ord("k"), curses.KEY_UP):
             selected -= 1
+            continue
+        elif key == ord("/"):
+            new = classify_search.prompt_search(stdscr, search, common)
+            if new is not None:
+                search, selected = new, 0
+                message = (f"search: {search}" if search
+                           else "search cleared")
             continue
         elif key == ord("?"):
             common.status(stdscr, classify_actions.ACTION_LEGEND)
@@ -241,7 +241,6 @@ def _screen(stdscr, organization: str) -> int:
                 message += (" (learned rule saved)" if saved else
                             " (existing rule already covers it)")
 
-
 def _build_parser() -> argparse.ArgumentParser:
     from ..org import add_organization_argument
     p = argparse.ArgumentParser(prog="aledger classify")
@@ -258,10 +257,12 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="with --apply: also save a learned rule")
     p.add_argument("--yes", action="store_true",
                    help="confirm a headless --apply write")
+    p.add_argument("--search", metavar="QUERY", default="",
+                   help="filter queue: fuzzy terms, \"phrase\", "
+                        "/regex/ (spaces = AND)")
     p.add_argument("--verbose", action="store_true")
     add_organization_argument(p)
     return p
-
 
 @guard
 def main(argv: list[str] | None = None) -> int:
@@ -276,7 +277,8 @@ def main(argv: list[str] | None = None) -> int:
         args.verbose = True
     organization = organization_arg(args)
     if args.list or args.dry_run:
-        return _print_queue(organization)
+        return classify_search.print_queue(
+            organization, args.search, queue)
     if args.apply is not None:
         if not args.account:
             raise AledgerError(
@@ -287,7 +289,6 @@ def main(argv: list[str] | None = None) -> int:
     common.require_tty("`aledger classify --list`")
     common.curses_or_error("`aledger classify --list`")
     return common.run(lambda s: _screen(s, organization))
-
 
 if __name__ == "__main__":
     sys.exit(main())

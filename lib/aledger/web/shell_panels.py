@@ -27,6 +27,12 @@ HELP_HTML = """<div id="help-overlay" role="dialog"
 <span>Focus search box</span></div>
 <div class="help-row"><span class="help-key"><kbd>Esc</kbd></span>
 <span>Clear search / close overlay</span></div>
+<div class="help-row"><span class="help-key">Search syntax</span>
+<span>Live filtering. <code>walmrt</code> fuzzy · <code>amzn mktp</code>
+both terms (spaces = AND) · <code>"amazon mktp"</code> exact phrase ·
+<code>/wal.*t|target/</code> extended regex (flags i,m,s,c after;
+i on by default). Fields: description, accounts, comments/tags,
+date, amount</span></div>
 <div class="help-row"><span class="help-key"><kbd>u</kbd></span>
 <span>Transactions: toggle Uncategorized only (button right of
 Read-Only; count = current period/filters). Alt+Shift+A clears it

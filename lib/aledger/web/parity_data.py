@@ -35,12 +35,10 @@ __all__ = ["build_page_data", "period_range", "PERIODS"]
 PERIODS = ("day", "week", "month", "quarter", "year", "all")
 PAGE_SIZE = 100  # original POC page size
 
-
 def _parse_date(text: str | None) -> date | None:
     if not text: return None
     try: return date.fromisoformat(text.strip())
     except ValueError: return None
-
 
 def period_range(period: str, anchor: date,
                  begin: str | None = None,
@@ -68,7 +66,6 @@ def period_range(period: str, anchor: date,
                                   date(anchor.year, 12, 31))
     return None, None  # all
 
-
 def _shift(period: str, anchor: date, steps: int) -> date:
     if period == "day": return anchor + timedelta(days=steps)
     if period == "week": return anchor + timedelta(weeks=steps)
@@ -79,7 +76,6 @@ def _shift(period: str, anchor: date, steps: int) -> date:
     year, month = divmod(total, 12)
     day = min(anchor.day, _cal.monthrange(year, month + 1)[1])
     return date(year, month + 1, day)
-
 
 def _txn_dict(index: int, txn) -> dict:
     postings = []
@@ -105,7 +101,6 @@ def _txn_dict(index: int, txn) -> dict:
             "categorize_account": (next(iter(counters))
                 if len(counters) == 1 else "")}
 
-
 def _top(txns, key_fn, limit=8, account_fn=None) -> list[dict]:
     """Top expense groups per commodity (USD first, then alpha).
     ``account`` = drill-down account prefix, "" for payees."""
@@ -130,7 +125,6 @@ def _top(txns, key_fn, limit=8, account_fn=None) -> list[dict]:
         r["pct"] = float(r["raw"] / peak * 100) if peak else 0.0
         del r["raw"]
     return rows[:limit]
-
 
 def build_page_data(organization: str, qs: dict) -> dict:
     """All data a parity page needs. qs values are first-values,
@@ -163,7 +157,12 @@ def build_page_data(organization: str, qs: dict) -> dict:
     # Every centre-panel figure derives from it (account_filter).
     filters = parse_account_filters(qs.get("account"))
     search_raw = qs.get("search", "") or ""
-    search = search_raw.strip().lower()
+    search = search_raw.strip()
+    from ..services.search import SearchError, compile_query
+    try:
+        compile_query(search); search_error = ""
+    except SearchError as exc:
+        search_error = str(exc)
     indexed = list(enumerate(txns))
     uncat_only = parse_uncategorized(qs.get("uncategorized"))
     visible = [(i, t) for i, t in indexed
@@ -267,6 +266,7 @@ def build_page_data(organization: str, qs: dict) -> dict:
                          f"{begin.isoformat()} – {end.isoformat()}"),
         "account_rows": account_rows, "accounts": accounts,
         "account_filters": filters, "search": search_raw,
+        "search_error": search_error,
         "account_filter": filters[0] if filters else "",
         "uncategorized_only": uncat_only,
         "uncategorized_count": uncat_count,

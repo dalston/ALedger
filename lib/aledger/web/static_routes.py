@@ -38,6 +38,8 @@ STATIC_FILES = {
                               "text/javascript; charset=utf-8"),
     "/static/theme.js": ("theme.js",
                          "text/javascript; charset=utf-8"),
+    "/static/search.js": ("search.js",
+                          "text/javascript; charset=utf-8"),
     "/static/keys.js": ("keys.js",
                         "text/javascript; charset=utf-8"),
     "/static/app.js": ("app.js", "text/javascript; charset=utf-8"),

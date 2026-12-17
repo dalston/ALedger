@@ -84,9 +84,13 @@ def _search_bar(data, view):
 {hidden_html}
 <input id="search-box" type="search" name="search"
  placeholder="Search… (/)" value="{esc(data['search'])}"
- aria-label="Search transactions">
+ aria-label="Search transactions"
+ title="Fuzzy terms, &quot;exact phrase&quot;, /regex/ — spaces = AND. e.g. walmrt · amzn mktp · /wal.*t|target/"
+ {'aria-invalid="true"' if data.get('search_error') else ''}>
 <span class="filter-tags">{''.join(pills)}</span>
-<button type="submit">Search</button></form>"""
+<button type="submit">Search</button>
+<span id="search-error" class="search-error" role="alert"
+ {'hidden' if not data.get('search_error') else ''}>{esc(data.get('search_error') or '')}</span></form>"""
 
 
 def _widget(title, body, wide=False):

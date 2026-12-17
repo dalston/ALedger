@@ -285,3 +285,5 @@ svg.chart text{fill:var(--fg)}
 .uncat-editor .uncat-hint{margin:0;font-size:.85rem;
   color:var(--fg-dim);flex-basis:100%}
 .uncat-editor .rules-proposal{flex-basis:100%}
+.search-error{color:var(--danger,#c0392b);font-size:.9rem}
+.global-search-bar input[aria-invalid="true"]{box-shadow:0 0 0 2px var(--danger,#c0392b)}

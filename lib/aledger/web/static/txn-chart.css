@@ -40,7 +40,8 @@
   border-radius:var(--radius);box-shadow:var(--shadow-sm);
   padding:5px 9px}
 .txn-chart-scope{color:var(--fg-muted);margin:8px 0 4px}
-.txn-chart-body{min-width:0;overflow-x:auto}
+.txn-chart-body{min-width:0;overflow-x:auto;
+  overscroll-behavior:auto}
 .txn-chart-svg{display:block;width:100%;height:auto;
   max-width:100%}
 .txn-chart-svg text{fill:var(--fg);font-size:13px;
@@ -85,7 +86,8 @@
   flex-wrap:wrap;margin-bottom:8px}
 .panel-central-head h2{margin:0;flex:1 1 auto;min-width:0}
 .panel-central-btn{width:auto;padding:0 14px;font-weight:600}
-.panel-central-body{min-width:0;overflow-x:auto}
+.panel-central-body{min-width:0;overflow-x:auto;
+  overscroll-behavior:auto}
 .panel-central-txns .mini-txn{min-height:44px}
 /* Fullscreen: native + fallback overlay (Esc exits both). */
 [data-detail-panel]:fullscreen,.panel-central-view:fullscreen{

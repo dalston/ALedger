@@ -35,6 +35,13 @@
 .acct-row .bal{font-size:.85rem;color:var(--fg-dim);
   text-align:right;flex:none}
 .acct-row.selected .bal{color:var(--fg)}
+/* Filtered total is zero / no match: dim, keep tree shape. */
+.acct-row.dim{opacity:.45}
+.acct-row.dim.selected,.acct-row.dim.highlighted{opacity:1}
+/* Transactions title total: present, subtle, subdued. */
+.txn-title-total{font-size:.85rem;font-weight:500;
+  color:var(--fg-dim);font-variant-numeric:tabular-nums;
+  font-family:var(--font-mono);white-space:nowrap}
 .acct-row .bal .neg,.neg{color:var(--red)}
 .pos{color:var(--green)}
 /* Global search + filter pills */
@@ -50,9 +57,17 @@
 .filter-pill button:hover{color:var(--fg);background:none}
 /* Tables: zebra tint instead of row rules; header is a raised
    step and sticks inside the .table-wrap scroll region. */
+/* Scrolling within a widget/list scrolls the whole central
+   panel: overscroll-behavior:auto lets wheel/trackpad/touch
+   chain to #content. (contain here trapped the wheel: the
+   wrap has no desktop height cap, so it cannot scroll
+   vertically itself, and contain forbade chaining — the
+   Transactions list simply did not scroll.) Where a height
+   cap does apply (phone), the wrap scrolls internally and
+   chains at its boundary. */
 .table-wrap{overflow:auto;max-width:100%;border-radius:var(--radius);
   background:var(--bg-surface);box-shadow:var(--shadow);
-  overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  overscroll-behavior:auto;-webkit-overflow-scrolling:touch}
 table{border-spacing:0;width:100%}
 th{position:sticky;top:0;z-index:2;background:var(--bg-raised);
   color:var(--fg-muted);font-size:.85rem;text-transform:uppercase;

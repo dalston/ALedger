@@ -27,9 +27,11 @@
 .journal-banner.warn{background:var(--yellow)}
 #journal-main{flex:1;display:grid;min-height:0;
   grid-template-columns:280px 1fr;gap:8px;padding:8px}
+/* Files tree/quickfix/editor: genuine internal scroll,
+   contained so the editor never scrolls the page. */
 #journal-tree{background:var(--bg-surface);
   border-radius:var(--radius-lg);box-shadow:var(--shadow);
-  overflow:auto;min-height:0}
+  overflow:auto;min-height:0;overscroll-behavior:contain}
 .journal-pane-head{display:flex;justify-content:space-between;
   align-items:center;padding:8px 12px;font-weight:600;
   background:var(--bg-raised);
@@ -121,7 +123,8 @@
 #journal-quickfix{margin:0 8px 8px;background:var(--bg-surface);
   border-radius:var(--radius-lg);box-shadow:var(--shadow);
   max-height:32dvh;display:flex;flex-direction:column}
-#journal-qf-body{overflow:auto;padding:6px}
+#journal-qf-body{overflow:auto;padding:6px;
+  overscroll-behavior:contain}
 .qf-row{display:flex;gap:10px;width:100%;text-align:left;
   background:none;box-shadow:none;padding:5px 8px;
   border-radius:var(--radius);font-family:var(--font-mono);

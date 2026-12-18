@@ -101,7 +101,8 @@ def transactions_view(data, can_write, search_bar, txn_table,
     noun = ("uncategorized transactions"
             if data.get("uncategorized_only") else "transactions")
     return f"""{search_bar(data, 'transactions')}
-<div class="toolbar"><h2>Transactions</h2>{import_btn}
+<div class="toolbar"><h2>Transactions <span class="txn-title-total"
+ title="Total of destination amounts matching the current filter">({esc(data.get('txn_title_total') or '$0.00')})</span></h2>{import_btn}
 {chart_panel_html(data)}
 <button id="recategorize-preview" type="button">
 Reassign accounts preview</button>

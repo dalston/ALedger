@@ -227,7 +227,8 @@ def account_sidebar(data: dict, active: str, nav, qs) -> str:
             else ""
         rows.append(
             f'<a class="acct-row{top}'
-            f'{" selected" if selected else ""}{hl}" '
+            f'{" selected" if selected else ""}{hl}'
+            f'{" dim" if row.get("dim") else ""}" '
             f'id="acct-opt-{i}" role="option" tabindex="-1" '
             f'aria-selected="{"true" if selected else "false"}" '
             f'data-account="{esc(row["name"])}" '
@@ -267,7 +268,9 @@ def account_sidebar(data: dict, active: str, nav, qs) -> str:
  data-account="" href="{path}{qs(data, account=[])}"
  title="Clear the account selection">
 <span class="toggle">·</span><span class="name">All Transactions</span>
-<span class="bal">{data['txn_count']}</span></a>
+<span class="bal" id="acct-all-total"
+ title="Filtered total (destination amounts)">{
+ esc(data.get('acct_all_total') or data['txn_count'])}</span></a>
 {rows_html or '<div class="empty">No accounts yet</div>'}
 <div class="empty" id="acct-empty" hidden>
 No accounts match the filter</div>

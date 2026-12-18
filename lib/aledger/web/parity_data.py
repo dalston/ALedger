@@ -157,6 +157,19 @@ def build_page_data(organization: str, qs: dict) -> dict:
     if uncat_only: visible = [(i, t) for i, t in visible
                               if txn_is_uncategorized(t)]
     period_txns = [t for _i, t in visible]
+    # Accounts-panel totals: period + search + uncategorized,
+    # deliberately NOT the account selection itself, so every
+    # row stays comparable while picking. Title total: the
+    # visible (fully filtered) set's destination amounts.
+    from ..services.filtered_totals import apply_totals
+    base_txns = [t for _i, t in indexed
+                 if (begin is None or t.date >= begin)
+                 and (end is None or t.date <= end)
+                 and search_matches(t, search)
+                 and (not uncat_only
+                      or txn_is_uncategorized(t))]
+    title_total, acct_all_total = apply_totals(
+        account_rows, base_txns, period_txns)
     # Monthly trend: account + search, months up to the anchor
     # month (explicit end/begin wins over the shifted anchor).
     trend_anchor = end or begin or shifted
@@ -258,6 +271,8 @@ def build_page_data(organization: str, qs: dict) -> dict:
         "uncategorized_only": uncat_only,
         "uncategorized_count": uncat_count,
         "sort": sort, "page": page, "pages": pages,
+        "txn_title_total": title_total,
+        "acct_all_total": acct_all_total,
         "txn_total": len(visible), "filtered_count":
         len(visible), "month_filtered_count":
         calendar_data["transaction_count"],

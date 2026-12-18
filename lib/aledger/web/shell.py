@@ -27,7 +27,7 @@ from .txn_chart_panel import chart_tab_html, panel_actions_html
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "chartpanel1"
+STATIC_VERSION = "chart2"
 # NAV/nav_html live in web.nav (shared with Files + degraded).
 # Font-size +/- right of Read-Only; theme.js wires + persists.
 _FONT_CONTROLS = (
@@ -166,7 +166,7 @@ Rename</button></form>
 {chart_tab_html(data)}</section>
 <section data-detail-panel="chart-txns" hidden>
 <div class="detail-panel"><div class="detail-panel-header panel-txns-header"><span id="panel-txns-head">Transactions</span>{panel_actions_html("transactions")}</div>
-<p class="panel-txns-scope" id="panel-txns-scope" role="status">Showing {min(20, len(data['all_transactions']))} most recent matching transactions</p>
+<p class="panel-txns-scope panel-scope" id="panel-txns-scope" role="status" aria-live="polite">Showing {min(20, len(data['all_transactions']))} most recent matching transactions</p>
 <div class="detail-panel-body" id="panel-txns-body">
 {mini_txn_rows(data['all_transactions'][:20], can_write)}
 </div></div></section>
@@ -216,7 +216,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <footer id="footer">
 <span><kbd>j</kbd><kbd>k</kbd> navigate</span>
 <span><kbd>/</kbd> search</span>
-<span><kbd>a</kbd> accounts</span>{'<span><kbd>u</kbd> uncategorized only</span>' if active == "transactions" else ""}<span>⇧/Ctrl-click chart bars, release to view</span>
+<span><kbd>a</kbd> accounts</span>{'<span><kbd>u</kbd> uncategorized only</span>' if active == "transactions" else ""}<span>Click chart bars/widgets: transactions in right panel · ⇧/Ctrl-click bars, release to view</span>
 <span><kbd>Space</kbd> toggle selection</span>
 <span><kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>A</kbd> clear filters</span>
 <span><kbd>C</kbd> chart</span><span><kbd>Alt</kbd>+<kbd>[</kbd>/<kbd>]</kbd>/<kbd>|</kbd> panels</span>
@@ -244,5 +244,5 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/calendar.js?v={v}" defer></script><script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>
-<script src="/static/chart-links.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script><script src="/static/date-range.js?v={v}" defer></script><script src="/static/txn-edit.js?v={v}" defer></script><script src="/static/txn-chart-core.js?v={v}" defer></script><script src="/static/txn-chart.js?v={v}" defer></script><script src="/static/panel-send.js?v={v}" defer></script>
+<script src="/static/right-panel.js?v={v}" defer></script><script src="/static/chart-links.js?v={v}" defer></script><script src="/static/widget-select.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script><script src="/static/date-range.js?v={v}" defer></script><script src="/static/txn-edit.js?v={v}" defer></script><script src="/static/txn-chart-core.js?v={v}" defer></script><script src="/static/txn-chart.js?v={v}" defer></script><script src="/static/panel-send.js?v={v}" defer></script>
 </body></html>"""

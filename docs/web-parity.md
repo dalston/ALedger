@@ -208,19 +208,35 @@ default account. Top Payees are not accounts: their bars
 drill down by `search=<payee>` + range instead, with native
 modifier-click behaviour.
 
-Chart elements (Top Accounts bars, monthly income/expense
-bars + legend, budget progress bars) are chart links
-(`static/chart-links.js` + `chart-links.css`, whitelist-served):
+Chart elements (Top Accounts/Payees bars, monthly
+income/expense bars + legend, budget progress bars,
+Transactions chart bars/slices/legend) route to the
+**right panel**, never navigating the centre
+(`static/right-panel.js` shared `window.openRightPanel(tab,
+scope)` + `static/chart-links.js`; scope = the element's
+href query, resolved by `GET /api/panel/transactions`
+through the same `build_page_data` filtering +
+`mini_txn_rows` component):
 
 | Input | Action |
 |---|---|
-| Plain click / Enter / middle-click | Native link: that account + range (middle = new tab) |
-| Shift+click or Ctrl+click (⌘ macOS) | Toggle the element in a multi-selection, no navigation; selected = background + inset ring (SVG: stroke ring), live-region count |
-| Release last held modifier | Navigate once to Transactions with all accumulated accounts as repeatable `account=`; explicit element ranges widen to their union (one URL, one range) |
-| Esc while accumulating | Cancel, no navigation |
+| Plain click / Enter / Space | Right-panel Transactions tab scoped to the element (category/search + range; Transactions-chart elements also keep centre search/uncategorized + checkbox subset) |
+| Middle-click | Native link: scoped Transactions page in a new tab |
+| Shift+click or Ctrl+click (⌘ macOS) | Toggle the element in a multi-selection; selected = background + inset ring (SVG: stroke ring), live-region count |
+| Release last held modifier | Right-panel Transactions with all accumulated accounts/searches; explicit element ranges widen to their union (one scope, one range) |
+| Esc while accumulating | Cancel, no open |
 | Release with empty selection | No-op |
-| Modifier released before the click lands | The click is plain and navigates immediately |
-| Keyup outside window / tab hidden | Blur/visibility clears the selection without navigating |
+| Keyup outside window / tab hidden | Blur/visibility clears the selection without opening |
+
+Dashboard widget background click/tap (or Enter/Space on
+the focused widget; `web/widget_scope.py` mapping,
+`static/widget-select.js`) selects the widget and shows
+its whole-widget transactions in whichever of Chart /
+Transactions is open — Chart when neither is (Transactions
+fallback until the Chart tab exists). Inner links/buttons
+keep their behaviour; another widget switches; Esc or
+empty centre background deselects. Scope line names the
+widget/element + transaction count.
 
 Accounts picker behaviour is unchanged (plain click
 select-only, Shift+click toggle, middle-click new tab) — its

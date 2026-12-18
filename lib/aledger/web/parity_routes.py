@@ -7,7 +7,9 @@ APIs: POST /api/agent (read ACL, aggregate context, local
   allowlisted workflow by name only — steps never come from
   the web), GET /api/report?format=csv (read ACL, download;
   account/search/uncategorized filters compose),
-  POST /api/transactions/categorize (write ACL: inline manual
+  GET /api/panel/transactions (read ACL: right-panel scope
+  list, web.panel_routes), POST /api/transactions/categorize
+  (write ACL: inline manual
   account assignment for one transaction's counter-account;
   legacy route name)
   via tui.queue.apply_classification — backup + atomic write
@@ -237,6 +239,16 @@ def handle_parity_api(handler, parsed, org_from) -> bool:
             return True
         from .txn_chart_routes import txn_chart
         txn_chart(handler, parsed, auth[0], auth[1])
+        return True
+    if parsed.path == "/api/panel/transactions" \
+            and handler.command == "GET":
+        auth = handler._auth()
+        if auth is None:
+            handler._json(401, {"error":
+                                "unauthorized: Bearer token required"})
+            return True
+        from .panel_routes import panel_transactions
+        panel_transactions(handler, parsed, auth[0], auth[1])
         return True
     if parsed.path == "/api/report" and handler.command == "GET":
         auth = handler._auth()

@@ -26,7 +26,7 @@ from .txn_actions import mini_txn_rows
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "polish2"
+STATIC_VERSION = "tray1"
 # NAV/nav_html live in web.nav (shared with Files + degraded).
 # Font-size +/- right of Read-Only; theme.js wires + persists.
 _FONT_CONTROLS = (

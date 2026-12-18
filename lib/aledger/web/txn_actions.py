@@ -76,9 +76,11 @@ def mini_txn_rows(txns, can_write: bool) -> str:
     """Right-panel Transactions tab rows (same icon actions).
 
     Two-row layout (actions.css): description + amount on the
-    first row, date/account chip + the 44px icon row on the
-    second, so three touch targets never crowd the text in
-    the narrow panel. The account chip carries data-account
+    first row, date/account chip on the second, with the
+    action icons vertically stacked in a far-right tray that
+    fades in on the selected/focused mini-row (identical
+    treatment to the main Transactions table, adapted to the
+    narrow panel). The account chip carries data-account
     so account colours match every other view. Viewer
     (can_write False) sees no mutating icons at all."""
     if not txns:
@@ -91,7 +93,8 @@ def mini_txn_rows(txns, can_write: bool) -> str:
                 f'data-account="{esc(account)}">'
                 f'{esc(account)}</span>' if account else "")
         rows.append(
-            f'<div class="mini-txn" tabindex="0" '
+            f'<div class="mini-txn'
+            f'{" has-actions" if can_write else ""}" tabindex="0" '
             f'data-index="{t["index"]}" '
             f'data-date="{esc(t["date"])}" '
             f'data-description="{esc(t["description"])}" '

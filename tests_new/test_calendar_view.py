@@ -217,9 +217,11 @@ def test_css_contracts():
     assert ".cal-totals{margin-left:auto;text-align:right" in cal
     assert "@media (max-width:720px)" in cal  # phone
     actions = (STATIC / "actions.css").read_text()
-    # Icon row under description/meta; 44px targets, 20px glyph.
-    assert 'grid-template-areas:"desc amount" "meta actions"' \
+    # Two-row mini-row + far-right vertical action tray
+    # (reserved gutter); 44px targets, 20px glyph.
+    assert 'grid-template-areas:"desc amount" "meta meta"' \
         in actions
+    assert ".mini-txn.has-actions{padding-right:56px}" in actions
     assert ".mini-txn .icon-btn{width:44px;height:44px" in actions
     assert "min-height:44px" in actions
     assert ".icon-btn .action-icon{width:20px;height:20px" \

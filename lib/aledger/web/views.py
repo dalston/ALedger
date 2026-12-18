@@ -17,16 +17,11 @@ from .import_page import render_import_content
 from .rules_page import render_rules_content
 from ..services.filtering import is_uncategorized_account
 from .txn_actions import txn_actions_html
-from .views_extra import (calendar_view, transactions_view,
-                          workflows_view)
+from .views_extra import calendar_view, transactions_view, workflows_view
 
 __all__ = ["render_view", "VIEWS"]
-
 VIEWS = ("dashboards", "budget", "burndown", "transactions", "calendar", "workflows", "rules", "import")
-_PATHS = {"dashboards": "/", "budget": "/budget", "burndown": "/burndown",
-          "transactions": "/transactions", "calendar": "/calendar",
-          "workflows": "/workflows", "rules": "/rules", "import": "/import"}
-
+_PATHS = {v: "/" if v == "dashboards" else "/" + v for v in VIEWS}
 
 def _filters(data):
     return data.get("account_filters") or (
@@ -139,7 +134,8 @@ def _txn_rows(data, txns, can_write):
             f'value="{t["index"]}" aria-label="Select transaction">'
             f'</td><td>{esc(t["date"])}</td>'
             f'<td>{esc(t["description"])} {tags}</td>'
-            f'<td>{postings}</td><td>{actions}</td></tr>')
+            f'<td>{postings}</td>'
+            f'<td class="txn-actions-cell">{actions}</td></tr>')
     return "".join(rows)
 
 
@@ -150,10 +146,17 @@ def _txn_table(data, txns, can_write, empty_html=None):
                "press Alt+Shift+A to clear them (date range is kept)"
                if _filtering(data) else "No transactions")
         return f'<div class="empty">{esc(msg)}</div>'
-    return ('<div class="table-wrap"><table id="txn-table"><thead><tr>'
-            '<th></th><th>Date</th><th>Description</th>'
-            '<th>Postings</th><th>Actions</th></tr></thead><tbody>'
-             + _txn_rows(data, txns, can_write) + "</tbody></table></div>")
+    # No "Actions" label: last column is an unlabelled 52px
+    # gutter holding the fade-in icon tray (actions.css).
+    cls = " has-txn-actions" if can_write else ""
+    head = ('<th class="txn-actions-head" data-no-resize="1" '
+            'data-fixed-width="52" aria-hidden="true"></th>')
+    return (f'<div class="table-wrap"><table id="txn-table" '
+            f'class="txn-table{cls}"><thead><tr><th></th>'
+            '<th>Date</th><th>Description</th><th>Postings</th>'
+            + head + '</tr></thead><tbody>'
+            + _txn_rows(data, txns, can_write)
+            + "</tbody></table></div>")
 
 
 def _dashboards(data, can_write):

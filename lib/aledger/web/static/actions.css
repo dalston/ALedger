@@ -1,7 +1,14 @@
 /* Transaction-line action icons + hovertext tooltip.
-   Icons are discoverable: subtle at rest, full strength on
-   row hover / focus-within / button hover+focus. No border
-   lines; 44px touch targets; no layout shift (fixed size). */
+   Transaction lists (Transactions view, Dashboard recent,
+   right-panel Transactions tab): icons are a vertical stack
+   in an unlabelled far-right gutter, hidden at rest, fading
+   in rapidly on the selected/focused/hovered row. The stack
+   sits in a tray that is an extension of the row background
+   (same state colour, radius, shadow, no border/seam),
+   absolutely positioned over the reserved gutter so reveal
+   causes no layout shift and obscures no text/numbers.
+   Other icon buttons (Rules/Import AI etc.) stay subtle at
+   rest, full strength on hover/focus. 44px touch targets. */
 .icon-btn{display:inline-flex;align-items:center;
  justify-content:center;width:44px;height:44px;min-width:44px;
  padding:0;border:0;border-radius:10px;background:transparent;
@@ -18,6 +25,75 @@ tr:focus-within .icon-btn,.mini-txn:focus-within .icon-btn,
 .icon-btn[data-action="delete"]:hover,
 .icon-btn[data-action="delete"]:focus-visible{color:var(--red,#e06c75)}
 .txn-actions{display:inline-flex;gap:2px;white-space:nowrap}
+/* --- Action tray: vertical stack, far right, fade-in --- */
+/* Reserved gutter: text/numbers never run under the tray. */
+#txn-table th.txn-actions-head,
+#txn-table td.txn-actions-cell{width:52px;min-width:52px;
+ max-width:52px;padding:0}
+#txn-table:not(.has-txn-actions) th.txn-actions-head,
+#txn-table:not(.has-txn-actions) td.txn-actions-cell{
+ width:0;min-width:0;max-width:0}
+#txn-table td.txn-actions-cell{position:relative;
+ overflow:visible}
+#txn-table .txn-actions,.mini-txn .txn-actions{
+ position:absolute;right:0;top:50%;z-index:5;
+ transform:translateY(-50%);
+ display:flex;flex-direction:column;gap:2px;
+ padding:4px;border-radius:12px;border:0;
+ background:var(--bg-hover);color:inherit;
+ box-shadow:var(--shadow-sm);
+ opacity:0;visibility:hidden;pointer-events:none;
+ transition:opacity .15s ease,visibility 0s linear .15s}
+/* First/last rows: tray grows inward, never clipped by the
+   scroll wrap or pushed past the table edge. */
+#txn-table tbody tr:first-child .txn-actions{
+ top:0;transform:none}
+#txn-table tbody tr:last-child .txn-actions{
+ top:auto;bottom:0;transform:none}
+.mini-txn:first-child .txn-actions{top:0;transform:none}
+.mini-txn:last-child .txn-actions{
+ top:auto;bottom:0;transform:none}
+/* Tray background = row state (shared selected/highlighted
+   vars), so it reads as the row extending to hold the stack. */
+#txn-table tbody tr.selected .txn-actions,
+.mini-txn.selected .txn-actions{
+ background:var(--selected-bg);color:var(--selected-fg)}
+#txn-table tbody tr.cursor .txn-actions,
+#txn-table tbody tr.selected.cursor .txn-actions,
+.mini-txn:focus-within .txn-actions,
+.mini-txn.selected:focus-within .txn-actions,
+.mini-txn.tray-open .txn-actions{
+ background:var(--highlighted-bg);
+ color:var(--highlighted-fg)}
+/* Touch/click-selected row takes the highlighted state so
+   row and tray backgrounds match seamlessly. */
+#txn-table tbody tr.tray-open,.mini-txn.tray-open{
+ background:var(--highlighted-bg);
+ color:var(--highlighted-fg)}
+/* Reveal: keyboard cursor, hover, focus-within (tabbing to
+   an icon keeps it visible), touch/click selection
+   (.tray-open, txn-actions.js). Rapid fade, no reflow:
+   opacity/visibility only, tray is out of flow. */
+#txn-table tbody tr.cursor .txn-actions,
+#txn-table tbody tr:hover .txn-actions,
+#txn-table tbody tr:focus-within .txn-actions,
+#txn-table tbody tr.tray-open .txn-actions,
+.mini-txn:hover .txn-actions,
+.mini-txn:focus-within .txn-actions,
+.mini-txn.tray-open .txn-actions{
+ opacity:1;visibility:visible;pointer-events:auto;
+ transition:opacity .15s ease,visibility 0s}
+#txn-table .txn-actions .icon-btn,
+.mini-txn .txn-actions .icon-btn{
+ opacity:1;color:inherit}
+#txn-table .txn-actions .icon-btn:hover,
+.mini-txn .txn-actions .icon-btn:hover{
+ background:rgba(127,127,127,.28)}
+#txn-table .txn-actions .icon-btn:disabled,
+.mini-txn .txn-actions .icon-btn:disabled{opacity:.35}
+@media (prefers-reduced-motion:reduce){
+ #txn-table .txn-actions,.mini-txn .txn-actions{
+  transition:none}}
 /* Hovertext: one fixed tooltip (txn-actions.js positions it,
    clamped to the viewport; shown on hover AND keyboard focus). */
 #action-tip{position:fixed;z-index:200;pointer-events:none;
@@ -42,22 +118,31 @@ tr:focus-within .icon-btn,.mini-txn:focus-within .icon-btn,
 #delete-dialog button:focus-visible{outline:none;
  box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--blue)}
 #delete-dialog .btn-danger{background:var(--red,#c0392b);color:#fff}
-/* Right-panel Transactions rows: two-row layout so the three
-   44px icon targets never crowd the text in the narrow panel.
-   Row 1: description (wraps to 2 lines) + amount right.
-   Row 2: date + account chip left, icon row right-aligned.
-   Glyph 20px centred in a 44x44 target, 4px gaps, subtle at
-   rest (opacity .62), full on row hover/focus-within/button
-   hover+focus (rules above); no layout shift, no borders. */
-.mini-txn{display:grid;align-items:center;column-gap:.6em;
+/* Right-panel Transactions rows: identical tray treatment,
+   adapted to the narrow panel. Two-row mini-row
+   (description + amount, then date + account chip) with a
+   reserved 56px right gutter so the vertical icon stack
+   never obscures text/numbers and never overflows the
+   panel. Row states use the shared selected/highlighted
+   scheme; tray background matches (rules above). */
+.mini-txn{position:relative;display:grid;align-items:center;
+ column-gap:.6em;
  grid-template-columns:minmax(0,1fr) auto;
- grid-template-areas:"desc amount" "meta actions";
+ grid-template-areas:"desc amount" "meta meta";
  padding:6px 7px;border-radius:var(--radius);font-size:.92rem}
+.mini-txn.has-actions{padding-right:56px}
 .mini-txn:nth-child(even){background:rgba(127,127,127,.07)}
 .mini-txn:hover{background:var(--bg-hover)}
 .mini-txn:focus-visible{outline:none;box-shadow:var(--ring)}
-.mini-txn.selected{background:var(--bg-selected);
+.mini-txn.selected{background:var(--selected-bg);
+ color:var(--selected-fg);
  box-shadow:inset 3px 0 0 var(--blue)}
+.mini-txn:focus-within{background:var(--highlighted-bg);
+ color:var(--highlighted-fg)}
+.mini-txn.selected:focus-within{
+ background:var(--highlighted-bg);
+ color:var(--highlighted-fg);
+ box-shadow:var(--selected-ring),var(--shadow-sm)}
 .mini-desc{grid-area:desc;min-width:0;overflow-wrap:anywhere;
  display:-webkit-box;-webkit-line-clamp:2;
  -webkit-box-orient:vertical;overflow:hidden}
@@ -65,14 +150,20 @@ tr:focus-within .icon-btn,.mini-txn:focus-within .icon-btn,
  font-weight:600}
 .mini-meta{grid-area:meta;display:flex;align-items:center;
  gap:.5em;min-width:0;color:var(--fg-dim);font-size:.85em}
+.mini-txn.selected .mini-meta,
+.mini-txn:focus-within .mini-meta{color:inherit}
 .mini-date{flex:none;font-variant-numeric:tabular-nums}
 .mini-acct{min-width:0;overflow:hidden;text-overflow:ellipsis;
  white-space:nowrap;border-radius:999px;padding:.05em .55em;
  background:var(--acct-bg,transparent);
  color:var(--acct-fg,var(--fg-muted))}
-.mini-txn .txn-actions{grid-area:actions;display:inline-flex;
- gap:4px;justify-self:end;margin-left:0}
+.mini-txn .txn-actions{right:2px}
 .mini-txn .icon-btn{width:44px;height:44px;min-width:44px;
  min-height:44px;border-radius:12px}
-@media print{.mini-txn .txn-actions{display:none}
+/* Phone: transaction table fits the viewport (no sideways
+   scroll to reach the tray); postings wrap instead. */
+@media (max-width:720px){
+ .table-wrap #txn-table{min-width:0}}
+@media print{#txn-table .txn-actions,
+ .mini-txn .txn-actions{display:none}
  .mini-acct{background:transparent;color:inherit;padding:0}}

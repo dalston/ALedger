@@ -103,6 +103,55 @@ def test_tooltip_and_delete_dialog_contract():
     assert "Alt</kbd>+<kbd>⇧</kbd>+<kbd>Delete</kbd>" in help_html
 
 
+def test_action_tray_vertical_fade_no_actions_label():
+    views = (ROOT / "lib/aledger/web/views.py").read_text()
+    assert "<th>Actions</th>" not in views  # no label
+    assert 'class="txn-actions-head" data-no-resize="1"' in views
+    assert 'data-fixed-width="52"' in views
+    assert 'class="txn-actions-cell"' in views
+    assert "has-txn-actions" in views
+    css = _read("actions.css")
+    # Vertical stack, far right, hidden at rest, rapid fade.
+    assert "flex-direction:column" in css
+    assert "position:absolute;right:0" in css
+    assert "opacity:0;visibility:hidden;pointer-events:none" in css
+    assert "transition:opacity .15s ease" in css
+    assert "prefers-reduced-motion" in css
+    # Reveal triggers: cursor, hover, focus-within, touch.
+    for sel in ("tr.cursor .txn-actions",
+                "tr:hover .txn-actions",
+                "tr:focus-within .txn-actions",
+                "tr.tray-open .txn-actions",
+                ".mini-txn:hover .txn-actions",
+                ".mini-txn:focus-within .txn-actions",
+                ".mini-txn.tray-open .txn-actions"):
+        assert sel in css, sel
+    # Tray background = row state vars, no border/seam.
+    assert "background:var(--selected-bg)" in css
+    assert "background:var(--highlighted-bg)" in css
+    assert "border:0" in css
+    # Reserved gutter, no layout shift, phone fits viewport.
+    assert "width:52px;min-width:52px" in css
+    assert ".mini-txn.has-actions{padding-right:56px}" in css
+    assert ".table-wrap #txn-table{min-width:0}" in css
+    assert "tr:first-child .txn-actions" in css
+    assert "tr:last-child .txn-actions" in css
+    # Tray column is not draggable; other columns unaffected.
+    cols = _read("columns.js")
+    assert "th.dataset.noResize" in cols
+    assert "th.dataset.fixedWidth" in cols
+    # Touch/click reveal + Esc close in JS.
+    js = _read("txn-actions.js")
+    for marker in ("tray-open", "closeTrays",
+                   "#txn-table tbody tr, .mini-txn",
+                   '"Escape"'):
+        assert marker in js, marker
+    # Right-panel mini-rows: same tray, has-actions gutter,
+    # viewer gets neither icons nor gutter class.
+    assert "mini-txn has-actions" in mini_txn_rows([TXN], True)
+    assert "has-actions" not in mini_txn_rows([TXN], False)
+
+
 def test_ai_icons_everywhere_no_text_buttons():
     for name in ("import.js", "rules.js", "uncategorized.js"):
         js = _read(name)

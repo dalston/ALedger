@@ -72,6 +72,10 @@ STATIC_FILES = {
         "uncategorized.js", "text/javascript; charset=utf-8"),
     "/static/chart-links.css": (
         "chart-links.css", "text/css; charset=utf-8"),
+    "/static/right-panel.js": (
+        "right-panel.js", "text/javascript; charset=utf-8"),
+    "/static/widget-select.js": (
+        "widget-select.js", "text/javascript; charset=utf-8"),
     # Per-theme background art (themes.css --bg-image);
     # dark nebula scene has a portrait phone variant.
     "/static/bg-dark.svg": ("bg-dark.svg", "image/svg+xml"),

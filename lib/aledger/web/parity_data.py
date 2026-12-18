@@ -31,7 +31,8 @@ from .dashboard_data import build_dashboard_data
 from .date_range import (period_range, resolve_date_range,
                          shift_period as _shift)
 
-__all__ = ["build_page_data", "period_range", "PERIODS"]
+__all__ = ["build_page_data", "period_range", "PERIODS",
+           "txn_dict"]
 
 PERIODS = ("day", "week", "month", "quarter", "year", "all")
 PAGE_SIZE = 100  # original POC page size
@@ -68,6 +69,9 @@ def _txn_dict(index: int, txn) -> dict:
             "uncategorized": txn_is_uncategorized(txn),
             "categorize_account": (next(iter(counters))
                 if len(counters) == 1 else "")}
+
+txn_dict = _txn_dict  # panel indices scope
+
 
 def _top(txns, key_fn, limit=8, account_fn=None) -> list[dict]:
     """Top expense groups per commodity (USD first, then alpha).

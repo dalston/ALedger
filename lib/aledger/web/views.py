@@ -16,9 +16,9 @@ from .shell import esc, page_qs, render_page
 from .import_page import render_import_content
 from .rules_page import render_rules_content
 from ..services.filtering import is_uncategorized_account
-from .txn_actions import (destination_html, flow_fields_html,
-                          flow_of, txn_actions_html)
+from .txn_actions import (destination_html, flow_fields_html, flow_of, txn_actions_html)
 from .views_extra import calendar_view, transactions_view, workflows_view
+from .widget_scope import widget_html as _widget, widget_scopes
 
 __all__ = ["render_view", "VIEWS"]
 VIEWS = ("dashboards", "budget", "burndown", "transactions", "calendar", "workflows", "rules", "import")
@@ -89,10 +89,6 @@ def _search_bar(data, view):
  {'hidden' if not data.get('search_error') else ''}>{esc(data.get('search_error') or '')}</span></form>"""
 
 
-def _widget(title, body, wide=False):
-    return (f'<section class="widget{" wide" if wide else ""}"><div class="widget-head">'
-            f'<h3>{esc(title)}</h3><button type="button" data-widget-expand '
-            f'title="Expand">⛶</button></div>{body}</section>')
 
 
 def _txn_rows(data, txns, can_write):
@@ -177,31 +173,37 @@ def _dashboards(data, can_write):
         + "</span></div>"
         for acct, comms in sorted(data["balances"].items())
         if acct.startswith(("assets:", "liabilities:")))
+    scopes = widget_scopes(data)
     widgets = (
         _widget("Bank Account Balances",
                 balances or '<div class="empty">No balances '
-                'for the selected accounts</div>')
-        + _widget("Summary", f'<div class="cards">{cards}</div>', True)
+                'for the selected accounts</div>',
+                scope=scopes["balances"])
+        + _widget("Summary", f'<div class="cards">{cards}</div>', True, scopes["summary"])
         + _widget("Period Totals",
                   f'<p>Income <span class="amount-pos">'
                   f'{esc(s["income_month"])}</span> · Expenses '
                   f'<span class="amount-neg">'
                   f'{esc(s["expenses_month"])}</span> · Net '
-                  f'{esc(s["net_month"])}</p>')
+                  f'{esc(s["net_month"])}</p>',
+                  scope=scopes["period-totals"])
         + _widget("Monthly Spending",
                   svg_monthly_bars(data["monthly"], data) or
                   '<div class="empty">No monthly data for the '
-                  'current filters</div>', True)
+                  'current filters</div>', True,
+                  scopes["monthly-spending"])
         + _widget("Top Accounts", _bars(
             data, data["top_accounts"],
             "No expenses match the current filters"
             if _filtering(data)
-            else "No expenses in this period"))
+            else "No expenses in this period"),
+                  scope=scopes["top-accounts"])
         + _widget("Top Payees", _bars(
             data, data["top_payees"],
             "No expenses match the current filters"
             if _filtering(data)
-            else "No expenses in this period", kind="payee")))
+            else "No expenses in this period", kind="payee"),
+                  scope=scopes["top-payees"]))
     return f"""{_search_bar(data, 'dashboards')}
 <div class="dash-tabs"><button class="dash-tab active"
  type="button">Overview</button>
@@ -284,9 +286,7 @@ def _burndown(data, can_write):
 
 
 _RENDERERS = {"dashboards": _dashboards, "budget": _budget,
-              "burndown": _burndown, "transactions": lambda d, w:
-              transactions_view(d, w, _search_bar,
-                                _txn_table, _link),
+              "burndown": _burndown, "transactions": lambda d, w: transactions_view(d, w, _search_bar, _txn_table, _link),
               "calendar": lambda d, w: calendar_view(d, w, _search_bar),
               "workflows": lambda d, w: workflows_view(d, w, _search_bar), "rules": lambda d, w: render_rules_content(w),
               "import": render_import_content}

@@ -1,0 +1,78 @@
+/* Transaction chart panel (web.txn_chart_panel +
+   static/txn-chart.js). Theme vars only, no borders:
+   separation by background + shadow, hover/focus by
+   background/ring, so nothing shifts layout. */
+#txn-chart-toggle,.txn-chart-toggle,#txn-chart-kind{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:44px;height:44px;min-width:44px;padding:0;
+  border-radius:var(--radius);background:var(--bg-raised);
+  color:var(--fg);box-shadow:var(--shadow-sm);cursor:pointer;
+  vertical-align:middle}
+#txn-chart-toggle svg,#txn-chart-kind svg{
+  width:20px;height:20px;pointer-events:none}
+#txn-chart-toggle:hover,#txn-chart-kind:hover{
+  background:var(--bg-hover);box-shadow:var(--shadow)}
+#txn-chart-toggle[aria-expanded="true"]{
+  background:var(--bg-selected);color:var(--fg)}
+#txn-chart-toggle:focus-visible,#txn-chart-kind:focus-visible{
+  outline:none;box-shadow:var(--ring)}
+/* Inside the Transactions .toolbar (flex, wrap) the panel
+   takes its own full-width row under the toolbar controls. */
+#txn-chart-panel{flex:1 1 100%;order:99;min-width:0;
+  background:var(--bg-surface);border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-sm);padding:12px 14px;margin:2px 0 4px}
+#txn-chart-panel[hidden],#txn-chart-commodity[hidden]{
+  display:none}
+.txn-chart-controls{display:flex;gap:8px;align-items:center;
+  flex-wrap:wrap}
+.txn-chart-by-label{display:inline-flex;gap:6px;
+  align-items:center;color:var(--fg-muted);font-weight:600}
+#txn-chart-by,#txn-chart-commodity{min-height:44px;
+  background:var(--bg-raised);color:var(--fg);
+  border-radius:var(--radius);box-shadow:var(--shadow-sm);
+  padding:5px 9px}
+#txn-chart-scope{color:var(--fg-muted);margin:8px 0 4px}
+#txn-chart-body{min-width:0;overflow-x:auto}
+.txn-chart-svg{display:block;width:100%;height:auto;
+  max-width:100%}
+.txn-chart-svg text{fill:var(--fg);font-size:13px;
+  font-family:var(--font-sans)}
+.txn-chart-svg .txn-chart-value{fill:var(--fg-muted)}
+.txn-chart-pie{width:min(360px,100%);margin:0 auto}
+.txn-chart-bar,.txn-chart-slice{transition:opacity var(--transition)}
+#txn-chart-body a.txn-chart-link{cursor:pointer}
+#txn-chart-body a.txn-chart-link:hover .txn-chart-bar,
+#txn-chart-body a.txn-chart-link:focus-visible .txn-chart-bar,
+#txn-chart-body a.txn-chart-link:hover .txn-chart-slice,
+#txn-chart-body a.txn-chart-link:focus-visible .txn-chart-slice{
+  stroke:var(--fg);stroke-width:2}
+#txn-chart-body a.txn-chart-link:focus-visible{outline:none}
+#txn-chart-body a.chart-selected .txn-chart-bar,
+#txn-chart-body a.chart-selected .txn-chart-slice{
+  stroke:var(--yellow);stroke-width:3}
+.txn-chart-empty{color:var(--fg-muted);margin:10px 0}
+#txn-chart-legend{display:flex;flex-wrap:wrap;gap:6px 16px;
+  margin-top:8px}
+.txn-chart-legend-item{display:inline-flex;gap:7px;
+  align-items:center;color:var(--fg);text-decoration:none;
+  border-radius:var(--radius);padding:3px 6px;min-height:32px}
+.txn-chart-legend-item:hover,
+.txn-chart-legend-item:focus-visible{
+  background:var(--bg-hover);text-decoration:underline;
+  text-underline-offset:2px;box-shadow:var(--shadow-sm)}
+.txn-chart-legend-item.chart-selected{
+  background:var(--bg-selected);
+  box-shadow:inset 0 0 0 2px var(--blue)}
+.txn-chart-swatch{flex:none;width:13px;height:13px;
+  border-radius:4px;box-shadow:var(--shadow-sm)}
+@media (max-width:640px){
+  #txn-chart-panel{padding:10px}
+  .txn-chart-controls{gap:6px}
+  .txn-chart-by-label{flex:1 1 auto;min-width:0}
+  #txn-chart-by{flex:1 1 auto;min-width:0}
+  #txn-chart-commodity{flex:1 1 100%}
+  .txn-chart-svg text{font-size:12px}
+  #txn-chart-legend{flex-direction:column;gap:2px}
+  .txn-chart-legend-item{min-height:44px}
+}
+@media print{#txn-chart-toggle,#txn-chart-panel{display:none}}

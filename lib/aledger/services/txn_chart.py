@@ -173,18 +173,33 @@ def aggregate(txns, categorize: str = "account",
         else:  # date
             key, label = _date_bucket(dates[i], granularity)
             add(key, label, "", txn_total, i)
+    def _bucket_end(key):
+        if categorize != "date":
+            return None
+        if granularity == "day":
+            return key
+        if granularity == "week":
+            return key + timedelta(days=6)
+        nxt = (date(key.year + 1, 1, 1) if key.month == 12
+               else date(key.year, key.month + 1, 1))
+        return nxt - timedelta(days=1)
+
     ordered = sorted(groups.items(),
                      key=lambda kv: kv[0] if categorize == "date"
                      else (-kv[1]["value"], kv[1]["label"]))
     rows = []
-    for _, row in ordered:
+    for key, row in ordered:
         share = float(row["value"] / total) if total else 0.0
         money = Money(row["value"], chosen)
         rows.append({"label": row["label"], "account": row["account"],
                      "value": str(money.amount),
                      "display": str(money),
                      "count": len(row["txns"]),
-                     "pct": share * 100, "share": share})
+                     "pct": share * 100, "share": share,
+                     "begin": (key.isoformat()
+                               if categorize == "date" else ""),
+                     "end": (_bucket_end(key).isoformat()
+                             if categorize == "date" else "")})
     total_money = Money(total, chosen)
     return {"categorize": categorize, "commodity": chosen,
             "commodities": commodities,

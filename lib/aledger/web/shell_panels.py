@@ -83,6 +83,15 @@ together in Transactions; Esc cancels</span></div>
 <span>Focus right-hand panel (Details / Statistics /
 Transactions / Agent, or the Settings sub-tab when the gear
 has put the panel in Settings mode)</span></div>
+<div class="help-row"><span class="help-key"><kbd>C</kbd></span>
+<span>Transactions: show/hide the chart of the filtered (or
+checkbox-selected) transactions; the Chart tab in the right-hand
+panel shows the same chart. Its scope line names the exact set</span></div>
+<div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>C</kbd> /
+<kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>T</kbd></span>
+<span>Send the right-panel Chart / Transactions tab to the main
+panel in full (Back returns); <kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>F</kbd>
+full-screens the active Chart/Transactions tab, Esc exits</span></div>
 <div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>,</kbd></span>
 <span>Toggle Settings mode (gear right of the font −/+):
 right panel shows only Settings — Appearance (theme,

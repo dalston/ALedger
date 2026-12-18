@@ -39,7 +39,8 @@ def test_gear_immediately_right_of_font_buttons():
 def test_settings_not_a_normal_tab_but_a_panel_mode():
     normal = DETAIL.split('id="detail-settings"')[0]
     tabs = re.findall(r'data-detail-tab="([^"]+)"', normal)
-    assert tabs == ["details", "stats", "chart-txns", "agent"]
+    assert tabs == ["details", "stats", "chart",
+                    "chart-txns", "agent"]
     assert 'data-detail-panel="settings"' not in DETAIL
     assert 'id="detail-normal"' in DETAIL
     assert 'data-panel-mode="normal"' in DETAIL

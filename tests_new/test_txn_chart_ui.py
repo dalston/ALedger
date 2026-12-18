@@ -18,6 +18,8 @@ from aledger.web.txn_chart_panel import chart_panel_html
 STATIC = (Path(__file__).parent.parent / "lib" / "aledger" /
           "web" / "static")
 JS = (STATIC / "txn-chart.js").read_text()
+CORE = (STATIC / "txn-chart-core.js").read_text()
+SEND = (STATIC / "panel-send.js").read_text()
 CSS = (STATIC / "txn-chart.css").read_text()
 
 CHART = {
@@ -55,7 +57,8 @@ def test_markup_contract():
     assert 'aria-expanded="false"' in html
     assert 'aria-controls="txn-chart-panel"' in html
     assert 'data-tip="Show transaction chart (C)"' in html
-    assert ('<section id="txn-chart-panel" hidden '
+    assert ('<section id="txn-chart-panel" '
+            'class="txn-chart-panel" hidden '
             'aria-label="Transaction chart"') in html
     # Categorize select: exact options, initial selected.
     by = re.search(r'<select id="txn-chart-by"[^>]*>(.*?)</select>',
@@ -82,8 +85,14 @@ def test_markup_contract():
                      r' hidden>', single)
     for fragment in ('id="txn-chart-body"',
                      'id="txn-chart-legend"',
-                     '<p id="txn-chart-scope" role="status" '
-                     'aria-live="polite">Filtered 3</p>'):
+                     'id="txn-chart-scope"',
+                     # Scope line names the exact set: count +
+                     # range + accounts + search + uncat.
+                     'Filtered 3 transactions · '
+                     '2026-01-01 – 2026-03-31 · accounts: '
+                     'expenses:food, expenses:housing · '
+                     'search: &quot;rent&quot; · '
+                     'uncategorized only</p>'):
         assert fragment in html
     # Drill-down range attrs come from the computed range.
     assert 'data-begin="2026-01-01"' in html
@@ -131,13 +140,19 @@ def test_initial_json_embedded_and_escaped():
     assert "<script>alert" not in html
     payload = re.search(
         r'<script type="application/json" '
-        r'id="txn-chart-data">(.*?)</script>', html).group(1)
-    assert json.loads(payload) == chart
+        r'class="txn-chart-data" id="txn-chart-data">'
+        r'(.*?)</script>', html).group(1)
+    loaded = json.loads(payload)
+    assert loaded["rows"] == chart["rows"]
+    assert loaded["scope"]["count"] == 3
+    assert loaded["scope"]["search"] == "rent"
     # Missing/odd initial data degrades to an empty chart.
     empty = _panel({"organization": "o", "period": "month"})
-    assert json.loads(re.search(
+    loaded = json.loads(re.search(
         r'id="txn-chart-data">(.*?)</script>',
-        empty).group(1)) == {}
+        empty).group(1))
+    assert loaded["scope"]["count"] is None
+    assert "rows" not in loaded
     assert '<option value="account" selected>' in empty
 
 
@@ -157,31 +172,38 @@ def test_js_contract():
     assert 'searchParams.set("commodity", commSel.value)' in JS
     assert 'document.querySelectorAll(".txn-select:checked")' in JS
     assert 'searchParams.set("indices", indices.join(","))' in JS
-    assert '"Selected "' in JS and '"Filtered "' in JS
+    assert '"Selected "' in CORE and '"Filtered "' in CORE
+    # Envelope unwrap: the flash-and-vanish regression.
+    assert "payload.chart" in CORE
+    assert "core.unwrapChart(data)" in JS
     # Auto-kind rule + toggle shows the other type.
-    assert 'categorize() !== "date"' in JS
-    assert "list.length >= 2" in JS
-    assert "list.length <= 7" in JS
-    assert "panel.clientWidth >= 560" in JS
+    assert 'categorize !== "date"' in CORE
+    assert "list.length >= 2" in CORE
+    assert "list.length <= 7" in CORE
+    assert "width >= 560" in CORE
     assert '"Switch to " + other + " chart"' in JS
     assert "ICONS[other]" in JS
     # Drill-down: account rows are chart links (accumulate),
     # others search; date buckets use row begin/end.
-    assert '"chart-link txn-chart-link"' in JS
-    assert 'setAttribute("data-account", row.account)' in JS
+    assert '"chart-link txn-chart-link"' in CORE
+    assert 'setAttribute("data-account", row.account)' in CORE
     assert 'q.append("account", row.account)' in JS
     assert 'q.set("search",' in JS
     assert "row.begin" in JS and "row.end" in JS
     # Account colours with palette fallback; theme text.
-    assert "var(--acct-bg, " in JS
-    assert "var(--blue)" in JS
+    assert "var(--acct-bg, " in CORE
+    assert "var(--blue)" in CORE
     # Focusable, labelled shapes; graceful empty state.
-    assert 'setAttribute("tabindex", "0")' in JS
-    assert "ariaFor(row, totalAbs)" in JS
-    assert "No transactions to chart." in JS
+    assert 'setAttribute("tabindex", "0")' in CORE
+    assert "ariaFor(row)" in CORE
+    assert "No transactions to chart for this set." in CORE
     # Data text never becomes markup.
-    assert "textContent" in JS
-    assert ".innerHTML = ICONS" in JS  # static icons only
+    assert "textContent" in CORE
+    assert ".innerHTML = core.ICONS" in JS  # static icons only
+    # Search-swap survival + no-blank refresh.
+    assert "aledger:content" in JS
+    assert "setFilterSource" in JS
+    assert "stale response" in JS
 
 
 def test_css_contract():
@@ -192,6 +214,6 @@ def test_css_contract():
     assert "rgb(" not in CSS and "rgba(" not in CSS
     assert "fill:var(--fg)" in CSS
     assert "var(--bg-surface)" in CSS
-    assert "#txn-chart-panel[hidden]" in CSS
+    assert ".txn-chart-panel[hidden]" in CSS
     assert "flex:1 1 100%" in CSS  # own toolbar row
     assert "@media (max-width:640px)" in CSS  # phone layout

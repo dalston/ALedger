@@ -4,7 +4,7 @@ detail/footer/help/entry/toast) shared by every parity page.
 Appearance parity with legacy hl_web_templates: inverted status
 header with `hl` logo + Dashboards/Budget/Burn-down/Transactions/
 Calendar/Workflows nav (that order), time-period bar, Accounts
-sidebar tree, right detail pane (Details/Statistics/
+sidebar tree, right detail pane (Details/Statistics/Chart/
 Transactions/Agent; Settings is a gear-toggled panel mode),
 shortcut footer, help overlay, Quick Entry slide-over.
 All strings escaped; assets are local /static/* (no CDN).
@@ -22,11 +22,12 @@ from .shell_org import org_picker
 from .shell_panels import HELP_HTML, account_sidebar, entry_panel
 from .shell_settings import GEAR_HTML, settings_panel
 from .txn_actions import mini_txn_rows
+from .txn_chart_panel import chart_tab_html, panel_actions_html
 
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "destchart1"
+STATIC_VERSION = "chartpanel1"
 # NAV/nav_html live in web.nav (shared with Files + degraded).
 # Font-size +/- right of Read-Only; theme.js wires + persists.
 _FONT_CONTROLS = (
@@ -124,6 +125,8 @@ def _detail(data: dict, can_write: bool) -> str:
  type="button"><span class="tab-label">Details</span></button>
 <button class="detail-tab" data-detail-tab="stats"
  type="button"><span class="tab-label">Statistics</span></button>
+<button class="detail-tab" data-detail-tab="chart"
+ type="button"><span class="tab-label">Chart</span></button>
 <button class="detail-tab" data-detail-tab="chart-txns"
  type="button"><span class="tab-label">Transactions</span></button>
 <button class="detail-tab" data-detail-tab="agent"
@@ -159,8 +162,12 @@ Rename</button></form>
  {"disabled" if not can_write else ""}>Undo last entry</button>
 </div></div></section>
 <section data-detail-panel="stats" hidden>{stats}</section>
+<section data-detail-panel="chart" hidden>
+{chart_tab_html(data)}</section>
 <section data-detail-panel="chart-txns" hidden>
-<div class="detail-panel"><div class="detail-panel-header" id="panel-txns-head">Transactions</div><div class="detail-panel-body" id="panel-txns-body">
+<div class="detail-panel"><div class="detail-panel-header panel-txns-header"><span id="panel-txns-head">Transactions</span>{panel_actions_html("transactions")}</div>
+<p class="panel-txns-scope" id="panel-txns-scope" role="status">Showing {min(20, len(data['all_transactions']))} most recent matching transactions</p>
+<div class="detail-panel-body" id="panel-txns-body">
 {mini_txn_rows(data['all_transactions'][:20], can_write)}
 </div></div></section>
 <section data-detail-panel="agent" hidden>
@@ -212,7 +219,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <span><kbd>a</kbd> accounts</span>{'<span><kbd>u</kbd> uncategorized only</span>' if active == "transactions" else ""}<span>⇧/Ctrl-click chart bars, release to view</span>
 <span><kbd>Space</kbd> toggle selection</span>
 <span><kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>A</kbd> clear filters</span>
-<span><kbd>Alt</kbd>+<kbd>[</kbd>/<kbd>]</kbd>/<kbd>|</kbd> panels</span>
+<span><kbd>C</kbd> chart</span><span><kbd>Alt</kbd>+<kbd>[</kbd>/<kbd>]</kbd>/<kbd>|</kbd> panels</span>
 <span><kbd>Alt</kbd>+<kbd>,</kbd> settings</span>
 <span><kbd>E</kbd> edit · <kbd>T</kbd> tag · <kbd>Delete</kbd> delete (prompted)</span>
 <span><kbd>g</kbd><kbd>G</kbd> top/bottom</span>
@@ -237,5 +244,5 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/calendar.js?v={v}" defer></script><script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>
-<script src="/static/chart-links.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script><script src="/static/date-range.js?v={v}" defer></script><script src="/static/txn-edit.js?v={v}" defer></script><script src="/static/txn-chart.js?v={v}" defer></script>
+<script src="/static/chart-links.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script><script src="/static/date-range.js?v={v}" defer></script><script src="/static/txn-edit.js?v={v}" defer></script><script src="/static/txn-chart-core.js?v={v}" defer></script><script src="/static/txn-chart.js?v={v}" defer></script><script src="/static/panel-send.js?v={v}" defer></script>
 </body></html>"""

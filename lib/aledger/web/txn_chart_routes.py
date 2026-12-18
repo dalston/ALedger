@@ -50,5 +50,11 @@ def txn_chart(handler, parsed, user, organization) -> None:
     chart = aggregate(txns, categorize, commodity)
     chart["selected"] = selected
     chart["scope_count"] = len(txns)
+    # Scope line data: exactly which set this is (period +
+    # accounts + search + uncategorized, or the selected
+    # subset). Count = transactions in the set, even when
+    # some contribute no row in the chosen commodity.
+    from .txn_chart_panel import chart_scope
+    chart["scope"] = chart_scope(data, len(txns), selected)
     handler._json(200, {"organization": organization,
                         "chart": chart})

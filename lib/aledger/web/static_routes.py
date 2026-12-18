@@ -107,6 +107,14 @@ STATIC_FILES = {
         "date-range.css", "text/css; charset=utf-8"),
     "/static/date-range.js": (
         "date-range.js", "text/javascript; charset=utf-8"),
+    "/static/txn-edit.css": (
+        "txn-edit.css", "text/css; charset=utf-8"),
+    "/static/txn-edit.js": (
+        "txn-edit.js", "text/javascript; charset=utf-8"),
+    "/static/txn-chart.css": (
+        "txn-chart.css", "text/css; charset=utf-8"),
+    "/static/txn-chart.js": (
+        "txn-chart.js", "text/javascript; charset=utf-8"),
 }
 _cache: dict[str, tuple[bytes, str]] = {}
 

@@ -44,18 +44,27 @@ def _txn_dict(index: int, txn) -> dict:
             "amount": str(eff.amount) if eff else None,
             "commodity": eff.commodity if eff else None,
             "display": str(eff) if eff else ""})
+    from ..services.txn_flow import flow_dict
+    flow = flow_dict(txn)
     counter = next((p for p in postings if not p["account"]
         .startswith(("assets:", "liabilities:"))), None)
     # Inline account-assignment target: single non-bank counter
     # (tui.queue.counter_account's rule); "" for splits.
     counters = {p.account for p in txn.postings
                 if not p.account.startswith("assets:bank:")}
+    dest_amt = next((d["amount"] for d in flow["destinations"]
+                     if d["account"] == flow["destination"]), "")
     return {"index": index + 1, "date": txn.date.isoformat(),
             "description": txn.description,
+            "status": getattr(txn, "status", "") or "",
+            "comment": ", ".join(
+                x.strip() for x in (txn.comment or "").split(",")
+                if x.strip() and not x.strip().startswith("tag:")),
             "tags": comment_tags(txn.comment),
-            "postings": postings,
-            "account": counter["account"] if counter else "",
-            "amount": counter["display"] if counter else "",
+            "postings": postings, "flow": flow,
+            "account": flow["destination"],
+            "amount": flow["amount"],
+            "amount_value": dest_amt,
             "uncategorized": txn_is_uncategorized(txn),
             "categorize_account": (next(iter(counters))
                 if len(counters) == 1 else "")}
@@ -222,6 +231,11 @@ def build_page_data(organization: str, qs: dict) -> dict:
          and search_matches(t, search)
          and (not uncat_only or txn_is_uncategorized(t))],
         key=lambda it: (it[1].date, it[0]), reverse=True)[:50]
+    from ..services.txn_chart import aggregate, default_categorize
+    chart_pairs = [(i + 1, t) for i, t in visible]
+    data["chart_pairs"] = chart_pairs
+    data["txn_chart"] = aggregate(
+        period_txns, default_categorize(period_txns))
     data.update({
         "period": period, "offset": offset,
         "begin": begin.isoformat() if begin else "",

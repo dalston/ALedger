@@ -33,11 +33,15 @@ def _totals_html(day) -> str:
 
 
 def _cell_txn(t) -> str:
-    account = t.get("account") or ""
+    flow = t.get("flow") or {}
+    account = flow.get("destination") or t.get("account") or ""
+    label = flow.get("destination_label") or account
+    tip = flow.get("from_tip") or ""
     return (f'<span class="cal-txn">'
-            f'<span class="cal-txn-desc" '
+            f'<span class="cal-txn-desc dest-only" tabindex="0" '
             f'data-account="{esc(account)}" '
-            f'title="{esc(account)}">'
+            f'data-tip="{esc(tip)}" '
+            f'title="{esc(label + (" — " + tip if tip else ""))}">'
             f'{esc(t["description"])}</span>'
             f'<span class="num cal-txn-amt">'
             f'{esc(t.get("amount") or "")}</span></span>')

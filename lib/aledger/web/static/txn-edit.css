@@ -1,0 +1,33 @@
+/* Destination-only Account column + inline row editing.
+   Read-Only: destination account + amount, From in the
+   hover/focus tip. Editing: From/To fields stacked in the
+   same column. Inline edit box expands the row in place;
+   neighbours are never obscured (normal flow). */
+.dest-only{cursor:help;border-radius:8px}
+.dest-only:focus-visible{outline:none;box-shadow:var(--ring)}
+.flow-edit{display:none}
+body.editing .dest-only{display:none}
+body.editing .flow-edit{display:grid;gap:.35em;min-width:11em}
+.flow-edit label{display:grid;grid-template-columns:2.6em 1fr;
+ align-items:center;gap:.4em;font-size:.85em;color:var(--fg-dim)}
+.flow-edit input{min-width:0;min-height:44px}
+.flow-split-note{font-size:.82em;color:var(--fg-dim)}
+.mini-txn .flow-edit{grid-area:meta;margin-top:.35em}
+tr.inline-editing,.mini-txn.inline-editing{
+ background:var(--highlighted-bg);color:var(--highlighted-fg)}
+.inline-edit-box{display:grid;gap:.5em;
+ grid-template-columns:repeat(auto-fit,minmax(10em,1fr));
+ padding:.6em}
+.inline-field{display:grid;gap:.2em;font-size:.85em}
+.inline-field input{min-width:0;min-height:44px;width:100%}
+.inline-edit-error{grid-column:1/-1;margin:0;color:var(--red,#e06c75);
+ font-weight:600}
+.inline-edit-note{grid-column:1/-1;margin:0;font-size:.88em}
+.inline-edit-btns{grid-column:1/-1;display:flex;gap:.5em;
+ justify-content:flex-end}
+.inline-edit-btns .icon-btn{opacity:1;font-size:1.15rem;
+ background:var(--bg-raised)}
+@media (max-width:720px){
+ .inline-edit-box{grid-template-columns:1fr 1fr}
+ body.editing .flow-edit{min-width:8.5em}}
+@media print{.flow-edit{display:none!important}}

@@ -53,9 +53,11 @@ def _first(data: dict, *keys):
 
 
 def _accounts(data: dict) -> list:
+    # NB: data["accounts"] is every account in the journal,
+    # never a filter — only explicit filter keys count.
     accounts = data.get("account_filters")
     if not accounts:
-        accounts = data.get("accounts") or data.get("account")
+        accounts = data.get("account")
     if not accounts and data.get("account_filter"):
         accounts = [data["account_filter"]]
     if isinstance(accounts, str):

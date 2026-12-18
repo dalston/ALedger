@@ -80,12 +80,21 @@ def _counter(postings):
 def _txn_dict(index: int, txn) -> dict:
     counter = _counter(txn.postings)
     eff = counter.effective() if counter else None
+    from .txn_flow import flow_dict
+    flow = flow_dict(txn)
     return {
         "index": index + 1, "date": txn.date.isoformat(),
         "description": txn.description,
-        "tags": comment_tags(txn.comment),
-        "account": counter.account if counter else "",
-        "amount": str(eff) if eff else "",
+        "status": getattr(txn, "status", "") or "",
+        "comment": ", ".join(
+            x.strip() for x in (txn.comment or "").split(",")
+            if x.strip() and not x.strip().startswith("tag:")),
+        "tags": comment_tags(txn.comment), "flow": flow,
+        "account": flow["destination"],
+        "amount": flow["amount"],
+        "amount_value": next(
+            (d["amount"] for d in flow["destinations"]
+             if d["account"] == flow["destination"]), ""),
         # Absolute counter amount, the cell sort key (string so
         # the dict stays JSON-shaped; Decimal-exact).
         "sort_abs": str(abs(eff.amount)) if eff else "0",

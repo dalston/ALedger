@@ -26,7 +26,7 @@ from .txn_actions import mini_txn_rows
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "tray1"
+STATIC_VERSION = "destchart1"
 # NAV/nav_html live in web.nav (shared with Files + degraded).
 # Font-size +/- right of Read-Only; theme.js wires + persists.
 _FONT_CONTROLS = (
@@ -192,7 +192,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <link rel="stylesheet" href="/static/actions.css?v={v}"><link rel="stylesheet" href="/static/calendar.css?v={v}">
 <link rel="stylesheet" href="/static/settings.css?v={v}">
 <link rel="stylesheet" href="/static/org-picker.css?v={v}">
-<link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}"><link rel="stylesheet" href="/static/journal.css?v={v}"><link rel="stylesheet" href="/static/account-colors.css?v={v}"><link rel="stylesheet" href="/static/columns.css?v={v}"><link rel="stylesheet" href="/static/date-range.css?v={v}">
+<link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}"><link rel="stylesheet" href="/static/journal.css?v={v}"><link rel="stylesheet" href="/static/account-colors.css?v={v}"><link rel="stylesheet" href="/static/columns.css?v={v}"><link rel="stylesheet" href="/static/date-range.css?v={v}"><link rel="stylesheet" href="/static/txn-edit.css?v={v}"><link rel="stylesheet" href="/static/txn-chart.css?v={v}">
 <script src="/static/theme.js?v={v}"></script></head>
 <body data-view="{esc(active)}"
  data-organization="{esc(data['organization'])}"
@@ -237,5 +237,5 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/calendar.js?v={v}" defer></script><script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>
-<script src="/static/chart-links.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script><script src="/static/date-range.js?v={v}" defer></script>
+<script src="/static/chart-links.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script><script src="/static/date-range.js?v={v}" defer></script><script src="/static/txn-edit.js?v={v}" defer></script><script src="/static/txn-chart.js?v={v}" defer></script>
 </body></html>"""

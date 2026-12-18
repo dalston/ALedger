@@ -102,7 +102,17 @@ and its shortcut (Edit ✎ · Tag · Delete · AI Suggestion ✦)</span></div>
 <div class="help-row"><span class="help-key"><kbd>E</kbd> /
 <kbd>T</kbd> / <kbd>I</kbd></span>
 <span>Edit / Tag / AI Suggestion for the highlighted
-transaction (edit mode; I where an AI action exists)</span></div>
+transaction (edit mode; I where an AI action exists).
+Edit is inline in the row — every field, Enter saves,
+Esc reverts, no dialog. Account column shows the
+destination account only; hover/focus shows From;
+Editing mode shows From + To fields</span></div>
+<div class="help-row"><span class="help-key"><kbd>C</kbd></span>
+<span>Transactions: toggle Chart of the current filtered
+set (selected subset when rows are selected). Categorize
+dropdown: Account / Date / Description / Tag / Status /
+Amount; pie/bar icon switches chart type; click a slice
+or bar to drill in</span></div>
 <div class="help-row"><span class="help-key"><kbd>Delete</kbd></span>
 <span>Delete highlighted transaction — always prompted,
 Cancel is the safe default, Esc cancels</span></div>

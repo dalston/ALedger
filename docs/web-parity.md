@@ -62,12 +62,12 @@ clearly marked “Not yet migrated”, never silently omitted).
 | Sort by column | 🟡 | `?sort=date\|description`; header click-sort ⬜ |
 | Search + account filter + filter pills + reset | ✅ | Server-side, in URL (deep-linkable) |
 | Row select, multi-select, bulk edit panel | ✅ | Checkboxes + Bulk Edit in detail pane |
-| Transaction detail panel (read-only + editable) | 🟡 | Details tab ✅; inline field editing via Edit prompts 🟡 |
-| Inline edit in table, account autocomplete | 🟡 | Edit/tag/delete buttons; datalist autocomplete in Quick Entry + rename; table inline edit ⬜ |
+| Transaction detail panel (read-only + editable) | ✅ | Details tab; Edit is inline in the row (all fields, Enter/Esc, no dialog) |
+| Inline edit in table, account autocomplete | ✅ | Destination-only Account column (From in hover/focus tip; Editing shows From+To fields); inline row edit; datalist autocomplete |
 | Recategorize / batch update | ✅ | Preview (dry-run) + explicit confirm |
 | Account rename from sidebar | 🟡 | Rename Account panel in detail pane (journal + rules rewritten) |
 | Tags | ✅ | Shown as pills; add/remove via Tag button |
-| Chart dropdown: bar/pie/line/scatter/heatmap (`cb/cp/cl/cs/ch`) | 🟡 | Bar (Top Accounts) ✅; pie/line/scatter/heatmap ⬜ marked |
+| Transaction Chart (C) | ✅ | Current filtered set (selected subset when selected); categorize Account/Date/Description/Tag/Status/Amount; auto pie (2–7, wide) else bar, icon toggles; slice/bar drill-down; per-commodity |
 | Chart click → Transactions drill-down | ✅ | Account/chart links + Shift/Ctrl accumulate-then-release (below); selection-detail pane ⬜ |
 | Calendar grid, per-day totals, Prev/Today/Next, day select | ✅ | `/calendar`; Sat/Sun columns only when weekend transactions exist; cells list day transactions by absolute amount with `… +N more`; min 4 rows, fills panel to 67.5rem cap; day/week/<8-day range = side-by-side day columns; day select → right-panel Transactions tab |
 | Calendar forecast overlay | ⬜ | Disabled button, marked |

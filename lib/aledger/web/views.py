@@ -16,7 +16,8 @@ from .shell import esc, page_qs, render_page
 from .import_page import render_import_content
 from .rules_page import render_rules_content
 from ..services.filtering import is_uncategorized_account
-from .txn_actions import txn_actions_html
+from .txn_actions import (destination_html, flow_fields_html,
+                          flow_of, txn_actions_html)
 from .views_extra import calendar_view, transactions_view, workflows_view
 
 __all__ = ["render_view", "VIEWS"]
@@ -97,28 +98,28 @@ def _widget(title, body, wide=False):
 def _txn_rows(data, txns, can_write):
     rows = []
     for t in txns:
-        def posting_html(p, t=t):
-            acct = p["account"]
-            # Uncategorized single-counter rows (writer only):
-            # category is a button at rest; uncategorized.js
-            # swaps in the inline editor (edit mode required).
-            if can_write and t.get("categorize_account") == acct \
-                    and is_uncategorized_account(acct):
-                name = (
-                    f'<button type="button" class="uncat-cat-btn" '
-                    f'data-index="{t["index"]}" '
-                    f'data-account="{esc(acct)}" '
-                    f'title="Assign account: click or Enter (edit mode)" '
-                    f'aria-label="Assign account for {esc(acct)}">'
-                    f'{esc(acct)}</button>'
-                    + account_link(data, acct, label="↗",
-                                    cls="account-link uncat-link"))
-            else:
-                name = account_link(data, acct)
-            return (f'{name} <span class="num">'
-                    f'{esc(p["display"])}</span>')
-        postings = "<br>".join(posting_html(p)
-                               for p in t["postings"])
+        # Destination account only; From rides the hover/
+        # focus tip. Editing mode reveals From/To fields
+        # stacked in this column (flow_fields_html).
+        flow = flow_of(t)
+        dest = flow.get("destination") or ""
+        if can_write and t.get("categorize_account") == dest \
+                and is_uncategorized_account(dest):
+            name = (
+                f'<button type="button" class="uncat-cat-btn" '
+                f'data-index="{t["index"]}" '
+                f'data-account="{esc(dest)}" '
+                f'title="Assign account: click or Enter (edit mode)" '
+                f'aria-label="Assign account for {esc(dest)}">'
+                f'{esc(dest)}</button>'
+                + account_link(data, dest, label="↗",
+                                cls="account-link uncat-link"))
+        elif dest:
+            name = account_link(data, dest)
+        else:
+            name = ""
+        postings = (destination_html(t, name)
+                    + flow_fields_html(t, can_write))
         tags = "".join(f'<span class="tag">{esc(x)}</span>' for x in t["tags"])
         # Icon actions (hovertext = action + shortcut);
         # viewer sees none, Read-Only disables (app.js).
@@ -138,7 +139,6 @@ def _txn_rows(data, txns, can_write):
             f'<td class="txn-actions-cell">{actions}</td></tr>')
     return "".join(rows)
 
-
 def _txn_table(data, txns, can_write, empty_html=None):
     if not txns:
         if empty_html: return empty_html
@@ -153,7 +153,7 @@ def _txn_table(data, txns, can_write, empty_html=None):
             'data-fixed-width="52" aria-hidden="true"></th>')
     return (f'<div class="table-wrap"><table id="txn-table" '
             f'class="txn-table{cls}"><thead><tr><th></th>'
-            '<th>Date</th><th>Description</th><th>Postings</th>'
+            '<th>Date</th><th>Description</th><th>Account</th>'
             + head + '</tr></thead><tbody>'
             + _txn_rows(data, txns, can_write)
             + "</tbody></table></div>")

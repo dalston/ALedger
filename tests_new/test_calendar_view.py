@@ -244,7 +244,8 @@ def test_mini_rows_chip_and_viewer_gating():
            "description": "RENT", "account": "expenses:housing",
            "amount": "$900.00"}
     html = mini_txn_rows([txn], True)
-    assert 'class="mini-acct" data-account="expenses:housing"' \
+    assert 'class="mini-acct dest-only"' in html
+    assert 'data-account="expenses:housing"' \
         in html
     assert 'class="mini-desc">RENT<' in html
     assert 'data-tip="Edit transaction (E)"' in html

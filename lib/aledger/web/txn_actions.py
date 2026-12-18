@@ -14,7 +14,90 @@ from __future__ import annotations
 from .html import esc
 
 __all__ = ["ACTIONS", "icon_svg", "icon_button",
-           "txn_actions_html", "mini_txn_rows"]
+           "txn_actions_html", "mini_txn_rows", "flow_of",
+           "destination_html", "flow_fields_html"]
+
+
+def flow_of(t: dict) -> dict:
+    """Destination/from flow for a txn dict (services.txn_flow
+    canonical; dicts built before it existed derive here)."""
+    if t.get("flow"):
+        return t["flow"]
+    try:
+        from ..services.txn_flow import flow_from_posting_dicts
+        flow = flow_from_posting_dicts(t.get("postings") or [])
+        if not flow["destination"] and t.get("account"):
+            # Legacy dicts with only a counter account/amount.
+            flow.update(destination=t["account"],
+                        destination_label=t["account"],
+                        amount=t.get("amount") or "")
+        return flow
+    except Exception:
+        acct = t.get("account") or ""
+        return {"destinations": [], "sources": [],
+                "destination": acct,
+                "destination_label": acct,
+                "from_account": "", "from_label": "",
+                "split": False, "simple": True,
+                "amount": t.get("amount") or "",
+                "from_tip": "", "dest_tip": ""}
+
+
+def flow_fields_html(t: dict, can_write: bool) -> str:
+    """Editing-mode From/To fields stacked in the Account
+    column (hidden until body.editing; txn-edit.js commits
+    on Enter/blur, Esc reverts). Splits are read-only here —
+    their postings are edited in Files."""
+    if not can_write:
+        return ""
+    flow = flow_of(t)
+    dis = "" if flow.get("simple") else " disabled"
+    note = ("" if flow.get("simple") else
+            '<span class="flow-split-note">split — edit '
+            'postings in Files</span>')
+    return (
+        f'<span class="flow-edit" data-index="{t["index"]}">'
+        f'<label>From <input class="flow-from" '
+        f'list="entry-account-list" autocomplete="off" '
+        f'value="{esc(flow.get("from_account") or "")}"{dis} '
+        f'aria-label="From account"></label>'
+        f'<label>To <input class="flow-to" '
+        f'list="entry-account-list" autocomplete="off" '
+        f'value="{esc(flow.get("destination") or "")}"{dis} '
+        f'aria-label="To account"></label>{note}</span>')
+
+
+def amount_label(t: dict) -> str:
+    """Row amount: destination total; multi-commodity splits
+    show first commodity + " +…" (tip lists every posting;
+    never summed across commodities)."""
+    flow = flow_of(t)
+    amount = flow.get("amount") or t.get("amount") or ""
+    comms = {d.get("commodity") for d in flow.get("destinations") or []}
+    return amount + " +…" if len(comms) > 1 else amount
+
+
+def destination_html(t: dict, inner: str) -> str:
+    """Destination-only account cell content: destination
+    account (inner = link/button markup) + amount, hover/
+    focus tip naming the From account(s). Editing fields
+    ride alongside, revealed by body.editing (actions.css).
+    """
+    flow = flow_of(t)
+    tip = flow.get("from_tip") or ""
+    dest = flow.get("destination") or ""
+    label = flow.get("destination_label") or dest
+    shown = inner if label == dest else (
+        f'<span class="dest-label" data-account="{esc(dest)}">'
+        f'{esc(label)}</span>')
+    return (
+        f'<span class="dest-only" tabindex="0" '
+        f'data-account="{esc(dest)}" '
+        f'data-tip="{esc(tip)}" '
+        f'aria-label="{esc("To " + label + (". " + tip if tip else ""))}">'
+        f'{shown} <span class="num">'
+        f'{esc(amount_label(t))}'
+        f'</span></span>')
 
 # Inline SVG (stroke=currentColor, theme colours via CSS).
 _PATHS = {
@@ -64,11 +147,18 @@ def txn_actions_html(t: dict) -> str:
     on can_write (viewer sees no mutating icons at all);
     Read-Only mode disables them (app.js setEditMode)."""
     buttons = "".join(icon_button(*a) for a in ACTIONS)
+    flow = flow_of(t)
     return (f'<span class="txn-actions" data-index="{t["index"]}" '
             f'data-description="{esc(t["description"])}" '
-            f'data-account="{esc(t.get("account") or "")}" '
+            f'data-account="{esc(flow.get("destination") or "")}" '
+            f'data-from="{esc(flow.get("from_account") or "")}" '
+            f'data-simple="{"1" if flow.get("simple") else "0"}" '
+            f'data-status="{esc(t.get("status") or "")}" '
+            f'data-tags="{esc(",".join(t.get("tags") or []))}" '
+            f'data-comment="{esc(t.get("comment") or "")}" '
             f'data-date="{esc(t["date"])}" '
-            f'data-amount="{esc(t.get("amount") or "")}">'
+            f'data-amount="{esc(flow.get("amount") or t.get("amount") or "")}" '
+            f'data-amount-value="{esc(t.get("amount_value") or "")}">'
             f'{buttons}</span>')
 
 
@@ -88,21 +178,27 @@ def mini_txn_rows(txns, can_write: bool) -> str:
     rows = []
     for t in txns:
         actions = txn_actions_html(t) if can_write else ""
-        account = t.get("account") or ""
-        chip = (f'<span class="mini-acct" '
-                f'data-account="{esc(account)}">'
-                f'{esc(account)}</span>' if account else "")
+        flow = flow_of(t)
+        account = flow.get("destination") or ""
+        label = flow.get("destination_label") or account
+        tip = flow.get("from_tip") or ""
+        chip = (f'<span class="mini-acct dest-only" tabindex="0" '
+                f'data-account="{esc(account)}" '
+                f'data-tip="{esc(tip)}" '
+                f'aria-label="{esc("To " + label + (". " + tip if tip else ""))}">'
+                f'{esc(label)}</span>' if account else "")
         rows.append(
             f'<div class="mini-txn'
             f'{" has-actions" if can_write else ""}" tabindex="0" '
             f'data-index="{t["index"]}" '
             f'data-date="{esc(t["date"])}" '
             f'data-description="{esc(t["description"])}" '
-            f'data-amount="{esc(t.get("amount") or "")}">'
+            f'data-amount="{esc(amount_label(t))}">'
             f'<span class="mini-desc">{esc(t["description"])}</span>'
             f'<span class="num mini-amount">'
-            f'{esc(t.get("amount") or "")}</span>'
+            f'{esc(amount_label(t))}</span>'
             f'<span class="mini-meta">'
             f'<span class="mini-date">{esc(t["date"])}</span>'
-            f'{chip}</span>{actions}</div>')
+            f'{chip}</span>'
+            f'{flow_fields_html(t, can_write)}{actions}</div>')
     return "".join(rows)

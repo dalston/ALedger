@@ -228,6 +228,16 @@ def _categorize(handler, user, organization, data) -> None:
 
 def handle_parity_api(handler, parsed, org_from) -> bool:
     """True when this module owned the request."""
+    if parsed.path == "/api/transactions/chart" \
+            and handler.command == "GET":
+        auth = handler._auth()
+        if auth is None:
+            handler._json(401, {"error":
+                                "unauthorized: Bearer token required"})
+            return True
+        from .txn_chart_routes import txn_chart
+        txn_chart(handler, parsed, auth[0], auth[1])
+        return True
     if parsed.path == "/api/report" and handler.command == "GET":
         auth = handler._auth()
         if auth is None:

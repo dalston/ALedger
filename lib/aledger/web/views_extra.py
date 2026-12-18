@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from .calendar_view import calendar_view  # noqa: F401
 from .shell import esc
+from .txn_chart_panel import chart_panel_html
 
 __all__ = ["calendar_view", "workflows_view",
            "transactions_view"]
@@ -101,10 +102,7 @@ def transactions_view(data, can_write, search_bar, txn_table,
             if data.get("uncategorized_only") else "transactions")
     return f"""{search_bar(data, 'transactions')}
 <div class="toolbar"><h2>Transactions</h2>{import_btn}
-<details><summary>Chart ▾</summary>
-<p><kbd>cb</kbd> Bar Chart — Top Accounts on Dashboards. Chart bars link to Transactions; Shift/Ctrl-click several, release to view them together.</p>
-<p class="not-migrated">Not yet migrated: pie / line / scatter /
-heatmap quick charts.</p></details>
+{chart_panel_html(data)}
 <button id="recategorize-preview" type="button">
 Reassign accounts preview</button>
 <button id="recategorize-confirm" type="button" disabled>

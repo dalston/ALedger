@@ -10,9 +10,13 @@ viewer gets 403; archived orgs get 409):
 <n> is the 1-based journal index (`aledger entry list`).
 Organization: JSON body "organization", else ?organization= /
 X-Organization (deprecated household spellings via org_from).
-Body fields: description/account/from_account/date/tag (strings),
-amount (decimal string or int — JSON floats rejected, no float
-money), tags (list of strings), action "add"|"remove" (tags route).
+Body fields: description/account/from_account/date/tag/status/
+comment (strings; edit-only status is ""/"*"/"!", comment is the
+non-tag header comment), amount (decimal string or int — JSON
+floats rejected, no float money; edit may set "0.00"), tags
+(list of strings; on edit it replaces the tag set), action
+"add"|"remove" (tags route). Null means "leave unchanged" on
+edit, so status=""/tags=[]/comment="" clear theirs.
 Unknown fields are rejected. Errors carry a code + generic message,
 never descriptions/amounts/accounts from the journal or body.
 
@@ -42,12 +46,14 @@ _FIELDS = {
     "add": {"organization", "household", "description", "account",
             "amount", "date", "from_account", "tags"},
     "edit": {"organization", "household", "description", "account",
-             "amount", "date"},
+             "amount", "date", "from_account", "status", "tags",
+             "comment"},
     "delete": {"organization", "household"},
     "undo": {"organization", "household"},
     "tags": {"organization", "household", "tag", "action"},
 }
-_STR_FIELDS = ("description", "account", "from_account", "date", "tag")
+_STR_FIELDS = ("description", "account", "from_account", "date",
+               "tag", "status", "comment")
 
 
 def _route(method: str, path: str):
@@ -96,7 +102,9 @@ def _validate(action: str, data: dict) -> str | None:
                 return f"{field} is required"
     if action == "edit" and not any(
             data.get(f) is not None
-            for f in ("description", "account", "amount", "date")):
+            for f in ("description", "account", "amount", "date",
+                      "from_account", "status", "tags",
+                      "comment")):
         return "nothing to edit"
     if action == "tags":
         if not data.get("tag"):
@@ -121,7 +129,10 @@ def _dispatch(action: str, index, organization: str, data: dict):
         result = logic.edit_transaction(
             organization, index, description=data.get("description"),
             account=data.get("account"), amount=data.get("amount"),
-            date=data.get("date"))
+            date=data.get("date"),
+            from_account=data.get("from_account"),
+            status=data.get("status"), tags=data.get("tags"),
+            comment=data.get("comment"))
         return 200, {"entry": result["entry"],
                      "changed": result["changed"]}
     if action == "delete":

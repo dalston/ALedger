@@ -24,6 +24,7 @@ from ..core.errors import AledgerError
 from ..journal import JournalError, parse_file, parse_journal
 from ..org import is_archived
 from ..services.journal_store import load_journal
+from ..services.txn_flow import flow_dict
 from .journal_text import block_bounds, comment_tags
 from .undo import push_undo
 
@@ -64,7 +65,12 @@ def check_index(index, count: int) -> int:
 def entry_dict(index: int, txn) -> dict:
     return {"index": index, "date": txn.date.isoformat(),
             "description": txn.description,
+            "status": txn.status, "comment": txn.comment,
             "tags": comment_tags(txn.comment),
+            # Destination/from view (services.txn_flow sign rule);
+            # note edit's account/from_account are the counter/other
+            # posting pair, which is the reverse for income/refunds.
+            "flow": flow_dict(txn),
             "postings": [{"account": p.account,
                           "amount": str(p.money.amount)
                           if p.money else None,

@@ -12,6 +12,8 @@ Public API (lazy, import submodules directly in new code):
   import_files   org import/ listing/reading/archive/restore
   files          confined editor file access (tree/read/write)
   lint           shared lint engine + quickfix (editor/CLI)
+  txn_flow       destination/from sign rule for one transaction
+  txn_chart      chart aggregation over a filtered txn set
 Depends on: core, journal, rules, categorize, entry (tags only).
 Depended on by: cli, tui, web, mcp. Never imports an interface.
 Invariants: module target 120-250 lines, hard cap 300; Decimal
@@ -21,7 +23,8 @@ from __future__ import annotations
 
 __all__ = ["journal_store", "accounts", "filtering",
            "filtered_views", "classify", "recategorize",
-           "import_files", "files", "lint"]
+           "import_files", "files", "lint", "txn_flow",
+           "txn_chart"]
 
 
 def __getattr__(name: str):

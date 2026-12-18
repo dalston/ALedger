@@ -26,7 +26,9 @@ from ..services.journal_store import validate_account  # noqa: F401  (re-exporte
 
 __all__ = ["block_bounds", "split_header", "render_header",
            "comment_tags", "add_tag_to_comment",
-           "remove_tag_from_comment", "validate_description",
+           "remove_tag_from_comment", "replace_tags_in_comment",
+           "replace_comment_preserving_tags", "validate_comment",
+           "validate_status", "validate_description",
            "validate_tag", "parse_amount", "parse_entry_date",
            "counter_posting_index", "validate_account"]
 
@@ -110,6 +112,56 @@ def remove_tag_from_comment(comment: str,
     return ", ".join(kept), kept != parts
 
 
+def _is_tag_part(part: str) -> bool:
+    return part.startswith("tag:")
+
+
+def replace_tags_in_comment(comment: str, tags) -> str:
+    """Comment with its tag: parts replaced by `tags` (validated,
+    de-duplicated, order kept); other parts preserved, tags last.
+    An empty tag list clears all tags."""
+    if isinstance(tags, str) or not isinstance(tags, (list, tuple)):
+        raise AledgerError("bad-input",
+                           "tags must be a list of strings")
+    clean = list(dict.fromkeys(validate_tag(t) for t in tags))
+    parts = [p for p in _comment_parts(comment)
+             if not _is_tag_part(p)]
+    return ", ".join(parts + [f"tag:{t}" for t in clean])
+
+
+def validate_comment(comment) -> str:
+    """Free header comment text: one line, no ';' (it is written
+    after the header's ';'), and no `tag:` part (tags are edited
+    through the tags field, never smuggled in as comment text).
+    Commas are allowed. Returns the stripped text ('' clears)."""
+    if not isinstance(comment, str):
+        raise AledgerError("bad-input", "comment must be a string")
+    text = comment.strip()
+    if any(c in text for c in "\n\r;") or any(
+            _is_tag_part(p) for p in _comment_parts(text)):
+        raise AledgerError(
+            "bad-input",
+            "comment must be one line without ';' or 'tag:' parts")
+    return text
+
+
+def replace_comment_preserving_tags(comment: str, new_comment) -> str:
+    """Comment whose non-tag text is replaced by `new_comment`
+    ('' clears it); existing tag: parts survive verbatim, last."""
+    text = validate_comment(new_comment)
+    tag_parts = [p for p in _comment_parts(comment)
+                 if _is_tag_part(p)]
+    return ", ".join(([text] if text else []) + tag_parts)
+
+
+def validate_status(status) -> str:
+    """hledger header status: '' (uncleared), '*' or '!'."""
+    if status not in ("", "*", "!"):
+        raise AledgerError("bad-input",
+                           "status must be '', '*' or '!'")
+    return status
+
+
 def validate_description(description) -> str:
     """Single-line, no ';' (would start a comment / inject tags),
     no leading status marker. Returns the stripped description."""
@@ -133,11 +185,13 @@ def validate_tag(tag) -> str:
     return tag.strip()
 
 
-def parse_amount(value, commodity: str = "USD") -> Decimal:
+def parse_amount(value, commodity: str = "USD",
+                 allow_zero: bool = False) -> Decimal:
     """Decimal amount from str/int/Decimal. Floats are rejected
-    outright (no float money), as are zero, non-finite, exponent
-    notation and more decimal places than the commodity allows.
-    The message never echoes the value."""
+    outright (no float money), as are zero (unless allow_zero —
+    inline edits may set a $0.00 entry; adds may not), non-finite,
+    exponent notation and more decimal places than the commodity
+    allows. The message never echoes the value."""
     if isinstance(value, bool) or isinstance(value, float) \
             or value is None:
         raise AledgerError("bad-input",
@@ -158,7 +212,7 @@ def parse_amount(value, commodity: str = "USD") -> Decimal:
     else:
         raise AledgerError("bad-input",
                            "amount must be a decimal string")
-    if not amount.is_finite() or amount == 0:
+    if not amount.is_finite() or (amount == 0 and not allow_zero):
         raise AledgerError("bad-input", "amount must be non-zero")
     places = max(0, -amount.as_tuple().exponent)
     if places > EXPONENTS.get(commodity.upper(), 2):

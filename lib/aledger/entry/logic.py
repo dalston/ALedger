@@ -20,8 +20,10 @@ from ..core.money import Money
 from .journal_text import (add_tag_to_comment, counter_posting_index,
                            parse_amount, parse_entry_date,
                            remove_tag_from_comment, render_header,
-                           split_header, validate_account,
-                           validate_description, validate_tag)
+                           replace_comment_preserving_tags,
+                           replace_tags_in_comment, split_header,
+                           validate_account, validate_description,
+                           validate_status, validate_tag)
 from .store import (block_hash as _hash, check_index as _check_index,
                     commit as _commit, entry_dict,
                     join_lines as _join, load as _load)
@@ -104,12 +106,27 @@ def _replace_block(organization, index, new_block_lines, op_name):
 
 def edit_transaction(organization: str, index: int, *,
                      description=None, account=None, amount=None,
-                     date=None) -> dict:
-    """Edit header fields and/or the counter posting. account/amount
-    need a simple 2-posting entry (same commodity, no @ cost);
-    amount is the counter posting's new signed amount."""
-    if description is None and account is None and amount is None \
-            and date is None:
+                     date=None, from_account=None, status=None,
+                     tags=None, comment=None) -> dict:
+    """Edit header fields and/or the two postings of a simple entry.
+
+    account/amount/from_account need a simple 2-posting entry (same
+    commodity, no @ cost): `account` is the counter posting,
+    `from_account` the other posting, `amount` the counter
+    posting's new signed amount (the from posting is its negation;
+    $0.00 is allowed here, unlike add). This is the established
+    add/edit pair, NOT always flow destination/source: for income
+    and refunds the counter is the source and from_account the
+    destination (entry_dict's "flow" names both sides). Posting
+    order and posting comments are preserved. Header fields
+    (description, date, status, tags, comment) edit any entry,
+    splits included:
+    status is ''/'*'/'!'; `tags` (list) replaces the tag: parts
+    preserving other comment text; `comment` replaces the non-tag
+    comment preserving tags. None means "leave unchanged" for every
+    field, so status=""/tags=[]/comment="" clear theirs."""
+    if all(v is None for v in (description, account, amount, date,
+                               from_account, status, tags, comment)):
         raise AledgerError("bad-input", "nothing to edit")
     _, text, txns, bounds = _load(organization, write=True)
     _check_index(index, len(txns))
@@ -117,13 +134,21 @@ def edit_transaction(organization: str, index: int, *,
     lines = text.splitlines()
     start, end = bounds[index - 1]
     block = lines[start:end]
-    day, status, desc, comment = split_header(block[0])
+    day, old_status, desc, old_comment = split_header(block[0])
     if date is not None:
         day = parse_entry_date(date).isoformat()
     if description is not None:
         desc = validate_description(description)
-    block[0] = render_header(day, status, desc, comment)
-    if account is not None or amount is not None:
+    if status is not None:
+        old_status = validate_status(status)
+    if comment is not None:
+        old_comment = replace_comment_preserving_tags(
+            old_comment, comment)
+    if tags is not None:
+        old_comment = replace_tags_in_comment(old_comment, tags)
+    block[0] = render_header(day, old_status, desc, old_comment)
+    if account is not None or amount is not None \
+            or from_account is not None:
         if len(txn.postings) != 2 or any(
                 p.money is None or p.cost is not None
                 for p in txn.postings) or len(
@@ -135,31 +160,36 @@ def edit_transaction(organization: str, index: int, *,
         counter = counter_posting_index(txn)
         other = 1 - counter
         commodity = txn.postings[counter].money.commodity
-        new_account = txn.postings[counter].account
+        accounts = [txn.postings[0].account, txn.postings[1].account]
         if account is not None:
             validate_account(account)
-            if account == txn.postings[other].account:
-                raise AledgerError(
-                    "bad-input",
-                    "account must differ from the other posting")
-            new_account = account
-        value = parse_amount(amount, commodity) if amount is not None \
+            accounts[counter] = account
+        if from_account is not None:
+            validate_account(from_account)
+            accounts[other] = from_account
+        if accounts[0] == accounts[1]:
+            raise AledgerError(
+                "bad-input",
+                "account and from-account must differ")
+        value = parse_amount(amount, commodity, allow_zero=True) \
+            if amount is not None \
             else txn.postings[counter].money.amount
         # Posting lines are block[1:]; a 2-posting block may also
         # carry indented comments — rewrite only the posting lines,
-        # in order.
+        # in order, keeping each line's inline '; comment'.
         posting_lines = [i for i in range(1, len(block))
                          if not block[i].lstrip().startswith(";")]
         if len(posting_lines) != 2:
             raise AledgerError("internal",
                                "posting lines not found in block")
-        accounts = [txn.postings[0].account, txn.postings[1].account]
-        accounts[counter] = new_account
         values = [None, None]
         values[counter], values[other] = value, -value
         for pos, line_no in enumerate(posting_lines):
+            _, sep, inline = block[line_no].partition(";")
             block[line_no] = (f"    {accounts[pos]}  "
                               f"{Money(values[pos], commodity)}")
+            if sep and inline.strip():
+                block[line_no] += f"  ; {inline.strip()}"
     return _replace_block(organization, index, block, "edit")
 
 

@@ -56,7 +56,8 @@ def flow_fields_html(t: dict, can_write: bool) -> str:
             '<span class="flow-split-note">split — edit '
             'postings in Files</span>')
     return (
-        f'<span class="flow-edit" data-index="{t["index"]}">'
+        f'<span class="flow-edit" data-index="{t["index"]}" '
+        f'data-amount-value="{esc(t.get("amount_value") or next((d["amount"] for d in flow.get("destinations") or [] if d["account"] == flow.get("destination")), ""))}">'
         f'<label>From <input class="flow-from" '
         f'list="entry-account-list" autocomplete="off" '
         f'value="{esc(flow.get("from_account") or "")}"{dis} '
@@ -158,7 +159,7 @@ def txn_actions_html(t: dict) -> str:
             f'data-comment="{esc(t.get("comment") or "")}" '
             f'data-date="{esc(t["date"])}" '
             f'data-amount="{esc(flow.get("amount") or t.get("amount") or "")}" '
-            f'data-amount-value="{esc(t.get("amount_value") or "")}">'
+            f'data-amount-value="{esc(t.get("amount_value") or next((d["amount"] for d in flow.get("destinations") or [] if d["account"] == flow.get("destination")), ""))}">'
             f'{buttons}</span>')
 
 

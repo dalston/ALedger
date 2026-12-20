@@ -13,7 +13,8 @@ def _read(name):
 def test_edit_mode_persisted_in_session_storage():
     app = _read("app.js")
     assert 'sessionStorage.setItem("aledger-edit-mode"' in app
-    assert 'sessionStorage.getItem("aledger-edit-mode")' in app
+    assert "sessionStorage.getItem(" in app
+    assert '"aledger-edit-mode") === "1"' in app
     # Restored on load, not forced Read-Only.
     assert "setEditMode(savedEdit)" in app
     assert "setEditMode(false)" not in app

@@ -225,7 +225,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <span><kbd>g</kbd><kbd>G</kbd> top/bottom</span>
 <span><kbd>Esc</kbd> clear</span>
 <span><kbd>?</kbd> help</span>
-<span><kbd>⇧</kbd><kbd>↑↓←→</kbd> period</span><span><kbd>Alt</kbd>+<kbd>D</kbd> date range</span>
+<span><kbd>⇧</kbd><kbd>↑↓←→</kbd> period</span><span><kbd>Alt</kbd>+<kbd>T</kbd> date range</span>
 <span><kbd>1</kbd>–<kbd>9</kbd> views</span>
 <span id="edit-status" role="status"></span>
 </footer></div>

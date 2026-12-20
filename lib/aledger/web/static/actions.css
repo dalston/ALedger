@@ -8,7 +8,9 @@
    absolutely positioned over the reserved gutter so reveal
    causes no layout shift and obscures no text/numbers.
    Other icon buttons (Rules/Import AI etc.) stay subtle at
-   rest, full strength on hover/focus. 44px touch targets. */
+   rest, full strength on hover/focus, 44px touch targets.
+   Tray icons scale to the row height (see tray rule):
+   button 44px wide always, 28-64px tall, glyph 14-30px. */
 .icon-btn{display:inline-flex;align-items:center;
  justify-content:center;width:44px;height:44px;min-width:44px;
  padding:0;border:0;border-radius:10px;background:transparent;
@@ -35,10 +37,28 @@ tr:focus-within .icon-btn,.mini-txn:focus-within .icon-btn,
  width:0;min-width:0;max-width:0}
 #txn-table td.txn-actions-cell{position:relative;
  overflow:visible}
+/* Tray height = row height: 100% of the actions cell
+   (table) / mini-row (right panel, calendar, dashboard),
+   so a tall multi-line row gets tall icons and a short
+   row small ones, buttons sharing the height equally
+   (flex rule below). Bounds: button height 28-64px, so
+   the tray never shrinks under 96px (3*28 + 2*2 gap +
+   2*4 padding) -- on a shorter row it holds that minimum
+   centred over the row, over the reserved gutter only,
+   obscuring no text (first/last rows anchor inward,
+   below, so the scroll wrap never clips it). 44px touch
+   height is preserved wherever the row allows it (row
+   >=144px); width stays 44px at every size. Past a
+   204px row buttons cap at 64px and centre in the tray,
+   whose background still spans the full row. Absolute
+   positioning + reserved gutter: reveal/scale shifts
+   nothing. */
 #txn-table .txn-actions,.mini-txn .txn-actions{
  position:absolute;right:0;top:50%;z-index:5;
  transform:translateY(-50%);
- display:flex;flex-direction:column;gap:2px;
+ height:100%;min-height:96px;
+ display:flex;flex-direction:column;justify-content:center;
+ gap:2px;
  padding:4px;border-radius:12px;border:0;
  background:var(--bg-hover);color:inherit;
  box-shadow:var(--shadow-sm);
@@ -53,6 +73,12 @@ tr:focus-within .icon-btn,.mini-txn:focus-within .icon-btn,
 .mini-txn:first-child .txn-actions{top:0;transform:none}
 .mini-txn:last-child .txn-actions{
  top:auto;bottom:0;transform:none}
+/* A lone row is both first and last: anchor to its top so
+   a minimum-height tray grows downward, never clipped
+   above the scroll wrap. */
+#txn-table tbody tr:only-child .txn-actions,
+.mini-txn:only-child .txn-actions{
+ top:0;bottom:auto;transform:none}
 /* Tray background = row state (shared selected/highlighted
    vars), so it reads as the row extending to hold the stack. */
 #txn-table tbody tr.selected .txn-actions,
@@ -85,7 +111,21 @@ tr:focus-within .icon-btn,.mini-txn:focus-within .icon-btn,
  transition:opacity .15s ease,visibility 0s}
 #txn-table .txn-actions .icon-btn,
 .mini-txn .txn-actions .icon-btn{
+ flex:1 1 0;height:auto;min-height:28px;max-height:64px;
  opacity:1;color:inherit}
+/* Glyph scales with button height: 46% of it, 14-30px
+   (20px at the classic 44px, as before). Container units
+   need the button as a size container -- its size comes
+   from width:44px + the flex tray, never its content, so
+   containment is safe. Without container-unit support
+   the glyph stays the base 20px and buttons still scale. */
+@supports (width:1cqh){
+ #txn-table .txn-actions .icon-btn,
+ .mini-txn .txn-actions .icon-btn{container-type:size}
+ #txn-table .txn-actions .action-icon,
+ .mini-txn .txn-actions .action-icon{
+  width:clamp(14px,46cqh,30px);
+  height:clamp(14px,46cqh,30px)}}
 #txn-table .txn-actions .icon-btn:hover,
 .mini-txn .txn-actions .icon-btn:hover{
  background:rgba(127,127,127,.28)}
@@ -158,8 +198,10 @@ tr:focus-within .icon-btn,.mini-txn:focus-within .icon-btn,
  background:var(--acct-bg,transparent);
  color:var(--acct-fg,var(--fg-muted))}
 .mini-txn .txn-actions{right:2px}
-.mini-txn .icon-btn{width:44px;height:44px;min-width:44px;
- min-height:44px;border-radius:12px}
+/* Height comes from the tray flex rule above (28-64px by
+   row height); only width/radius are mini-row specific. */
+.mini-txn .icon-btn{width:44px;min-width:44px;
+ border-radius:12px}
 /* Phone: transaction table fits the viewport (no sideways
    scroll to reach the tray); postings wrap instead. */
 @media (max-width:720px){

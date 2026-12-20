@@ -30,7 +30,7 @@ bin/aledger web                  # web/API on http://127.0.0.1:8080 (token requi
 # Row actions are icons (hover/focus = action + shortcut): E edit,
 # T tag, I AI, Delete prompted, Alt+Shift+Delete no prompt (undoable).
 # Space toggles transaction selection; Alt+Shift+A clears filters
-# (date kept); Alt+[/]/| focus Accounts/detail/main panels
+# (date kept); Alt+T edits the date range; Alt+[/]/| focus panels
 # button opens Import tab (8) — auto/manual account assignment, sample CSV.
 # Browser: open http://127.0.0.1:8080/ — a login page asks for the token
 # (from $ALEDGER_DATA/config/.web-token); API clients keep using

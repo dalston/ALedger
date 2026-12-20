@@ -136,6 +136,21 @@ def test_action_tray_vertical_fade_no_actions_label():
     assert ".table-wrap #txn-table{min-width:0}" in css
     assert "tr:first-child .txn-actions" in css
     assert "tr:last-child .txn-actions" in css
+    assert "tr:only-child .txn-actions" in css
+    assert ".mini-txn:only-child .txn-actions" in css
+    # Icons scale to row height: tray = row height (100% of
+    # cell/mini-row), 96px floor; buttons share it equally,
+    # 28-64px tall (44px touch height once row >=144px,
+    # width 44px always); glyph 46% of button, 14-30px.
+    assert "height:100%;min-height:96px" in css
+    assert "justify-content:center" in css
+    assert "flex:1 1 0;height:auto;min-height:28px;" \
+        "max-height:64px" in css
+    assert "container-type:size" in css
+    assert "clamp(14px,46cqh,30px)" in css
+    # No fixed 44px height pinning tray/mini buttons anymore.
+    assert ".mini-txn .icon-btn{width:44px;min-width:44px" in css
+    assert "min-height:44px;border-radius:12px" not in css
     # Tray column is not draggable; other columns unaffected.
     cols = _read("columns.js")
     assert "th.dataset.noResize" in cols

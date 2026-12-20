@@ -1,6 +1,6 @@
 """test_date_filter — period-bar date range filter.
 
-Range shown once; click / Tab / Alt+D turns it into an
+Range shown once; click / Tab / Alt+T turns it into an
 editable field; fuzzy text round-trips to the shared
 core.fuzzy_dates parser (no JS mirror). Fixed today for the
 parser table: Thursday 2026-12-17 (week Mon 14th..Sun 20th).
@@ -240,7 +240,8 @@ def test_period_bar_range_once_no_begin_end_inputs():
     # never stale server copies in the bar.
     assert 'name="search"' not in bar
     assert 'name="account"' not in bar
-    assert 'aria-keyshortcuts="Alt+D"' in bar
+    assert 'aria-keyshortcuts="Alt+T"' in bar
+    assert not re.search(r"Alt\+D(?![A-Za-z])", bar)  # no alias
 
 
 def test_period_bar_custom_label_and_error_state():
@@ -255,7 +256,7 @@ def test_period_bar_custom_label_and_error_state():
 
 # --- shortcut predicate (node) + JS/CSS contract ------------
 
-def test_alt_d_predicate_via_node():
+def test_alt_t_predicate_via_node():
     node = shutil.which("node")
     assert node, "node required for predicate tests"
     script = """
@@ -265,17 +266,21 @@ const k = window.hlKeys;
 const ev = o => Object.assign({altKey:false, shiftKey:false,
   ctrlKey:false, metaKey:false, key:"", code:""}, o);
 const out = {
+  altT: k.isDateRangeKey(ev({altKey:true, key:"t", code:"KeyT"})),
+  altTCodeOnly: k.isDateRangeKey(ev({altKey:true, key:"†",
+    code:"KeyT"})),  // macOS Option+T glyph
+  plainT: k.isDateRangeKey(ev({key:"t", code:"KeyT"})),
+  shiftT: k.isDateRangeKey(ev({shiftKey:true, key:"T",
+    code:"KeyT"})),
+  altShiftT: k.isDateRangeKey(ev({altKey:true, shiftKey:true,
+    key:"T", code:"KeyT"})),  // send-transactions, not range
+  ctrlT: k.isDateRangeKey(ev({ctrlKey:true, key:"t",
+    code:"KeyT"})),
   altD: k.isDateRangeKey(ev({altKey:true, key:"d", code:"KeyD"})),
-  altDCodeOnly: k.isDateRangeKey(ev({altKey:true, key:"∂",
-    code:"KeyD"})),
-  plainD: k.isDateRangeKey(ev({key:"d", code:"KeyD"})),
-  shiftD: k.isDateRangeKey(ev({shiftKey:true, key:"D",
-    code:"KeyD"})),
-  altShiftD: k.isDateRangeKey(ev({altKey:true, shiftKey:true,
-    key:"D", code:"KeyD"})),
-  ctrlD: k.isDateRangeKey(ev({ctrlKey:true, key:"d",
-    code:"KeyD"})),
   altA: k.isDateRangeKey(ev({altKey:true, key:"a", code:"KeyA"})),
+  tagStill: k.txnActionKey(ev({key:"t", code:"KeyT"})),
+  altTNotTag: k.txnActionKey(ev({altKey:true, key:"t",
+    code:"KeyT"})),
   clearStill: k.isClearFilters(ev({altKey:true, shiftKey:true,
     key:"A", code:"KeyA"})),
 };
@@ -286,9 +291,10 @@ console.log(JSON.stringify(out));
         capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {
-        "altD": True, "altDCodeOnly": True, "plainD": False,
-        "shiftD": False, "altShiftD": False, "ctrlD": False,
-        "altA": False, "clearStill": True}
+        "altT": True, "altTCodeOnly": True, "plainT": False,
+        "shiftT": False, "altShiftT": False, "ctrlT": False,
+        "altD": False, "altA": False, "tagStill": "tag",
+        "altTNotTag": None, "clearStill": True}
 
 
 def test_date_range_js_css_contract():
@@ -312,8 +318,16 @@ def test_date_range_js_css_contract():
     assert "/static/date-range.js" in shell
     assert "/static/date-range.css" in shell
     panels = (ROOT / "lib/aledger/web/shell_panels.py").read_text()
-    assert "Alt</kbd>+<kbd>D</kbd>" in panels  # help overlay
+    assert "Alt</kbd>+<kbd>T</kbd>" in panels  # help overlay
+    assert "Alt</kbd>+<kbd>T</kbd> date range" in shell  # footer
     css = (STATIC / "date-range.css").read_text()
+    # Alt+T only: no Alt+D alias left in any surface.
+    for text in (js, css, shell, panels,
+                 (STATIC / "keys.js").read_text(),
+                 (ROOT / "lib/aledger/web/period_bar.py")
+                 .read_text()):
+        assert not re.search(r"Alt\+D(?![A-Za-z])", text)
+        assert "Alt</kbd>+<kbd>D</kbd>" not in text
     assert ".tp-date-group[hidden]{display:none}" in css
     assert "min-height:44px" in css
     for decl in re.findall(r"border(?:-[a-z]+)?:[^;}]+" , css):

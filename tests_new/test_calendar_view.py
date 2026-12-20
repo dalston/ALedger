@@ -218,12 +218,17 @@ def test_css_contracts():
     assert "@media (max-width:720px)" in cal  # phone
     actions = (STATIC / "actions.css").read_text()
     # Two-row mini-row + far-right vertical action tray
-    # (reserved gutter); 44px targets, 20px glyph.
+    # (reserved gutter); icons scale to row height
+    # (44px wide, 28-64px tall, glyph 14-30px).
     assert 'grid-template-areas:"desc amount" "meta meta"' \
         in actions
     assert ".mini-txn.has-actions{padding-right:56px}" in actions
-    assert ".mini-txn .icon-btn{width:44px;height:44px" in actions
-    assert "min-height:44px" in actions
+    assert ".mini-txn .icon-btn{width:44px;min-width:44px" \
+        in actions
+    assert "height:100%;min-height:96px" in actions
+    assert "flex:1 1 0;height:auto;min-height:28px;" \
+        "max-height:64px" in actions
+    assert "clamp(14px,46cqh,30px)" in actions
     assert ".icon-btn .action-icon{width:20px;height:20px" \
         in actions
     assert "opacity:.62" in actions  # subtle at rest

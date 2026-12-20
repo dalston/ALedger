@@ -1,7 +1,7 @@
 """web.period_bar — the pinned time-period bar (every view).
 
 The range is shown ONCE, as one button: click it, Tab to it,
-or Alt+D and it becomes an editable text field (date-range.js)
+or Alt+T and it becomes an editable text field (date-range.js)
 prefilled with the typed fuzzy text or the canonical range.
 Enter/blur applies via ?range=<text> (server round-trip to
 core.fuzzy_dates; invalid keeps the previous range, sent as
@@ -49,9 +49,9 @@ def _range_control(data: dict, path: str) -> str:
     # URL as you type), so they compose without stale copies.
     return f"""<span class="tp-range">
 <button class="tp-range-btn" id="tp-range" type="button"
- title="Edit date range (Alt+D) — {_HINT}"
+ title="Edit date range (Alt+T) — {_HINT}"
  aria-label="Date range {esc(label)}. Activate to edit."
- aria-keyshortcuts="Alt+D">{esc(label)}</button>
+ aria-keyshortcuts="Alt+T">{esc(label)}</button>
 <form class="tp-date-group" id="tp-date-form" method="get"
  action="{path}" hidden>{''.join(hidden)}
 <label class="visually-hidden" for="tp-range-input">

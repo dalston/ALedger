@@ -1,5 +1,5 @@
 /* Period-bar date range: shown once as a button; click / Tab /
-   Alt+D swaps in the editable field (date-range.js). No border
+   Alt+T swaps in the editable field (date-range.js). No border
    lines — background step + shadow, underline only on
    hover/focus. The bar stays pinned (layout.css sticky). */
 .tp-range{display:inline-flex;align-items:center;gap:8px;

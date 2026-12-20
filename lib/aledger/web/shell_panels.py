@@ -128,6 +128,17 @@ Cancel is the safe default, Esc cancels</span></div>
 <div class="help-row"><span class="help-key"><kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>Delete</kbd></span>
 <span>Delete immediately with NO prompt (still undoable:
 Undo last entry)</span></div></div>
+<div class="help-section"><h4>Transactions — Vim Motions</h4>
+<div class="help-row"><span class="help-key"><kbd>j</kbd>/<kbd>k</kbd> <kbd>↓</kbd>/<kbd>↑</kbd></span><span>Move row cursor — also in Editing mode and from From/To or inline-edit fields (blur commits From/To), unless an account autocomplete menu is open: then <kbd>↑</kbd>/<kbd>↓</kbd> navigate the menu</span></div>
+<div class="help-row"><span class="help-key"><kbd>g</kbd><kbd>g</kbd> / <kbd>G</kbd></span><span>First / last transaction</span></div>
+<div class="help-row"><span class="help-key"><kbd>Ctrl</kbd>+<kbd>d</kbd> / <kbd>Ctrl</kbd>+<kbd>u</kbd></span><span>Half-page down / up</span></div>
+<div class="help-row"><span class="help-key"><kbd>h</kbd>/<kbd>l</kbd></span><span>Editing: focus From / To account field of the cursor row</span></div>
+<div class="help-row"><span class="help-key"><kbd>i</kbd> / <kbd>Enter</kbd></span><span>Editing: focus To field (inline edit for split rows)</span></div>
+<div class="help-row"><span class="help-key"><kbd>v</kbd>/<kbd>V</kbd></span><span>Visual select rows: <kbd>j</kbd>/<kbd>k</kbd>/<kbd>↑</kbd>/<kbd>↓</kbd> extend (checkboxes follow, so bulk/chart see them), <kbd>Space</kbd> toggles a row inside the range, <kbd>Esc</kbd> ends visual and returns to row navigation, selection kept</span></div>
+<div class="help-row"><span class="help-key"><kbd>y</kbd></span><span>Yank description + account of selected (or cursor) rows to the clipboard</span></div>
+<div class="help-row"><span class="help-key"><kbd>d</kbd></span><span>Delete selected (or cursor) transactions — always prompted, like <kbd>Delete</kbd></span></div>
+<div class="help-row"><span class="help-key"><kbd>u</kbd></span><span>Editing: undo last entry. Read-Only: <kbd>u</kbd> still toggles Uncategorized only</span></div>
+<div class="help-row"><span class="help-key"><kbd>.</kbd></span><span>Editing: repeat the last To-account change (From/To edit, inline edit, or bulk apply) on the cursor row</span></div></div>
 <div class="help-section"><h4>Views</h4>
 <div class="help-row"><span class="help-key"><kbd>1</kbd>–<kbd>9</kbd>
 </span><span>Dashboards / Budget / Burn-down / Transactions /

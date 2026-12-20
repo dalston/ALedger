@@ -39,3 +39,9 @@
 #txn-table.selection-mode .txn-select,
 .txn-select:checked,.txn-select:focus-visible{opacity:1}
 #bulk-count{font-weight:700}
+/* Vim visual range (txn-vim.js v/V): distinct inset ring over
+   the selected fill; cursor row keeps its fill + ring. */
+#txn-table tbody tr.vim-visual{
+  box-shadow:inset 0 0 0 2px var(--blue)}
+#txn-table tbody tr.vim-visual.cursor{
+  box-shadow:inset 0 0 0 2px var(--blue),var(--shadow-sm)}

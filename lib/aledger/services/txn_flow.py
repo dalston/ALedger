@@ -3,17 +3,21 @@
 Purpose: the one rule every interface uses to say where money went
   and where it came from, instead of each view guessing a "counter"
   account (which breaks for income, transfers, refunds, cards).
-Rule: positive *effective* postings (``Posting.effective()`` — the
-  @ cost when present, else the amount) are destinations; negative
-  effective postings are sources. That one sign rule covers every
-  shape with no account-prefix special cases:
-    expense        dest expenses:*          from assets:bank:*
+Rule: semantic and stable, so labels never flip when a sign does
+  (a pending/refund expense row must read like its neighbours).
+  Account type decides first, sign only where type cannot:
+    expense/refund dest expenses:* (amount signed: refund < 0)
+                   from assets:bank:* / liabilities:*
     income         dest assets:bank:*       from income:*
     transfer       dest receiving account   from sending account
-    refund         dest assets:bank:*       from expenses:*
     card purchase  dest expenses:*          from liabilities:*
     card payment   dest liabilities:*       from assets:bank:*
+    borrowing      dest assets:*            from liabilities:*
     uncategorized  dest expenses:uncategorized, from the bank side
+  I.e. any expenses:* posting is a destination; else income:*
+  postings are sources into balance accounts (assets/liabilities/
+  equity); else (transfers, card payments, borrowing, equity)
+  positive effective postings are destinations, negative sources.
   Zero postings are neither destination nor source. When *every*
   posting is zero (a $0.00 entry), the first posting is reported as
   the destination and the second (if any) as the source, so the row
@@ -80,15 +84,35 @@ def _flow(items: list[tuple[str, Decimal | None, str]],
         items[inferred[0]] = (account, -total, commodity)
     valued = [(acct, amt, com) for acct, amt, com in items
               if amt is not None]
-    destinations = [_entry(a, amt, c) for a, amt, c in valued
-                    if amt > 0]
-    sources = [_entry(a, amt, c) for a, amt, c in valued if amt < 0]
+    nonzero = [(a, amt, c) for a, amt, c in valued if amt != 0]
+    def root(acct):
+        return acct.split(":", 1)[0].strip().lower()
+    expenses = [x for x in nonzero if root(x[0]) == "expenses"]
+    income = [x for x in nonzero if root(x[0]) == "income"]
+    balance = [x for x in nonzero
+               if root(x[0]) in ("assets", "liabilities", "equity")]
+    if expenses:
+        # Purpose account is the destination even when negative
+        # (refund/pending reversal): amount stays signed.
+        dest_items = expenses
+        src_items = [x for x in nonzero if x not in expenses]
+    elif income and balance:
+        dest_items = balance
+        src_items = [x for x in nonzero if x not in balance]
+    else:
+        dest_items = [x for x in nonzero if x[1] > 0]
+        src_items = [x for x in nonzero if x[1] < 0]
+    destinations = [_entry(a, amt, c) for a, amt, c in dest_items]
+    sources = [_entry(a, amt, c) for a, amt, c in src_items]
     if not destinations and not sources and valued:
-        # All-zero entry: first posting is the destination, the
-        # second the source; any further zero postings are neither.
-        destinations = [_entry(*valued[0])]
-        if len(valued) > 1:
-            sources = [_entry(*valued[1])]
+        # All-zero entry: expense posting is the destination if
+        # present, else first posting; second/other is source.
+        dest = next((x for x in valued
+                     if root(x[0]) == "expenses"), valued[0])
+        destinations = [_entry(*dest)]
+        rest = [x for x in valued if x is not dest]
+        if rest:
+            sources = [_entry(*rest[0])]
     if destinations and len({e["commodity"]
                              for e in destinations}) == 1:
         commodity = destinations[0]["commodity"]

@@ -1,4 +1,4 @@
-"""test_txn_flow_chart — destination/from sign rule (txn_flow) and
+"""test_txn_flow_chart — destination/from semantic rule (txn_flow) and
 chart aggregation (txn_chart). Synthetic transactions only."""
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def _usd(*postings, **kw):
     return _txn(*[(a, amt, "USD") for a, amt in postings], **kw)
 
 
-# -- txn_flow: the sign rule -------------------------------------------
+# -- txn_flow: the semantic rule -------------------------------------------
 
 @pytest.mark.parametrize("postings,dest,source", [
     # expense: dest expense, from bank
@@ -42,10 +42,11 @@ def _usd(*postings, **kw):
     ([("assets:bank:checking", "-100.00"),
       ("assets:bank:savings", "100.00")],
      "assets:bank:savings", "assets:bank:checking"),
-    # refund: dest bank, from expense
+    # refund/pending reversal: labels do NOT flip — dest is
+    # still the expense purpose account, amount negative
     ([("assets:bank:checking", "20.00"),
       ("expenses:food:grocery", "-20.00")],
-     "assets:bank:checking", "expenses:food:grocery"),
+     "expenses:food:grocery", "assets:bank:checking"),
     # card purchase: dest expense, from liability
     ([("liabilities:credit:visa", "-80.00"),
       ("expenses:travel", "80.00")],
@@ -67,9 +68,11 @@ def test_flow_sign_rule_shapes(postings, dest, source):
     assert flow["from_label"] == source
     assert flow["split"] is False and flow["simple"] is True
     assert flow["destinations"][0]["account"] == dest
-    assert Decimal(flow["destinations"][0]["amount"]) > 0
     assert flow["sources"][0]["account"] == source
-    assert Decimal(flow["sources"][0]["amount"]) < 0
+    # Destination amount is signed (refund negative); source
+    # is its negation in these 2-posting shapes.
+    assert Decimal(flow["destinations"][0]["amount"]) == \
+        -Decimal(flow["sources"][0]["amount"])
     assert flow["from_tip"].startswith(f"From: {source} $")
     assert flow["dest_tip"].startswith(f"To: {dest} $")
     assert flow["amount"] == flow["destinations"][0]["display"]
@@ -105,10 +108,10 @@ def test_flow_zero_postings_neither_and_all_zero_fallback():
     assert flow["simple"] is False
     zero = flow_dict(_usd(("assets:bank:checking", "0.00"),
                           ("expenses:food", "0.00")))
-    assert zero["destination"] == "assets:bank:checking"
-    assert zero["from_account"] == "expenses:food"
+    assert zero["destination"] == "expenses:food"
+    assert zero["from_account"] == "assets:bank:checking"
     assert zero["amount"] == "$0.00" and zero["simple"] is True
-    assert zero["from_tip"] == "From: expenses:food $0.00"
+    assert zero["from_tip"] == "From: assets:bank:checking $0.00"
     single = flow_dict(_usd(("expenses:food", "0.00")))
     assert single["destination"] == "expenses:food"
     assert single["sources"] == [] and single["from_tip"] == ""
@@ -360,3 +363,24 @@ def test_chart_kind_rules():
     assert chart_kind({"rows": rows}, "tag") == "pie"
     with pytest.raises(ValueError):
         chart_kind(rows, "account", width="wide")
+
+
+def test_flow_pending_negative_expense_labels_stable():
+    # Screenshot case: pending GOOGLE charge imported as a
+    # reversal (bank +, expense -) must read From bank /
+    # To expenses:household like neighbouring purchases,
+    # with a truthful negative destination amount.
+    flow = flow_dict(_usd(
+        ("assets:bank:checking", "12.34"),
+        ("expenses:household", "-12.34")))
+    assert flow["destination"] == "expenses:household"
+    assert flow["from_account"] == "assets:bank:checking"
+    assert flow["amount"] == "$-12.34"
+    assert flow["from_tip"].startswith(
+        "From: assets:bank:checking $")
+    # Borrowing: sign decides between balance accounts.
+    loan = flow_dict(_usd(
+        ("assets:bank:checking", "500.00"),
+        ("liabilities:loan", "-500.00")))
+    assert loan["destination"] == "assets:bank:checking"
+    assert loan["from_account"] == "liabilities:loan"

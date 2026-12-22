@@ -108,6 +108,10 @@ while anything is selected</span></div></div>
 <div class="help-row"><span class="help-key">Icons</span>
 <span>Row actions are icons; hover or focus shows the action
 and its shortcut (Edit ✎ · Tag · Delete · AI Suggestion ✦)</span></div>
+<div class="help-row"><span class="help-key"><kbd>Shift</kbd>+<kbd>E</kbd></span>
+<span>Toggle Editing mode on/off (same as the
+Read-Only/Editing button). Transaction selections stay
+selected across mode switches</span></div>
 <div class="help-row"><span class="help-key"><kbd>E</kbd> /
 <kbd>T</kbd> / <kbd>I</kbd></span>
 <span>Edit / Tag / AI Suggestion for the highlighted

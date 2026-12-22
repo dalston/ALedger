@@ -63,7 +63,7 @@ const out = {
   altDel: k.txnActionKey(ev({altKey:true, key:"Delete"})),
   ctrlBypass: k.txnActionKey(ev({altKey:true, shiftKey:true,
     ctrlKey:true, key:"Delete"})),
-  edit: k.txnActionKey(ev({key:"e"})), editCap: k.txnActionKey(ev({key:"E", shiftKey:true})),
+  edit: k.txnActionKey(ev({key:"e"})), editCap: k.txnActionKey(ev({key:"E"})), shiftE: k.txnActionKey(ev({key:"E", shiftKey:true})),
   tag: k.txnActionKey(ev({key:"t"})), ai: k.txnActionKey(ev({key:"i"})),
   altE: k.txnActionKey(ev({altKey:true, key:"e"})),
   typing: k.isTyping({tagName:"INPUT"}),
@@ -77,7 +77,8 @@ console.log(JSON.stringify(out));
     assert json.loads(result.stdout) == {
         "del": "delete", "bypass": "delete-bypass",
         "shiftDel": None, "altDel": None, "ctrlBypass": None,
-        "edit": "edit", "editCap": "edit", "tag": "tag",
+        "edit": "edit", "editCap": "edit", "shiftE": None,
+        "tag": "tag",
         "ai": "ai", "altE": None, "typing": True}
 
 

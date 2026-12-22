@@ -29,6 +29,8 @@ bin/aledger web                  # web/API on http://127.0.0.1:8080 (token requi
 # shortcut u, ?uncategorized=1) + inline categorize; 'Import CSV'
 # Row actions are icons (hover/focus = action + shortcut): E edit,
 # T tag, I AI, Delete prompted, Alt+Shift+Delete no prompt (undoable).
+# Shift+E toggles Editing mode; selections stay selected across
+# mode switches, search refreshes, and reloads (session).
 # Space toggles transaction selection; Alt+Shift+A clears filters
 # (date kept); Alt+T edits the date range; Alt+[/]/| focus panels
 # button opens Import tab (8) — auto/manual account assignment, sample CSV.

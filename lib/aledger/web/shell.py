@@ -221,7 +221,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <span><kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>A</kbd> clear filters</span>
 <span><kbd>C</kbd> chart</span><span><kbd>Alt</kbd>+<kbd>[</kbd>/<kbd>]</kbd>/<kbd>|</kbd> panels</span>
 <span><kbd>Alt</kbd>+<kbd>,</kbd> settings</span>
-<span><kbd>E</kbd> edit · <kbd>T</kbd> tag · <kbd>Delete</kbd> delete (prompted)</span>
+<span><kbd>⇧E</kbd> Editing on/off · <kbd>E</kbd> edit · <kbd>T</kbd> tag · <kbd>Delete</kbd> delete (prompted)</span>
 <span><kbd>g</kbd><kbd>G</kbd> top/bottom</span>
 <span><kbd>Esc</kbd> clear</span>
 <span><kbd>?</kbd> help</span>

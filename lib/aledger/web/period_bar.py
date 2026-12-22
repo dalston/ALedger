@@ -77,7 +77,8 @@ def period_bar(data: dict, active: str, can_write: bool,
         f'<button type="button" data-period="{p}">{p}</button>'
         for p in ("day", "week", "month", "quarter", "year", "all"))
     edit = ('<button class="edit-mode-btn" id="edit-mode-btn" '
-            'type="button" title="Toggle edit mode">Read-Only</button>'
+            'type="button" aria-pressed="false" '
+            'title="Toggle Editing mode (Shift+E)">Read-Only</button>'
             if can_write else
             '<span class="badge read-only-badge" '
             'title="Viewer role">Read-Only</span>')

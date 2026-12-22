@@ -1,17 +1,12 @@
 """entry.logic — manual transaction add/edit/delete/undo + tags.
 
-Purpose: the write path behind `aledger entry ...` and the web
-/api/entry routes. Entries are addressed by 1-based index in journal
-order (what `entry list` prints; stable until the journal changes).
-Invariants:
-  - Text-level rewrites of main.journal only (one block at a time),
-    so includes, comments, directives and formatting survive.
-  - Every write goes through entry.store.commit: pre-parse, backup,
-    atomic_write, re-parse, push inverse onto the undo stack.
-  - Archived organizations reject every mutation ("archived" code).
-  - Amount is the signed amount on the --account (counter) posting;
-    the from-account posting is its negation. Decimal only.
-  - No financial data in errors: messages carry indexes/counts only.
+Purpose: write path behind `aledger entry ...` + web /api/entry.
+Entries addressed by 1-based journal index (stable until changed).
+Invariants: text-level main.journal rewrites (includes/comments/
+formatting survive); every write via entry.store.commit (pre-parse,
+backup, atomic_write, re-parse, undo inverse); archived orgs reject
+mutations; amount = signed counter-posting amount, from-posting its
+negation, Decimal only; errors carry indexes/counts only.
 """
 from __future__ import annotations
 
@@ -285,6 +280,17 @@ def undo_last(organization: str) -> dict:
         pos = _find_block(lines, bounds, index, record["new_hash"])
         start, end = bounds[pos]
         lines[start:end] = record["text"].splitlines()
+        new_text = _join(lines, text)
+    elif op == "replace_many":  # one bulk edit, one undo
+        items = record.get("items") or []
+        # Verify every block before touching any (refuse whole).
+        resolved = [(_find_block(lines, bounds, i.get("index"),
+                                  i.get("new_hash")),
+                     i["text"].splitlines()) for i in items]
+        for pos, block_lines in resolved:
+            start, end = bounds[pos]
+            lines[start:end] = block_lines
+        index = items[0]["index"] if items else None
         new_text = _join(lines, text)
     else:  # pragma: no cover - _load validates ops
         raise AledgerError("internal", "unknown undo record")

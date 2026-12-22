@@ -138,15 +138,58 @@ def _detail(data: dict, can_write: bool) -> str:
 Transaction Details</div><div class="detail-panel-body"
  id="panel-txn-details-body">
 <p class="empty">Select a transaction</p></div></div>
-<div class="detail-panel"><div class="detail-panel-header">
-Bulk Edit</div><div class="detail-panel-body">
-<p>Select transactions (Space toggles the highlighted row),
-then reassign accounts: <span id="bulk-count" role="status">0 selected</span></p>
-<label class="field"><span>Account</span>
-<input id="bulk-account" list="entry-account-list" autocomplete="off">
-</label>
+<div class="detail-panel" id="bulk-edit-panel">
+<div class="detail-panel-header">Bulk Edit</div>
+<div class="detail-panel-body">
+<p>Select transactions (Space / <kbd>v</kbd> visual), set only
+the fields to change (amount + description never bulk-edit):
+<span id="bulk-count" role="status">0 selected</span></p>
+<label class="field"><span>Date (fuzzy, e.g. yesterday)</span>
+<input id="bulk-date" class="bulk-field" type="text"
+ autocomplete="off" placeholder="leave blank = unchanged"></label>
+<label class="field"><span>From account</span>
+<input id="bulk-from-account" class="bulk-field" type="text"
+ list="entry-account-list" autocomplete="off"
+ placeholder="leave blank = unchanged"></label>
+<label class="field"><span>To account</span>
+<span class="bulk-to-row"><input id="bulk-account"
+ class="bulk-field" type="text" list="entry-account-list"
+ autocomplete="off" placeholder="leave blank = unchanged">
+<button id="bulk-ai" class="bulk-field" type="button"
+ title="AI Suggestion for To account (proposal only)"
+ aria-label="AI Suggestion for To account">✦</button></span></label>
+<span id="bulk-ai-proposal" class="bulk-proposal"></span>
+<label class="field"><span>Status</span>
+<select id="bulk-status" class="bulk-field">
+<option value="">Leave unchanged</option>
+<option value="cleared">Cleared *</option>
+<option value="pending">Pending !</option>
+<option value="unmarked">Unmarked</option></select></label>
+<label class="field"><span>Tags</span>
+<span class="bulk-mode-row"><select id="bulk-tags-mode"
+ class="bulk-field" aria-label="Tags mode">
+<option value="">Leave unchanged</option>
+<option value="add">Add</option>
+<option value="remove">Remove</option>
+<option value="replace">Replace</option></select>
+<input id="bulk-tags" class="bulk-field" type="text"
+ autocomplete="off" placeholder="tag1, tag2"></span></label>
+<label class="field"><span>Comment</span>
+<span class="bulk-mode-row"><select id="bulk-comment-mode"
+ class="bulk-field" aria-label="Comment mode">
+<option value="">Leave unchanged</option>
+<option value="append">Append</option>
+<option value="replace">Replace</option>
+<option value="clear">Clear</option></select>
+<input id="bulk-comment" class="bulk-field" type="text"
+ autocomplete="off" placeholder="comment text"></span></label>
 <button id="bulk-apply" type="button"
- {"disabled" if not can_write else ""}>Apply to selected</button>
+ {"disabled" if not can_write else ""}
+ title="Apply bulk edit to selected (Enter in panel)">Apply to selected</button>
+<button id="bulk-clear" type="button">Clear fields</button>
+<p class="bulk-hint"><kbd>B</kbd> focuses this panel ·
+<kbd>Enter</kbd> applies · <kbd>Esc</kbd> back to rows ·
+one Undo restores the whole batch</p>
 </div></div>
 <div class="detail-panel"><div class="detail-panel-header">
 Rename Account</div><div class="detail-panel-body">
@@ -244,5 +287,5 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/calendar.js?v={v}" defer></script><script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>
-<script src="/static/right-panel.js?v={v}" defer></script><script src="/static/chart-links.js?v={v}" defer></script><script src="/static/widget-select.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script><script src="/static/date-range.js?v={v}" defer></script><script src="/static/txn-edit.js?v={v}" defer></script><script src="/static/txn-vim.js?v={v}" defer></script><script src="/static/txn-chart-core.js?v={v}" defer></script><script src="/static/txn-chart.js?v={v}" defer></script><script src="/static/panel-send.js?v={v}" defer></script>
+<script src="/static/right-panel.js?v={v}" defer></script><script src="/static/chart-links.js?v={v}" defer></script><script src="/static/widget-select.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script><script src="/static/date-range.js?v={v}" defer></script><script src="/static/txn-edit.js?v={v}" defer></script><script src="/static/txn-vim.js?v={v}" defer></script><script src="/static/bulk-edit.js?v={v}" defer></script><script src="/static/txn-chart-core.js?v={v}" defer></script><script src="/static/txn-chart.js?v={v}" defer></script><script src="/static/panel-send.js?v={v}" defer></script>
 </body></html>"""

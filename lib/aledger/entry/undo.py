@@ -21,7 +21,7 @@ __all__ = ["undo_path", "push_undo", "peek_undo", "drop_undo",
            "MAX_DEPTH"]
 
 MAX_DEPTH = 50
-_OPS = ("delete_at", "insert_at", "replace_at")
+_OPS = ("delete_at", "insert_at", "replace_at", "replace_many")
 
 
 def undo_path(organization: str) -> Path:

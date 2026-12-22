@@ -142,7 +142,8 @@ Undo last entry)</span></div></div>
 <div class="help-row"><span class="help-key"><kbd>y</kbd></span><span>Yank description + account of selected (or cursor) rows to the clipboard</span></div>
 <div class="help-row"><span class="help-key"><kbd>d</kbd></span><span>Delete selected (or cursor) transactions — always prompted, like <kbd>Delete</kbd></span></div>
 <div class="help-row"><span class="help-key"><kbd>u</kbd></span><span>Editing: undo last entry. Read-Only: <kbd>u</kbd> still toggles Uncategorized only</span></div>
-<div class="help-row"><span class="help-key"><kbd>.</kbd></span><span>Editing: repeat the last To-account change (From/To edit, inline edit, or bulk apply) on the cursor row</span></div></div>
+<div class="help-row"><span class="help-key"><kbd>.</kbd></span><span>Editing: repeat the last To-account change (From/To edit, inline edit, or bulk apply) on the cursor row</span></div>
+<div class="help-row"><span class="help-key"><kbd>B</kbd></span><span>Bulk Edit panel for selected rows (Space/<kbd>v</kbd> visual): date (fuzzy), From, To (+ AI Suggestion), status, tags add/remove/replace, comment append/replace/clear — amount and description never bulk-edit. <kbd>Enter</kbd> applies, <kbd>Esc</kbd> back to rows; updated rows flash in place, selection + Editing kept, one Undo restores the batch</span></div></div>
 <div class="help-section"><h4>Views</h4>
 <div class="help-row"><span class="help-key"><kbd>1</kbd>–<kbd>9</kbd>
 </span><span>Dashboards / Budget / Burn-down / Transactions /

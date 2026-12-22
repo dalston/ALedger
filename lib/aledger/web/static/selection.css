@@ -45,3 +45,23 @@
   box-shadow:inset 0 0 0 2px var(--blue)}
 #txn-table tbody tr.vim-visual.cursor{
   box-shadow:inset 0 0 0 2px var(--blue),var(--shadow-sm)}
+
+/* Bulk edit: changed rows flash after the in-place refresh so
+   the update is visible; reduced-motion gets a steady ring. */
+@keyframes bulk-updated-flash {
+  0% { box-shadow: inset 0 0 0 2px var(--accent, #e8b45a);
+       filter: brightness(1.35); }
+  100% { box-shadow: inset 0 0 0 0 transparent;
+         filter: brightness(1); }
+}
+tr.bulk-updated { animation: bulk-updated-flash 2.2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  tr.bulk-updated { animation: none;
+    box-shadow: inset 0 0 0 2px var(--accent, #e8b45a); }
+}
+.bulk-to-row, .bulk-mode-row { display: flex; gap: .4rem;
+  align-items: center; }
+.bulk-to-row input, .bulk-mode-row input { flex: 1; min-width: 0; }
+.bulk-proposal { display: flex; gap: .4rem; align-items: center;
+  flex-wrap: wrap; }
+.bulk-hint { opacity: .75; font-size: .85em; }

@@ -61,7 +61,7 @@ clearly marked “Not yet migrated”, never silently omitted).
 | Transactions table, pagination Prev/Next, page info | ✅ | `/transactions`, 100/page (original page size) |
 | Sort by column | 🟡 | `?sort=date\|description`; header click-sort ⬜ |
 | Search + account filter + filter pills + reset | ✅ | Server-side, in URL (deep-linkable) |
-| Row select, multi-select, bulk edit panel | ✅ | Checkboxes + Bulk Edit in detail pane |
+| Row select, multi-select, bulk edit panel | ✅ | Checkboxes + Bulk Edit in detail pane (`B` focuses): date (fuzzy), From, To (+AI), status, tags add/remove/replace, comment append/replace/clear; amount/description rejected server-side; splits skip From/To with note; one undo; rows refresh in place + flash, selection/Editing kept, filter departures counted in toast |
 | Transaction detail panel (read-only + editable) | ✅ | Details tab; Edit is inline in the row (all fields, Enter/Esc, no dialog) |
 | Inline edit in table, account autocomplete | ✅ | Destination-only Account column (From in hover/focus tip; Editing shows From+To fields); inline row edit; datalist autocomplete |
 | Recategorize / batch update | ✅ | Preview (dry-run) + explicit confirm |

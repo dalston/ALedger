@@ -7,6 +7,8 @@ viewer gets 403; archived orgs get 409):
   DELETE /api/entry/<n>             delete -> 200 {index, changed}
   POST   /api/entry/undo            undo   -> 200 {undone, index}
   POST   /api/entry/<n>/tags        tag/untag -> 200 {entry, changed}
+  POST   /api/transactions/bulk-edit bulk edit -> 200 {updated, ...}
+         (services.bulk_edit; amount/description rejected)
 <n> is the 1-based journal index (`aledger entry list`).
 Organization: JSON body "organization", else ?organization= /
 X-Organization (deprecated household spellings via org_from).
@@ -36,6 +38,7 @@ from urllib.parse import parse_qs
 from ..core.errors import AledgerError
 from ..core.logging import redact
 from ..entry import logic
+from ..services import bulk_edit as _bulk
 
 __all__ = ["handle_entry"]
 
@@ -51,6 +54,7 @@ _FIELDS = {
     "delete": {"organization", "household"},
     "undo": {"organization", "household"},
     "tags": {"organization", "household", "tag", "action"},
+    "bulk": {"organization", "household", "indexes", "fields"},
 }
 _STR_FIELDS = ("description", "account", "from_account", "date",
                "tag", "status", "comment")
@@ -61,6 +65,8 @@ def _route(method: str, path: str):
     A known path with a wrong method returns ("method", None)."""
     if path == "/api/entry":
         return ("add", None) if method == "POST" else ("method", None)
+    if path == "/api/transactions/bulk-edit":
+        return ("bulk", None) if method == "POST" else ("method", None)
     if path == "/api/entry/undo":
         return ("undo", None) if method == "POST" else ("method", None)
     m = _ENTRY_RE.match(path)
@@ -106,6 +112,11 @@ def _validate(action: str, data: dict) -> str | None:
                       "from_account", "status", "tags",
                       "comment")):
         return "nothing to edit"
+    if action == "bulk":
+        if not isinstance(data.get("indexes"), list):
+            return "indexes must be a list"
+        if not isinstance(data.get("fields"), dict):
+            return "fields must be an object"
     if action == "tags":
         if not data.get("tag"):
             return "tag is required"
@@ -142,6 +153,13 @@ def _dispatch(action: str, index, organization: str, data: dict):
         result = logic.undo_last(organization)
         return 200, {"undone": result["undone"],
                      "index": result["index"], "changed": True}
+    if action == "bulk":
+        result = _bulk.bulk_edit(organization, data["indexes"],
+                                 data["fields"])
+        return 200, {k: result[k] for k in (
+            "updated", "changed_indexes", "unchanged_indexes",
+            "skipped", "fields_changed", "resolved_date",
+            "changed")}
     fn = logic.tag_transaction if data.get("action", "add") == "add" \
         else logic.untag_transaction
     result = fn(organization, index, data["tag"])

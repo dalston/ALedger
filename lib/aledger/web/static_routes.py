@@ -117,6 +117,8 @@ STATIC_FILES = {
         "txn-edit.js", "text/javascript; charset=utf-8"),
     "/static/txn-vim.js": (
         "txn-vim.js", "text/javascript; charset=utf-8"),
+    "/static/bulk-edit.js": (
+        "bulk-edit.js", "text/javascript; charset=utf-8"),
     "/static/txn-chart.css": (
         "txn-chart.css", "text/css; charset=utf-8"),
     "/static/txn-chart.js": (

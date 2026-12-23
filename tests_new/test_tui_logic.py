@@ -111,11 +111,10 @@ def test_classify_queue_suggestions(org, tmp_path):
     assert walmart.suggestion.account == "expenses:food:grocery"
     assert walmart.suggestion.source == "rules"
     assert walmart.suggestion.confidence == 1.0
-    # No specific rule matches ZEBRA MART, so the suggestion is the
-    # rules file's bare default (expenses:household), still source
-    # 'rules' — the queue item itself is uncategorized.
-    assert zebra.suggestion.account == "expenses:household"
-    assert zebra.suggestion.source == "rules"
+    # No specific rule matches ZEBRA MART: catch-all is
+    # Uncategorized, never the rules default household.
+    assert zebra.suggestion.account == "expenses:uncategorized"
+    assert zebra.suggestion.source == "uncategorized"
 
 
 def test_apply_classification_and_learn(org, tmp_path):

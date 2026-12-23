@@ -159,6 +159,7 @@ the fields to change (amount + description never bulk-edit):
  title="AI Suggestion for To account (proposal only)"
  aria-label="AI Suggestion for To account">✦</button></span></label>
 <span id="bulk-ai-proposal" class="bulk-proposal"></span>
+<button id="bulk-ai-assign" class="bulk-field" type="button" title="AI Auto-Assign selected transactions (per-transaction recommendation; applies at 60%+ confidence, one Undo)" aria-label="AI Auto-Assign selected transactions">✦ AI Auto-Assign selected</button>
 <label class="field"><span>Status</span>
 <select id="bulk-status" class="bulk-field">
 <option value="">Leave unchanged</option>
@@ -250,7 +251,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <link rel="stylesheet" href="/static/actions.css?v={v}"><link rel="stylesheet" href="/static/calendar.css?v={v}">
 <link rel="stylesheet" href="/static/settings.css?v={v}">
 <link rel="stylesheet" href="/static/org-picker.css?v={v}">
-<link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}"><link rel="stylesheet" href="/static/journal.css?v={v}"><link rel="stylesheet" href="/static/account-colors.css?v={v}"><link rel="stylesheet" href="/static/columns.css?v={v}"><link rel="stylesheet" href="/static/date-range.css?v={v}"><link rel="stylesheet" href="/static/txn-edit.css?v={v}"><link rel="stylesheet" href="/static/txn-chart.css?v={v}"><link rel="stylesheet" href="/static/assign.css?v={v}">
+<link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}"><link rel="stylesheet" href="/static/journal.css?v={v}"><link rel="stylesheet" href="/static/account-colors.css?v={v}"><link rel="stylesheet" href="/static/columns.css?v={v}"><link rel="stylesheet" href="/static/date-range.css?v={v}"><link rel="stylesheet" href="/static/txn-edit.css?v={v}"><link rel="stylesheet" href="/static/txn-chart.css?v={v}"><link rel="stylesheet" href="/static/assign.css?v={v}"><link rel="stylesheet" href="/static/status.css?v={v}">
 <script src="/static/theme.js?v={v}"></script></head>
 <body data-view="{esc(active)}"
  data-organization="{esc(data['organization'])}"
@@ -279,11 +280,10 @@ def render_page(data: dict, active: str, title: str, content: str,
 <span><kbd>⇧</kbd><kbd>↑↓←→</kbd> period</span><span><kbd>Alt</kbd>+<kbd>T</kbd> date range</span>
 <span><kbd>1</kbd>–<kbd>9</kbd> views · <kbd>0</kbd> Files</span>
 <span id="edit-status" role="status"></span>
-</footer></div>
+</footer><div id="status-bar"><span class="status-undo-redo"><button id="status-undo" type="button" disabled title="Undo (Ctrl+Z)" aria-label="Undo">↩ Undo</button><button id="status-redo" type="button" disabled title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↪ Redo</button></span><span id="status-messages" role="status" aria-live="polite"></span></div></div>
 <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
 {HELP_HTML}
 {entry_panel(data)}
-<div id="toast" role="status"></div>
 <script src="/static/keys.js?v={v}" defer></script>
 <script src="/static/search-core.js?v={v}" defer></script>
 <script src="/static/search.js?v={v}" defer></script>
@@ -295,5 +295,5 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/calendar.js?v={v}" defer></script><script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>
-<script src="/static/right-panel.js?v={v}" defer></script><script src="/static/chart-links.js?v={v}" defer></script><script src="/static/widget-select.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script><script src="/static/date-range.js?v={v}" defer></script><script src="/static/txn-edit.js?v={v}" defer></script><script src="/static/txn-vim.js?v={v}" defer></script><script src="/static/bulk-edit.js?v={v}" defer></script><script src="/static/txn-chart-core.js?v={v}" defer></script><script src="/static/txn-chart.js?v={v}" defer></script><script src="/static/panel-send.js?v={v}" defer></script><script src="/static/assign.js?v={v}" defer></script><script src="/static/agent-chat.js?v={v}" defer></script><script src="/static/ai-suggest.js?v={v}" defer></script>
+<script src="/static/right-panel.js?v={v}" defer></script><script src="/static/chart-links.js?v={v}" defer></script><script src="/static/widget-select.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script><script src="/static/date-range.js?v={v}" defer></script><script src="/static/txn-edit.js?v={v}" defer></script><script src="/static/txn-vim.js?v={v}" defer></script><script src="/static/bulk-edit.js?v={v}" defer></script><script src="/static/txn-chart-core.js?v={v}" defer></script><script src="/static/txn-chart.js?v={v}" defer></script><script src="/static/panel-send.js?v={v}" defer></script><script src="/static/assign.js?v={v}" defer></script><script src="/static/agent-chat.js?v={v}" defer></script><script src="/static/ai-suggest.js?v={v}" defer></script><script src="/static/status-bar.js?v={v}" defer></script><script src="/static/account-fit.js?v={v}" defer></script>
 </body></html>"""

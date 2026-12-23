@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..rules import Rules, match_account, DEFAULT_ACCOUNT
+from ..rules import Rules, DEFAULT_ACCOUNT
 
 __all__ = ["Categorization", "Categoriser", "KEYWORD_TABLE"]
 
@@ -61,8 +61,12 @@ class Categoriser:
         desc = (description or "").strip()
         if not desc:
             return Categorization(DEFAULT_ACCOUNT, "uncategorized", 0.0)
-        account = match_account(self.rules, desc)
-        if account != DEFAULT_ACCOUNT:
+        # Explicit rule match only. A rules-file bare-account2
+        # default (e.g. legacy expenses:household) is never the
+        # catch-all: no match -> learned -> keyword ->
+        # expenses:uncategorized (David, Dec 22 2026).
+        account = self.rules.match_rule(desc)
+        if account:
             return Categorization(account, "rules", 1.0)
         learned = self.learned.get(desc.lower())
         if learned:

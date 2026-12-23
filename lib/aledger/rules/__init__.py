@@ -64,6 +64,15 @@ class Rules:
     def match(self, description: str) -> str:
         return match_account(self, description)
 
+    def match_rule(self, description: str) -> str | None:
+        """Explicit `if` rule match only; None when no rule
+        matches (the bare-account2 default is NOT a match:
+        import catch-all is expenses:uncategorized)."""
+        for rule in self.rules:
+            if rule.matches(description):
+                return rule.account
+        return None
+
 
 def match_account(rules: Rules, description: str) -> str:
     """First matching rule's account, else the rules file's default

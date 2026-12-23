@@ -22,10 +22,11 @@ from .journal_text import (add_tag_to_comment, counter_posting_index,
 from .store import (block_hash as _hash, check_index as _check_index,
                     commit as _commit, entry_dict,
                     join_lines as _join, load as _load)
-from .undo import drop_undo, peek_undo
+from .history import history_state, redo_last, undo_last  # noqa: F401
 
 __all__ = ["add_transaction", "list_entries", "edit_transaction",
-           "delete_transaction", "undo_last", "tag_transaction",
+           "delete_transaction", "undo_last", "redo_last",
+           "history_state", "tag_transaction",
            "untag_transaction", "entry_dict", "DEFAULT_FROM_ACCOUNT"]
 
 DEFAULT_FROM_ACCOUNT = "assets:bank:checking"
@@ -223,78 +224,3 @@ def tag_transaction(organization: str, index: int, tag: str) -> dict:
 
 def untag_transaction(organization: str, index: int, tag: str) -> dict:
     return _tag_op(organization, index, tag, add=False)
-
-
-def _find_block(lines, bounds, index, block_hash) -> int:
-    """Block position (0-based) matching block_hash: prefer the
-    recorded index, else a unique match anywhere. Raises when the
-    journal changed too much to undo safely."""
-    def digest(pos):
-        s, e = bounds[pos]
-        return _hash("\n".join(lines[s:e]))
-    if isinstance(index, int) and 1 <= index <= len(bounds) \
-            and digest(index - 1) == block_hash:
-        return index - 1
-    matches = [i for i in range(len(bounds)) if digest(i) == block_hash]
-    if len(matches) == 1:
-        return matches[0]
-    raise AledgerError(
-        "bad-input",
-        "journal changed since that entry operation; "
-        "undo is no longer safe (nothing changed)")
-
-
-def undo_last(organization: str) -> dict:
-    """Apply the most recent inverse record. Not itself undoable."""
-    path, text, txns, bounds = _load(organization, write=True)
-    record = peek_undo(organization)
-    if record is None:
-        raise AledgerError("not-found",
-                           "nothing to undo for this organization")
-    lines = text.splitlines()
-    op, index = record["op"], record.get("index")
-    if op == "delete_at" and isinstance(record.get("orig_len"), int) \
-            and len(text) >= record["orig_len"] \
-            and _hash(text[:record["orig_len"]]) == \
-            record.get("orig_hash"):
-        new_text = text[:record["orig_len"]]  # exact inverse of add
-    elif op == "delete_at":
-        pos = _find_block(lines, bounds, index, record["block_hash"])
-        start, end = bounds[pos]
-        if end < len(lines) and not lines[end].strip():
-            end += 1
-        del lines[start:end]
-        new_text = _join(lines, text)
-    elif op == "insert_at":
-        block_lines = record["text"].splitlines()
-        if isinstance(index, int) and 1 <= index <= len(bounds):
-            at = bounds[index - 1][0]
-            lines[at:at] = block_lines + \
-                ([""] if record.get("blank_after") else [])
-        else:  # was the last entry (or journal now shorter): append
-            if lines and lines[-1].strip():
-                lines.append("")
-            lines += block_lines
-        new_text = _join(lines, text)
-    elif op == "replace_at":
-        pos = _find_block(lines, bounds, index, record["new_hash"])
-        start, end = bounds[pos]
-        lines[start:end] = record["text"].splitlines()
-        new_text = _join(lines, text)
-    elif op == "replace_many":  # one bulk edit, one undo
-        items = record.get("items") or []
-        # Verify every block before touching any (refuse whole).
-        resolved = [(_find_block(lines, bounds, i.get("index"),
-                                  i.get("new_hash")),
-                     i["text"].splitlines()) for i in items]
-        for pos, block_lines in resolved:
-            start, end = bounds[pos]
-            lines[start:end] = block_lines
-        index = items[0]["index"] if items else None
-        new_text = _join(lines, text)
-    else:  # pragma: no cover - _load validates ops
-        raise AledgerError("internal", "unknown undo record")
-    backup = _commit(organization, path, new_text, None)
-    drop_undo(organization)
-    return {"undone": record.get("undone", "add"), "index": index,
-            "backup": backup, "changed": True}

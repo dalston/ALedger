@@ -28,7 +28,7 @@ def test_icon_markup_hovertext_aria_no_text_labels():
         assert f'data-action="{action}"' in html
         assert f'data-tip="{tip}"' in html
         assert f'aria-label="{tip}"' in html
-    assert html.count("<svg") == 3
+    assert html.count("<svg") == 4  # Edit/Ask AI/Tag/Delete
     assert ">Edit<" not in html and ">Tag<" not in html
     assert ">Delete<" not in html
     assert 'data-amount="$-10.00"' in html  # for delete dialog
@@ -140,10 +140,10 @@ def test_action_tray_vertical_fade_no_actions_label():
     assert "tr:only-child .txn-actions" in css
     assert ".mini-txn:only-child .txn-actions" in css
     # Icons scale to row height: tray = row height (100% of
-    # cell/mini-row), 96px floor; buttons share it equally,
-    # 28-64px tall (44px touch height once row >=144px,
+    # cell/mini-row), 126px floor (4 icons); buttons share it equally,
+    # 28-64px tall (44px touch height once row >=188px,
     # width 44px always); glyph 46% of button, 14-30px.
-    assert "height:100%;min-height:96px" in css
+    assert "height:100%;min-height:126px" in css
     assert "justify-content:center" in css
     assert "flex:1 1 0;height:auto;min-height:28px;" \
         "max-height:64px" in css

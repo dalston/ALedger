@@ -11,10 +11,11 @@ from __future__ import annotations
 
 from .logic import (DEFAULT_FROM_ACCOUNT, add_transaction,
                     delete_transaction, edit_transaction, entry_dict,
-                    list_entries, tag_transaction, undo_last,
-                    untag_transaction)
+                    history_state, list_entries, redo_last,
+                    tag_transaction, undo_last, untag_transaction)
 
 __all__ = ["DEFAULT_FROM_ACCOUNT", "add_transaction",
            "delete_transaction", "edit_transaction", "entry_dict",
            "list_entries", "tag_transaction", "undo_last",
+           "redo_last", "history_state",
            "untag_transaction"]

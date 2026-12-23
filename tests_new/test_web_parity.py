@@ -90,7 +90,7 @@ def test_all_nav_pages_render_with_original_shell(tmp_path):
                             "Statistics", "Settings", "Agent",
                             'id="footer"', 'id="help-overlay"',
                             'id="entry-panel"', "Quick Entry",
-                            'id="toast"', "/static/themes.css"):
+                            'id="status-bar"', 'id="status-messages"', "/static/themes.css"):
                 assert marker2 in html, (path, marker2)
     finally:
         srv.shutdown()

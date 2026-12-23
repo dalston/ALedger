@@ -122,6 +122,7 @@ _PATHS = {
 # Alt+Shift+Delete is the no-prompt bypass (keys.js).
 ACTIONS = (
     ("edit", "Edit transaction", "E"),
+    ("ai", "Ask AI — auto-assign account", "I"),
     ("tag", "Tag transaction", "T"),
     ("delete", "Delete transaction",
      "Delete; Alt+Shift+Delete skips the prompt"),

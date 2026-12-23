@@ -225,7 +225,7 @@ def test_css_contracts():
     assert ".mini-txn.has-actions{padding-right:56px}" in actions
     assert ".mini-txn .icon-btn{width:44px;min-width:44px" \
         in actions
-    assert "height:100%;min-height:96px" in actions
+    assert "height:100%;min-height:126px" in actions
     assert "flex:1 1 0;height:auto;min-height:28px;" \
         "max-height:64px" in actions
     assert "clamp(14px,46cqh,30px)" in actions

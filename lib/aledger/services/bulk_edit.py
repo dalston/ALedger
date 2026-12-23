@@ -200,11 +200,23 @@ def _apply_accounts(block, txn, spec, index, skipped):
             block[line_no] = indent + accounts[pos] + rest[len(old):]
 
 
-def bulk_edit(organization: str, indexes, fields) -> dict:
+def bulk_edit(organization: str, indexes, fields,
+              account_map=None, undo_label=None,
+              undone="bulk-edit") -> dict:
     """Apply `fields` to every transaction in `indexes` (1-based
-    journal indexes). Returns updated entries + change summary."""
+    journal indexes). `account_map` {index: account} assigns a
+    per-transaction counter-account (AI auto-assign batch; one
+    undo record for all). Returns updated entries + summary."""
     wanted = _validate_indexes(indexes)
-    spec = _validate_fields(fields)
+    spec = _validate_fields(fields) if fields else {}
+    amap = {}
+    for idx, acct in (account_map or {}).items():
+        if idx not in wanted or not isinstance(acct, str):
+            _bad("account_map keys must be selected indexes")
+        validate_account(acct.strip())
+        amap[idx] = acct.strip()
+    if not spec and not amap:
+        _bad("fields must name at least one field to change")
     path, text, txns, bounds = load(organization, write=True)
     for index in wanted:
         check_index(index, len(txns))
@@ -215,7 +227,18 @@ def bulk_edit(organization: str, indexes, fields) -> dict:
         block = list(lines[start:end])
         old_block = "\n".join(block)
         _apply_header(block, spec)
-        _apply_accounts(block, txns[index - 1], spec, index, skipped)
+        ispec = spec
+        if index in amap:
+            # Counter-account side: destination for expenses,
+            # source for income (txn_flow decides, as assign).
+            from .journal_store import counter_account
+            flow = flow_dict(txns[index - 1])
+            side = ("to_account" if flow["destination"] ==
+                    counter_account(txns[index - 1])
+                    else "from_account")
+            ispec = {**spec, side: amap[index]}
+        _apply_accounts(block, txns[index - 1], ispec, index,
+                        skipped)
         new_block = "\n".join(block)
         if new_block != old_block:
             lines[start:end] = block
@@ -225,7 +248,9 @@ def bulk_edit(organization: str, indexes, fields) -> dict:
     backup = ""
     if changed:
         undo = {"op": "replace_many", "items": undo_items,
-                "undone": "bulk-edit"}
+                "undone": undone}
+        if undo_label:
+            undo["label"] = undo_label
         backup = commit(organization, path,
                         join_lines(lines, text), undo)
         _, _, txns, _ = load(organization)
@@ -235,7 +260,8 @@ def bulk_edit(organization: str, indexes, fields) -> dict:
         "unchanged_indexes": [i for i in wanted
                               if i not in changed],
         "skipped": skipped,
-        "fields_changed": [f for f in FIELDS if f in spec],
+        "fields_changed": [f for f in FIELDS if f in spec]
+            + (["to_account"] if amap and "to_account" not in spec else []),
         "resolved_date": (spec["date"].isoformat()
                           if "date" in spec else None),
         "backup": backup,

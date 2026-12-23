@@ -30,7 +30,7 @@ __all__ = ["Suggestion", "SuggestError", "SuggestionCache", "build_prompt",
 
 DEFAULT_TIMEOUT = 30  # a suggestion must not hang a TUI/web request
 MAX_DESCRIPTIONS = 50
-MAX_CANDIDATES = 100
+MAX_CANDIDATES = 500
 _UNCATEGORIZED = "expenses:uncategorized"
 _ACCOUNT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _\-]*(:[A-Za-z0-9][A-Za-z0-9 _\-]*)+$")
 _AMOUNT_RE = re.compile(r"[$€£₪]\s?-?[\d,]+(?:\.\d+)?"
@@ -91,10 +91,16 @@ def build_prompt(descriptions: Sequence[str], candidates: Sequence[str],
              '{"account": "<account>", "confidence": <0.0-1.0>, '
              '"rationale": "<one short sentence>"}']
     if cands:
-        lines.append("Choose the account from this list" + (
-            " if one fits; only if none fits, propose a new "
-            "expenses:/income: account." if allow_new else " — exactly as written:"))
+        lines.append("Current accounts (PRIMARY options — choose "
+            "one, exactly as written, whenever any fits; never a "
+            "bank account):")
         lines += [f"- {c}" for c in cands]
+        if allow_new:
+            lines.append("ONLY if none of the current accounts "
+                "fits, propose ONE new account following the same "
+                "naming conventions: lowercase colon hierarchy "
+                "under an existing top-level family "
+                "(expenses:/income:), e.g. expenses:food:bakery.")
     else:
         lines.append("Propose one expenses:/income: account, e.g. expenses:food:grocery.")
     lines.append("Transaction description:" if len(descs) == 1 else
@@ -237,25 +243,24 @@ def suggest_each(descriptions, candidates, *, client=None,
             for d in descriptions]
 
 def default_candidates(organization: str | None = None) -> list[str]:
-    """The organization's own expenses:/income: leaf accounts from its
-    journal (uncategorized excluded), else the keyword table's accounts."""
+    """FULL current account list from the journal (primary AI
+    options; uncategorized excluded), else keyword accounts."""
     if organization:
         try:
             from ..core.paths import journal_file
             from ..journal import parse_file
             path = journal_file(organization)
             if path.is_file():
-                accounts = {p.account for t in parse_file(path) for p in t.postings
-                            if p.account.split(":", 1)[0] in ("expenses", "income")}
-                accounts.discard(_UNCATEGORIZED)
-                leaves = [a for a in accounts
-                          if not any(b.startswith(a + ":") for b in accounts)]
-                if leaves:
-                    return sorted(leaves)[:80]
-        except Exception:  # noqa: BLE001 — fall back, never break the proposal
+                accounts = sorted({p.account for t in
+                    parse_file(path) for p in t.postings} -
+                    {_UNCATEGORIZED})
+                if accounts:
+                    return accounts[:MAX_CANDIDATES]
+        except Exception:  # noqa: BLE001 — fall back, never break
             pass
     from ..categorize import KEYWORD_TABLE
-    return sorted({a for _kw, a in KEYWORD_TABLE} | {"expenses:household"})
+    return sorted({a for _kw, a in KEYWORD_TABLE})
+
 
 def format_suggestion(s: Suggestion) -> str:
     """One line: account (ai, confidence) + new/cached flags + rationale."""
@@ -285,15 +290,5 @@ def run_suggest_cli(descriptions, organization: str | None = None,
               "or accept+learn in `aledger classify`):")
         print(snippet)
     return 0
-
-# Coordinator wiring (cli.py/cli_dispatch.py not owned here):
-# `categorize --ai [--allow-new] [--candidate A]... [--json]
-# [--organization H] DESC...` -> run_suggest_cli(...), mapping
-# SuggestError ollama-model-missing->"ollama-model", bad-input->
-# "bad-input", else "ollama" (hint=exc.hint); exact patch in slice
-# report. import --ai-suggest: preview annotation only via
-# suggest_each(); --write still writes uncategorized unless
-# separately confirmed; Ollama failure = one coded line, import
-# proceeds. Never auto-apply, in any surface.
 
 suggest_category = suggest_account  # legacy name

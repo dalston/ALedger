@@ -1,0 +1,60 @@
+/* Status bar: bottom strip, undo/redo left, passive timed
+   messages right. Always visible (phone: above thumb bar,
+   shortcut footer hidden but status bar stays); print hides.
+   Message colours: theme surface + fg (AA in every theme),
+   never accent-on-highlight. Fixed height: no layout shift. */
+#status-bar{display:flex;align-items:center;gap:10px;
+ min-height:34px;padding:3px 12px;background:var(--bg-surface);
+ color:var(--fg-muted);font-size:.88rem;
+ box-shadow:0 -2px 10px rgba(0,0,0,.16);position:relative;z-index:60}
+#status-bar .status-undo-redo{display:flex;gap:4px;flex:none}
+#status-bar .status-undo-redo button{min-width:40px;min-height:32px;
+ padding:2px 10px;border-radius:8px;background:var(--bg-raised);
+ color:var(--fg);font-weight:600}
+#status-bar .status-undo-redo button:disabled{opacity:.35}
+#status-bar .status-undo-redo button:focus-visible{outline:none;
+ box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--blue)}
+#status-messages{margin-left:auto;display:flex;gap:8px;
+ justify-content:flex-end;align-items:center;min-width:0;
+ overflow:hidden}
+.status-msg{display:inline-flex;align-items:center;gap:8px;
+ background:var(--bg-raised);color:var(--fg);
+ border-radius:999px;padding:4px 6px 4px 14px;max-width:min(560px,86vw);
+ box-shadow:var(--shadow-sm);white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis;transition:opacity .25s ease}
+.status-msg>span{overflow:hidden;text-overflow:ellipsis}
+.status-msg.error{color:var(--fg);
+ box-shadow:inset 0 0 0 2px var(--red),var(--shadow-sm)}
+.status-msg.leaving{opacity:0}
+.status-msg-action{min-height:32px;padding:2px 14px;
+ border-radius:999px;background:var(--blue);color:var(--bg);
+ font-weight:700;flex:none}
+.status-msg-close{min-width:32px;min-height:32px;border-radius:999px;
+ background:transparent;color:var(--fg-muted);flex:none}
+.status-msg-action:focus-visible,.status-msg-close:focus-visible{
+ outline:none;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--blue)}
+@media (max-width:720px){
+ #status-bar{padding:3px 8px;min-height:40px}
+ .status-msg{max-width:calc(100vw - 130px)}}
+@media (prefers-reduced-motion:reduce){
+ .status-msg{transition:none}}
+@media print{#status-bar{display:none}}
+/* Long account names (account-fit.js): stepwise smaller font,
+   wrap after colons, max two lines, fixed field box. */
+.acct-fit-host{position:relative}
+.acct-fit-overlay{position:absolute;inset:0;display:flex;
+ align-items:center;padding:0 9px;pointer-events:none;
+ overflow:hidden;line-height:1.15;color:inherit;
+ display:-webkit-box;-webkit-line-clamp:2;
+ -webkit-box-orient:vertical;overflow-wrap:anywhere}
+.acct-fit-overlay[hidden]{display:none}
+input.acct-fit-hidden-text{color:transparent!important;
+ caret-color:var(--fg)}
+.acct-fit-1{font-size:.86em}
+.acct-fit-2{font-size:.74em}
+.acct-fit-3{font-size:.64em}
+.dest-only.acct-fit-1,.dest-only.acct-fit-2,.dest-only.acct-fit-3,
+.mini-acct.acct-fit-1,.mini-acct.acct-fit-2,.mini-acct.acct-fit-3{
+ white-space:normal;overflow-wrap:anywhere;line-height:1.15;
+ display:-webkit-box;-webkit-line-clamp:2;
+ -webkit-box-orient:vertical;overflow:hidden}

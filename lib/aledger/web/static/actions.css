@@ -42,13 +42,13 @@ tr:focus-within .icon-btn,.mini-txn:focus-within .icon-btn,
    so a tall multi-line row gets tall icons and a short
    row small ones, buttons sharing the height equally
    (flex rule below). Bounds: button height 28-64px, so
-   the tray never shrinks under 96px (3*28 + 2*2 gap +
+   the tray never shrinks under 126px (4*28 + 3*2 gap +
    2*4 padding) -- on a shorter row it holds that minimum
    centred over the row, over the reserved gutter only,
    obscuring no text (first/last rows anchor inward,
    below, so the scroll wrap never clips it). 44px touch
    height is preserved wherever the row allows it (row
-   >=144px); width stays 44px at every size. Past a
+   >=188px); width stays 44px at every size. Past a
    204px row buttons cap at 64px and centre in the tray,
    whose background still spans the full row. Absolute
    positioning + reserved gutter: reveal/scale shifts
@@ -56,7 +56,7 @@ tr:focus-within .icon-btn,.mini-txn:focus-within .icon-btn,
 #txn-table .txn-actions,.mini-txn .txn-actions{
  position:absolute;right:0;top:50%;z-index:5;
  transform:translateY(-50%);
- height:100%;min-height:96px;
+ height:100%;min-height:126px;
  display:flex;flex-direction:column;justify-content:center;
  gap:2px;
  padding:4px;border-radius:12px;border:0;

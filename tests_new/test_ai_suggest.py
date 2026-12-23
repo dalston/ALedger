@@ -142,7 +142,7 @@ def test_default_candidates_from_org(org):
     cands = default_candidates(ORG)
     assert "expenses:food:grocery" in cands
     assert "expenses:uncategorized" not in cands
-    assert not any(c.startswith(("assets:", "equity:")) for c in cands)
+    assert "assets:bank:checking" in cands  # full current list
     assert default_candidates(None)  # keyword-table fallback
 
 # --- CLI: rules suggest (disjoint module) + shared categorize body ---

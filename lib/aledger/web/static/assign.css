@@ -28,7 +28,7 @@
   margin:10px 0;overflow-wrap:anywhere}
 .assign-from{color:var(--fg-muted);overflow-wrap:anywhere}
 .assign-account-field input{font-size:1.15rem;width:100%}
-.assign-suggestion{color:var(--teal);font-weight:600;min-height:1.2em;
+.assign-suggestion{color:inherit;font-weight:600;min-height:1.2em;
   overflow-wrap:anywhere}
 .assign-proposal{display:flex;flex-wrap:wrap;gap:8px;align-items:center;
   margin:6px 0}
@@ -56,7 +56,7 @@
 .assign-row-date{color:var(--fg-muted);flex:none}
 .assign-row.cursor .assign-row-date{color:inherit}
 .assign-row-desc{flex:1;min-width:0;overflow-wrap:anywhere}
-.assign-row-acct{color:var(--teal);overflow-wrap:anywhere}
+.assign-row-acct{color:inherit;overflow-wrap:anywhere}
 .assign-tag-chip{min-height:32px;font-size:.85rem;margin-left:6px}
 .assign-thumbbar{display:none}
 @keyframes assign-flash{from{background:var(--green)}to{background:transparent}}
@@ -113,5 +113,5 @@
   border-radius:var(--radius);min-width:40px;min-height:40px;
   margin-left:6px;vertical-align:middle}
 .ai-suggest-proposal{display:flex;flex-wrap:wrap;gap:6px;
-  align-items:center;margin:4px 0;color:var(--teal)}
+  align-items:center;margin:4px 0;color:inherit}
 .ai-suggest-proposal button{min-height:36px}

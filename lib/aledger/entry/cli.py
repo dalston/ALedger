@@ -97,6 +97,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("undo", parents=[mutate],
                    help="undo the last entry operation")
+    sub.add_parser("redo", parents=[mutate],
+                   help="redo the last undone entry operation")
 
     for name in ("tag", "untag"):
         p = sub.add_parser(name, parents=[mutate],
@@ -137,9 +139,11 @@ def _run(args) -> int:
     elif cmd == "delete":
         result = logic.delete_transaction(organization, args.index)
         human = f"deleted entry {args.index} (undo: aledger entry undo)"
-    elif cmd == "undo":
-        result = logic.undo_last(organization)
-        human = f"undid {result['undone']} of entry {result['index']}"
+    elif cmd in ("undo", "redo"):
+        result = (logic.undo_last if cmd == "undo"
+                  else logic.redo_last)(organization)
+        human = (f"{'undid' if cmd == 'undo' else 'redid'} "
+                 f"{result['label']} of entry {result['index']}")
     elif cmd in ("tag", "untag"):
         fn = logic.tag_transaction if cmd == "tag" \
             else logic.untag_transaction

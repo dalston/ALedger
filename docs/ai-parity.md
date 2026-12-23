@@ -93,3 +93,10 @@ Files 0. Left Accounts picker panel unchanged.
   pinned period bar, no horizontal scroll, portrait/landscape
 - TUI parity: `classify` a/e/l/i/Space/A/`/`/u/Delete plus
   `t` quick-tag, `T` bulk-assign-by-tag, progress header
+
+## Ask AI auto-assign (Dec 22, 2026)
+
+- Tray action ✦ Ask AI (`I`) on transaction rows + Accounts queue + Bulk Edit "AI Auto-Assign selected": full current account list is the primary prompt options; new account only if none fits, following lowercase colon-hierarchy naming. Applies at ≥60% confidence (≥80% for a new account); below threshold it only proposes. One undo record per batch; subtle Undo in the status-bar message.
+- From accounts never get AI assistance (no sparkle on any From field; Editing rows use the tray action, not field sparkles).
+- Feedback: passive timed status-bar messages (bottom right), never inline coloured text on highlighted rows.
+- Import catch-all: `expenses:uncategorized`, never `expenses:household`; legacy rules-file bare-`account2` defaults are ignored on import and flagged in Import preview / Rules footer.

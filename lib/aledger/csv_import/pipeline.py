@@ -141,6 +141,7 @@ def preview_import(text: str, journal_path, rules: Rules, *,
         # Legacy alias (pre-Account terminology).
         "categories": account_candidates(txns, rules),
         "errors": row_errors,
+        "catch_all": DEFAULT_ACCOUNT, "rules_default": rules.default_account,
         "counts": {"rows": len(out), "duplicates": duplicates,
                    "low_confidence": low,
                    "uncategorised": uncategorised,

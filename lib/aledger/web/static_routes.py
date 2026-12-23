@@ -138,6 +138,12 @@ STATIC_FILES = {
         "agent-chat.js", "text/javascript; charset=utf-8"),
     "/static/ai-suggest.js": (
         "ai-suggest.js", "text/javascript; charset=utf-8"),
+    "/static/status-bar.js": (
+        "status-bar.js", "text/javascript; charset=utf-8"),
+    "/static/status.css": (
+        "status.css", "text/css; charset=utf-8"),
+    "/static/account-fit.js": (
+        "account-fit.js", "text/javascript; charset=utf-8"),
 }
 _cache: dict[str, tuple[bytes, str]] = {}
 

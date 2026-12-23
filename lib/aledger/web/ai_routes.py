@@ -1,4 +1,6 @@
-"""web.ai_routes — POST /api/ai/suggest (AI account proposals).
+"""web.ai_routes — POST /api/ai/suggest (proposals) +
+POST /api/ai/auto-assign {index|indexes} (write ACL; applies
+at confidence threshold, one undo; services.ai_assign).
 
 Body: {"description": "..."} XOR {"descriptions": ["...", ...]},
 optional "candidates": ["expenses:...", ...] (default: the
@@ -53,6 +55,7 @@ from ..core.logging import redact
 __all__ = ["handle_ai", "clear_caches"]
 
 _PATH = "/api/ai/suggest"
+_ASSIGN_PATH = "/api/ai/auto-assign"
 _FIELDS = {"organization", "household", "description",
            "descriptions", "candidates", "allow_new", "per_item"}
 _STATUS = {"bad-input": 400, "ollama-unreachable": 503,
@@ -106,7 +109,7 @@ def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
     headers/command/verbose). `client_factory` (tests only) is a
     zero-arg callable returning a chat(prompt)->str client; default
     builds one from config per request (cheap; no connection)."""
-    if parsed.path != _PATH:
+    if parsed.path not in (_PATH, _ASSIGN_PATH):
         return False
     if getattr(handler, "command", "") != "POST":
         handler._json(405, {"error": "method not allowed"})
@@ -117,17 +120,55 @@ def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
     if err:
         handler._json(400, {"error": err})
         return True
-    err = _validate(data)
-    if err:
-        handler._json(400, {"error": err, "code": "bad-input"})
-        return True
+    assign = parsed.path == _ASSIGN_PATH
+    if assign:
+        unknown = set(data) - {"organization", "household",
+                               "index", "indexes"}
+        indexes = data.get("indexes") or (
+            [data["index"]] if "index" in data else None)
+        if unknown or not isinstance(indexes, list) or not indexes:
+            handler._json(400, {"error": "send index or indexes",
+                                "code": "bad-input"})
+            return True
+    else:
+        err = _validate(data)
+        if err:
+            handler._json(400, {"error": err, "code": "bad-input"})
+            return True
     qs = parse_qs(parsed.query)
     organization = org_from(qs, handler.headers, data)
     user = handler.headers.get("X-User", "local")
-    try:  # read-only compute: viewer allowed, no-access denied
-        handler._require(user, organization, "read")
+    try:  # suggest=read-only compute; auto-assign writes
+        handler._require(user, organization,
+                         "write" if assign else "read")
     except PermissionError as exc:
         handler._json(403, {"error": redact(str(exc))})
+        return True
+    if assign:
+        from ..core.errors import AledgerError
+        from ..entry import logic as _logic
+        from ..services.ai_assign import ai_auto_assign
+        try:
+            client = client_factory() if client_factory else None
+            result = ai_auto_assign(organization, indexes,
+                                    client=client)
+        except SuggestError as exc:
+            handler._json(_STATUS.get(exc.code, 502),
+                          {"error": exc.message, "code": exc.code,
+                           "hint": exc.hint})
+            return True
+        except AledgerError as exc:
+            handler._json(409 if exc.code == "archived" else 400,
+                          {"error": redact(exc.message),
+                           "code": exc.code})
+            return True
+        except Exception as exc:
+            handler._error_response(exc)
+            return True
+        handler._json(200, {"organization": organization,
+                            **result,
+                            "history": _logic.history_state(
+                                organization)})
         return True
     descriptions = data.get("descriptions") or [data["description"]]
     candidates = data.get("candidates") \

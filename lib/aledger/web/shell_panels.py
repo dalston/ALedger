@@ -107,15 +107,14 @@ while anything is selected</span></div></div>
 <div class="help-section"><h4>Transaction Actions</h4>
 <div class="help-row"><span class="help-key">Icons</span>
 <span>Row actions are icons; hover or focus shows the action
-and its shortcut (Edit ✎ · Tag · Delete · AI Suggestion ✦)</span></div>
+and its shortcut (Edit ✎ · Ask AI ✦ auto-assign · Tag · Delete)</span></div>
 <div class="help-row"><span class="help-key"><kbd>Shift</kbd>+<kbd>E</kbd></span>
 <span>Toggle Editing mode on/off (same as the
 Read-Only/Editing button). Transaction selections stay
 selected across mode switches</span></div>
 <div class="help-row"><span class="help-key"><kbd>E</kbd> /
 <kbd>T</kbd> / <kbd>I</kbd></span>
-<span>Edit / Tag / AI Suggestion for the highlighted
-transaction (edit mode; I where an AI action exists).
+<span>Edit / Ask AI (auto-assigns To at 60%+ confidence, 80%+ new account; below that only proposes) / Tag (Editing mode). From accounts never get AI.
 Edit is inline in the row — every field, Enter saves,
 Esc reverts, no dialog. Account column shows the
 destination account only; hover/focus shows From;
@@ -142,8 +141,9 @@ Undo last entry)</span></div></div>
 <div class="help-row"><span class="help-key"><kbd>y</kbd></span><span>Yank description + account of selected (or cursor) rows to the clipboard</span></div>
 <div class="help-row"><span class="help-key"><kbd>d</kbd></span><span>Delete selected (or cursor) transactions — always prompted, like <kbd>Delete</kbd></span></div>
 <div class="help-row"><span class="help-key"><kbd>u</kbd></span><span>Editing: undo last entry. Read-Only: <kbd>u</kbd> still toggles Uncategorized only</span></div>
+<div class="help-row"><span class="help-key"><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>⇧</kbd>+<kbd>Z</kbd></span><span>Undo / redo transaction editing (account, inline edit, bulk edit, AI auto-assign, delete, tag, date/status/comment). Session-persistent: survives reloads and view switches; status-bar ↩/↪ buttons name the action; a new edit clears redo; status-bar messages report results with a subtle Undo after AI Auto-Assign</span></div>
 <div class="help-row"><span class="help-key"><kbd>.</kbd></span><span>Editing: repeat the last To-account change (From/To edit, inline edit, or bulk apply) on the cursor row</span></div>
-<div class="help-row"><span class="help-key"><kbd>B</kbd></span><span>Bulk Edit panel for selected rows (Space/<kbd>v</kbd> visual): date (fuzzy), From, To (+ AI Suggestion), status, tags add/remove/replace, comment append/replace/clear — amount and description never bulk-edit. <kbd>Enter</kbd> applies, <kbd>Esc</kbd> back to rows; updated rows flash in place, selection + Editing kept, one Undo restores the batch</span></div></div>
+<div class="help-row"><span class="help-key"><kbd>B</kbd></span><span>Bulk Edit panel for selected rows (Space/<kbd>v</kbd> visual): date (fuzzy), From, To (+ AI Suggestion; ✦ AI Auto-Assign selected assigns each selected transaction individually, one Undo), status, tags add/remove/replace, comment append/replace/clear — amount and description never bulk-edit. <kbd>Enter</kbd> applies, <kbd>Esc</kbd> back to rows; updated rows flash in place, selection + Editing kept, one Undo restores the batch</span></div></div>
 <div class="help-section"><h4>Views</h4>
 <div class="help-row"><span class="help-key"><kbd>1</kbd>–<kbd>9</kbd>,
 <kbd>0</kbd></span><span>Dashboards / Budget / Burn-down /
@@ -152,7 +152,7 @@ Import, then <kbd>0</kbd> Files (owner/editor only)</span></div>
 <div class="help-row"><span class="help-key">Accounts</span>
 <span>Rapid assign queue: <kbd>j</kbd>/<kbd>k</kbd> next/prev,
 <kbd>Enter</kbd> accept account, <kbd>E</kbd> edit account,
-<kbd>T</kbd> quick-tag, <kbd>I</kbd> AI Suggestion,
+<kbd>T</kbd> quick-tag, <kbd>I</kbd> Ask AI auto-assign,
 <kbd>s</kbd> skip, <kbd>u</kbd> undo, <kbd>B</kbd> bulk assign,
 <kbd>Space</kbd>/<kbd>v</kbd> select rows</span></div>
 <div class="help-row"><span class="help-key"><kbd>n</kbd></span>

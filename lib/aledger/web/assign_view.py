@@ -139,7 +139,7 @@ def _card(item, dis: str) -> str:
 <button id="assign-accept" class="btn-primary" type="button" {dis}
  title="Accept account and advance (Enter)">✓ Accept</button>
 <button id="assign-ai" type="button" {dis}
- title="AI Suggestion — proposal only (I)">✦ AI Suggestion</button>
+ title="Ask AI — auto-assign account (I)">✦ Ask AI</button>
 <button id="assign-skip" type="button" {dis}
  title="Skip for now (s)">Skip</button>
 <button id="assign-undo" type="button" {dis}

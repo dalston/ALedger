@@ -93,7 +93,7 @@ aledger quickstart FILE.csv --organization organization-1
 | `rules list\|show\|generate\|edit` | List/show rules files; `generate --from-journal [--write]` learns rules from journal history; `edit` opens `$EDITOR` |
 | `budget init --from D --to D [--period auto] [--write]` | Generate a budget from actuals (fuzzy dates: `last 6 months`, `jan`, `ytd`); `budget show [--month YYYY-MM]` compares budgeted vs actual |
 | `remote status\|balance\|transactions\|organizations\|check\|import` | Workstation client for the container API (`ALEDGER_URL`, default `http://127.0.0.1:8080`) |
-| `categorize DESC [--ai] [--allow-new] [--json]` | Rules/keyword account; `--ai` local-AI proposal only. Also `rules suggest PATTERN`; TUI classify `i`; Web AI Suggestion icon in every account drop-down (docs/ai-parity.md) |
+| `categorize DESC [--ai] [--allow-new] [--json]` | Rules/keyword account; `--ai` local-AI proposal only. Also `rules suggest PATTERN`; TUI classify `i`; Web Ask AI tray action auto-assigns To account (60%+ confidence, 80%+ new account; From never AI-assisted); AI Suggestion in To drop-downs (docs/ai-parity.md) |
 | Web Rules tab (`8`) | GUI rules editor: Search → file dropdown → Save (dirty only, diff preview, undo); fuzzy autocomplete, new accounts, Ctrl/Shift multi-select + bulk assign account, Esc reverts. Read-Only toggle = view-only; Editing edits pattern, account, comment, and priority (row order); Matches is derived |
 | `accounts [--list] [--rename OLD NEW --yes] [--merge OLD NEW --yes]` | Account tree TUI (curses; legacy alias `categories`); `--list` prints tree + balances; rename/merge rewrite journal postings + rules (backup, re-parse) |
 | `calendar [--print [YYYY-MM]] [--day YYYY-MM-DD]` | Month-view TUI (curses) with per-day expense totals; `--print` / `--day` are headless |
@@ -399,3 +399,6 @@ sudo zypper install mozilla-fira-fonts
 For the Nerd Font variant, install `FiraSans.zip` from the
 [Nerd Fonts releases](https://github.com/ryanoasis/nerd-fonts/releases)
 into `~/.local/share/fonts/`, then `fc-cache -f` and reload.
+
+| Undo/redo | Status-bar ↩ Undo / ↪ Redo + `Ctrl+Z` / `Ctrl+Shift+Z` (`Ctrl+Y`): session-persistent transaction-edit history (account/inline/bulk/AI-assign/delete/tag/date/status/comment), survives reloads; new edit clears redo. Feedback is passive timed messages at the bottom-right of the status bar |
+| Import catch-all | No rule/learned/keyword/AI match → `expenses:uncategorized` (Uncategorized), never `expenses:household`; a legacy rules-file bare-`account2` default is ignored on import and flagged in Import preview + Rules footer |

@@ -156,8 +156,8 @@ if HOME DEPOT|TARGET|AMAZON.COM
 if SOUTHWEST AIRLINES|EXAMPLE HOTEL|ENTERPRISE RENT
  account2 expenses:travel
 
-# --- fallback ---
-account2 expenses:household
+# --- fallback: catch-all is Uncategorized ---
+account2 expenses:uncategorized
 """
 
 HEADER = """; ALedger example data -- SYNTHETIC, no real people or accounts.

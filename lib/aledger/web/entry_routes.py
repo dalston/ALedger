@@ -5,7 +5,8 @@ viewer gets 403; archived orgs get 409):
   POST   /api/entry                 add    -> 201 {entry}
   PATCH  /api/entry/<n>             edit   -> 200 {entry, changed}
   DELETE /api/entry/<n>             delete -> 200 {index, changed}
-  POST   /api/entry/undo            undo   -> 200 {undone, index}
+  POST   /api/entry/undo|redo       -> 200 {undone,label,history}
+  POST   /api/entry/history         -> 200 {history} (labels/depths)
   POST   /api/entry/<n>/tags        tag/untag -> 200 {entry, changed}
   POST   /api/transactions/bulk-edit bulk edit -> 200 {updated, ...}
          (services.bulk_edit; amount/description rejected)
@@ -53,6 +54,8 @@ _FIELDS = {
              "comment"},
     "delete": {"organization", "household"},
     "undo": {"organization", "household"},
+    "redo": {"organization", "household"},
+    "history": {"organization", "household"},
     "tags": {"organization", "household", "tag", "action"},
     "bulk": {"organization", "household", "indexes", "fields"},
 }
@@ -67,8 +70,10 @@ def _route(method: str, path: str):
         return ("add", None) if method == "POST" else ("method", None)
     if path == "/api/transactions/bulk-edit":
         return ("bulk", None) if method == "POST" else ("method", None)
-    if path == "/api/entry/undo":
-        return ("undo", None) if method == "POST" else ("method", None)
+    if path in ("/api/entry/undo", "/api/entry/redo",
+                "/api/entry/history"):
+        action = path.rsplit("/", 1)[1]
+        return (action, None) if method == "POST" else ("method", None)
     m = _ENTRY_RE.match(path)
     if m:
         index = int(m.group(1))
@@ -149,10 +154,15 @@ def _dispatch(action: str, index, organization: str, data: dict):
     if action == "delete":
         result = logic.delete_transaction(organization, index)
         return 200, {"index": result["index"], "changed": True}
-    if action == "undo":
-        result = logic.undo_last(organization)
+    if action in ("undo", "redo"):
+        result = (logic.undo_last if action == "undo"
+                  else logic.redo_last)(organization)
         return 200, {"undone": result["undone"],
-                     "index": result["index"], "changed": True}
+                     "label": result["label"],
+                     "index": result["index"], "changed": True,
+                     "history": result["history"]}
+    if action == "history":
+        return 200, {"history": logic.history_state(organization)}
     if action == "bulk":
         result = _bulk.bulk_edit(organization, data["indexes"],
                                  data["fields"])

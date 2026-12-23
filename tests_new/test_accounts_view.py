@@ -135,7 +135,7 @@ def test_assign_view_viewer_readonly_and_empty_queue():
 def test_assign_js_contract():
     js = _read(STATIC / "assign.js")
     for needle in ('"/api/assign"', '"/api/assign/tag"',
-                   '"/api/entry/undo"', '"/api/ai/suggest"',
+                   '"/api/entry/undo"', '"/api/ai/auto-assign"',
                    "learn_rule", "aledger-quick-tags:",
                    "localStorage", "visual", "selectTagged",
                    "Remove temp tag", 'mode: "remove"',
@@ -190,13 +190,10 @@ def test_agent_markup_and_js_contract():
 
 def test_ai_suggest_coverage_selectors():
     js = _read(STATIC / "ai-suggest.js")
-    for needle in ('"#entry-account"', '"#entry-from"',
-                   '".flow-from"', '".flow-to"',
-                   '".ie-from"', '".ie-to"',
-                   '"#bulk-from-account"',
+    # To-only: From accounts never get AI (Dec 22).
+    for needle in ('"#entry-account"', '".ie-to"',
                    '"/api/ai/suggest"', "MutationObserver",
                    "data-description", "#entry-desc",
-                   "assets|liabilities|income",
                    "expenses|income", "cache",
                    "ev.altKey", "Use", "Dismiss"):
         assert needle in js, needle

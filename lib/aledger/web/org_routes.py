@@ -59,11 +59,10 @@ class OrgRoutesMixin:
         if not users_file.is_file():
             return
         try:
-            import yaml
+            from ..core import yamlmini
             from ..core.atomic import atomic_write
             atomic_write(users_file,
-                         yaml.safe_dump(self.acl.to_mapping(),
-                                        sort_keys=False))
+                         yamlmini.dump(self.acl.to_mapping()))
         except OSError:
             pass
 

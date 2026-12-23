@@ -123,7 +123,8 @@ def run_hledger(journal: Path, root: Path, command, flags, terms,
         binary = shutil.which("hledger") or ""
     if not binary:
         raise HledgerError("hledger_not_found",
-                           "hledger binary not found on PATH")
+                           "hledger binary not found on PATH (optional; "
+                           "built-in reports/check do not need it)")
     argv = [binary, "-f", str(journal), *tail]  # -f injected by us only
     env = {"PATH": os.environ.get("PATH", ""), "HOME": str(root)}
     try:
@@ -131,7 +132,8 @@ def run_hledger(journal: Path, root: Path, command, flags, terms,
                       shell=False, env=env, cwd=str(root))
     except FileNotFoundError:
         raise HledgerError("hledger_not_found",
-                           "hledger binary not found on PATH") from None
+                           "hledger binary not found on PATH (optional; "
+                           "built-in reports/check do not need it)") from None
     except subprocess.TimeoutExpired:
         raise HledgerError("hledger_timeout",
                            "hledger query timed out") from None

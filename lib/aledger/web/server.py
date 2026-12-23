@@ -5,6 +5,7 @@ import sys
 from http.server import ThreadingHTTPServer
 
 from ..auth import ACL
+from ..core import yamlmini
 from ..core.config import load_config, web_token
 from ..core.paths import data_root
 from .handlers import make_handler
@@ -30,9 +31,8 @@ def run_server(host: str = "127.0.0.1", port: int = 8080,
         acl = ACL.from_mapping({"users": {user: {"organizations": {}}}})
         acl.grant(user, cfg["organizations"]["default"], "owner")
     else:
-        import yaml
         acl = ACL.from_mapping(
-            yaml.safe_load(users_file.read_text()) or {})
+            yamlmini.load(users_file.read_text()) or {})
     handler = make_handler(acl, token, token_required,
                            verbose=verbose, single_user=single_user)
     server = ThreadingHTTPServer((host, port), handler)

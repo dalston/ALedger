@@ -14,7 +14,8 @@
 ```bash
 git clone https://github.com/dalston/ALedger.git
 cd ALedger
-pip install -e .                 # core deps (pyyaml)
+# No install needed: stdlib only (core.yamlmini replaces PyYAML).
+# Optional: pip install -e .  # console script only, no deps
 
 # First run — pick one:
 bin/aledger quickstart statement.csv   # new organization from a bank CSV (preview only)
@@ -173,6 +174,36 @@ bin/refresh.sh --no-ssh --no-pull  # skip ssh-agent/ssh-add and git pull
 bin/refresh.sh --diagnose        # docker ps + logs + curl /api/health (no rebuild)
 docker build -t aledger:latest .
 docker compose up --build        # web on http://127.0.0.1:8080
+```
+
+Build network: **default build needs no network** beyond pulling
+`python:3.12-slim` (ships python3 + ca-certificates). No apt, no
+pip/PyPI — app is stdlib-only, hledger binary optional (built-in
+parser/reports/check are core; MCP `hledger_query` returns a coded
+error without it).
+
+Opt-in extras, only where apt mirrors are reachable:
+
+```bash
+docker build --build-arg INSTALL_EXTRAS=1 -t aledger:latest .
+bin/refresh.sh --with-hledger    # hledger + python3-yaml via apt
+ALEDGER_INSTALL_EXTRAS=1 docker compose up --build
+```
+
+`apt-get update` taking minutes then `Unable to locate package`
+= apt sources/mirror unreachable or incomplete in the build
+environment, not a Dockerfile syntax issue. Usual Docker fixes:
+
+```bash
+docker build --network=host --build-arg INSTALL_EXTRAS=1 .
+bin/refresh.sh --with-hledger --build-network-host
+docker build --build-arg INSTALL_EXTRAS=1 \
+  --build-arg HTTP_PROXY=http://proxy:3128 \
+  --build-arg HTTPS_PROXY=http://proxy:3128 \
+  --build-arg NO_PROXY=localhost,127.0.0.1 .
+# Daemon DNS: /etc/docker/daemon.json {"dns": ["1.1.1.1"]}, restart docker
+docker run --rm python:3.12-slim cat /etc/apt/sources.list.d/debian.sources
+docker run --rm python:3.12-slim apt-get update   # env check
 ```
 
 Permissions: the container entrypoint (`docker/entrypoint.sh`) runs as

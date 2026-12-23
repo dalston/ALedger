@@ -1,11 +1,12 @@
-"""Docker build must not depend on PyPI.
+"""Docker build must need no network by default (no apt, no pip).
 
-Regression (Dec 22, 2026): `RUN pip install --no-cache-dir -e .`
-failed on David's workstation. Editable install with build isolation
-fetches setuptools + the PyYAML wheel from PyPI, so the build breaks
-wherever PyPI is unreachable from the build container. The app runs
-from its source tree via PYTHONPATH (like bin/aledger); PyYAML comes
-from Debian apt alongside hledger. No pip in the image build, ever.
+Regressions (Dec 22, 2026): `pip install -e .` failed (PyPI
+unreachable from build container), then apt-get update ran ~360s
+and could not locate hledger/python3-yaml (apt sources/mirror
+unreachable). Default build is now network-free beyond the base
+image pull: stdlib-only app (core.yamlmini), PYTHONPATH source
+tree. Apt extras are opt-in: --build-arg INSTALL_EXTRAS=1 /
+bin/refresh.sh --with-hledger, for environments where apt works.
 """
 import os
 import shutil
@@ -26,11 +27,40 @@ def test_no_pip_or_editable_install_in_dockerfile():
     assert "-e ." not in instructions
 
 
-def test_runtime_dep_from_apt_and_import_proven_at_build():
-    assert "python3-yaml" in DOCKERFILE
-    assert "hledger" in DOCKERFILE
-    # Build fails at this named step if yaml/aledger cannot import.
-    assert "import yaml, aledger.cli" in DOCKERFILE
+def test_default_build_network_free_extras_opt_in():
+    instructions = "\n".join(
+        ln for ln in DOCKERFILE.splitlines()
+        if not ln.strip().startswith("#"))
+    # apt exists ONLY inside the INSTALL_EXTRAS=1 conditional.
+    assert "ARG INSTALL_EXTRAS=0" in DOCKERFILE
+    assert 'if [ "$INSTALL_EXTRAS" = "1" ]' in instructions
+    assert instructions.count("apt-get") == 2  # update + install
+    assert "hledger" in instructions
+    assert "python3-yaml" in instructions
+    # No unconditional apt layer, no yaml import requirement.
+    assert "import yaml," not in instructions
+    assert "import yaml;" not in instructions
+    # Build proves stdlib-only import + yamlmini round-trip.
+    assert "import aledger.cli" in instructions
+    assert "yamlmini" in instructions
+    # Proxy build args declared for apt-behind-proxy environments.
+    for arg in ("ARG HTTP_PROXY", "ARG HTTPS_PROXY", "ARG NO_PROXY"):
+        assert arg in DOCKERFILE
+    # Network-fix documentation lives in the header.
+    for hint in ("--network=host", "INSTALL_EXTRAS=1",
+                 "daemon.json", "debian.sources"):
+        assert hint in DOCKERFILE
+
+
+def test_refresh_and_compose_wire_install_extras():
+    refresh = (REPO / "bin" / "refresh.sh").read_text()
+    assert "--with-hledger" in refresh
+    assert "ALEDGER_INSTALL_EXTRAS" in refresh
+    assert "--build-arg INSTALL_EXTRAS=1" in refresh
+    assert "--build-network-host" in refresh
+    assert "--network=host" in refresh
+    compose = (REPO / "docker-compose.yml").read_text()
+    assert "INSTALL_EXTRAS: ${ALEDGER_INSTALL_EXTRAS:-0}" in compose
 
 
 def test_source_tree_layout_and_console_shim():

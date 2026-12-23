@@ -9,7 +9,14 @@
 #   ALEDGER_OLLAMA_HOST=http://ollama:11434
 services:
   aledger:
-    build: .
+    build:
+      context: .
+      args:
+        # Default 0 = network-free build (no apt/pip). Set
+        # ALEDGER_INSTALL_EXTRAS=1 for hledger + python3-yaml via
+        # apt, only where apt mirrors are reachable (Dockerfile
+        # header lists --network=host / proxy / DNS fixes).
+        INSTALL_EXTRAS: ${ALEDGER_INSTALL_EXTRAS:-0}
     image: aledger:latest
     container_name: aledger
     environment:

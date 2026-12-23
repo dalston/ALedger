@@ -1,7 +1,7 @@
 """services.lint_formats — .yaml / .csv / .json / .toml lint.
 
 Purpose: the non-journal checks behind services.lint, mirroring
-  the real parsers (rules.parse_rules grammar, yaml.safe_load,
+  the real parsers (rules.parse_rules grammar, core.yamlmini,
   csv_import header mapping) while collecting every diagnostic
   instead of stopping at the first failure.
 Checks:
@@ -15,8 +15,9 @@ Checks:
          aliases) — unparseable dates/amounts. Cell contents
          are never embedded in messages.
   json/toml  parse errors with line/col.
-Depends on: csv_import.generic, yaml (declared
-  dependency), lint_diag. Never imports an interface.
+Depends on: csv_import.generic, core.yamlmini (PyYAML only as
+  out-of-subset fallback when installed), lint_diag. Never
+  imports an interface.
 """
 from __future__ import annotations
 
@@ -60,58 +61,60 @@ _AMOUNT_RE = re.compile(
     r"([A-Z]{3})?\s*(DR|CR)?\s*\)?-?$", re.I)
 
 
-def _yaml_duplicate_keys(node, relpath: str, items: list) -> None:
-    import yaml
-    if isinstance(node, yaml.MappingNode):
-        seen: set[str] = set()
-        for key_node, value_node in node.value:
-            key = getattr(key_node, "value", None)
+def _mini_duplicate_keys(node, relpath: str, items: list) -> None:
+    from ..core.yamlmini import Mapping, Sequence
+    if isinstance(node, Mapping):
+        seen: set = set()
+        for key, line, col, value in node.pairs:
             if isinstance(key, str):
                 if key in seen:
                     items.append(diag(
-                        relpath, key_node.start_mark.line + 1,
-                        key_node.start_mark.column + 1, "error",
+                        relpath, line, col, "error",
                         "yaml-duplicate-key",
                         f"duplicate key '{key}'",
                         "the later value silently wins; "
                         "delete one"))
                 seen.add(key)
-            _yaml_duplicate_keys(value_node, relpath, items)
-    elif isinstance(node, yaml.SequenceNode):
-        for child in node.value:
-            _yaml_duplicate_keys(child, relpath, items)
+            _mini_duplicate_keys(value, relpath, items)
+    elif isinstance(node, Sequence):
+        for child in node.items:
+            _mini_duplicate_keys(child, relpath, items)
 
 
-def lint_yaml(relpath: str, text: str) -> list[dict]:
+def lint_yaml(relpath: str, text: str,
+              _force_mini: bool = False) -> list[dict]:
+    """YAML lint via core.yamlmini (no PyYAML dependency). When
+    PyYAML is installed and yamlmini rejects out-of-subset YAML
+    (anchors etc.), fall back to PyYAML node checks."""
+    from ..core import yamlmini
     try:
-        import yaml
-    except ImportError:  # declared dep; environment is broken
-        return [diag(relpath, 1, 1, "warning", "yaml-unavailable",
-                     "PyYAML is not installed; YAML not checked")]
-    items: list[dict] = []
-    try:
-        node = yaml.compose(text)
-    except yaml.YAMLError as exc:
-        mark = getattr(exc, "problem_mark", None)
-        problem = getattr(exc, "problem", None) or "invalid YAML"
-        return [diag(relpath,
-                     (mark.line + 1) if mark else 1,
-                     (mark.column + 1) if mark else 1,
-                     "error", "yaml-parse", f"invalid YAML: {problem}",
+        node = yamlmini.parse_nodes(text)
+    except yamlmini.YamlMiniError as exc:
+        if not _force_mini:
+            try:
+                import yaml
+                yaml.compose(text)
+            except ImportError:
+                pass
+            except Exception:
+                pass  # genuinely invalid; report mini error below
+            else:
+                return _lint_yaml_pyyaml(relpath, text)
+        return [diag(relpath, exc.line, exc.col, "error",
+                     "yaml-parse", f"invalid YAML: {exc.problem}",
                      "check indentation and quoting")]
     if node is None:
         return [diag(relpath, 1, 1, "info", "yaml-empty",
                      "file is empty")]
-    _yaml_duplicate_keys(node, relpath, items)
+    items: list[dict] = []
+    _mini_duplicate_keys(node, relpath, items)
     schema = _YAML_SCHEMAS.get(PurePosixPath(relpath).name)
     if schema is not None:
-        if not isinstance(node, yaml.MappingNode):
+        if not isinstance(node, yamlmini.Mapping):
             items.append(diag(relpath, 1, 1, "error", "yaml-shape",
                               "config must be a mapping of keys"))
         else:
-            for key_node, value_node in node.value:
-                key = getattr(key_node, "value", "")
-                line = key_node.start_mark.line + 1
+            for key, line, _col, value in node.pairs:
                 if key not in schema:
                     items.append(diag(
                         relpath, line, 1, "warning",
@@ -119,17 +122,68 @@ def lint_yaml(relpath: str, text: str) -> list[dict]:
                         f"unknown top-level key '{key}'",
                         "known keys: " + ", ".join(sorted(schema))))
                 elif schema[key] and isinstance(
-                        value_node, yaml.MappingNode):
-                    for sub_node, _ in value_node.value:
-                        sub = getattr(sub_node, "value", "")
+                        value, yamlmini.Mapping):
+                    for sub, sub_line, _c, _v in value.pairs:
                         if sub not in schema[key]:
                             items.append(diag(
-                                relpath,
-                                sub_node.start_mark.line + 1, 1,
-                                "warning", "yaml-unknown-key",
+                                relpath, sub_line, 1, "warning",
+                                "yaml-unknown-key",
                                 f"unknown key '{key}.{sub}'",
                                 "known keys: " + ", ".join(
                                     sorted(schema[key]))))
+    return sorted(items, key=lambda d: (d["line"], d["col"]))
+
+
+def _lint_yaml_pyyaml(relpath: str, text: str) -> list[dict]:
+    """Out-of-subset YAML that PyYAML accepts: duplicate-key and
+    unknown-key checks over its node tree."""
+    import yaml
+    node = yaml.compose(text)
+    if node is None:
+        return [diag(relpath, 1, 1, "info", "yaml-empty",
+                     "file is empty")]
+    items: list[dict] = []
+
+    def dup(n) -> None:
+        if isinstance(n, yaml.MappingNode):
+            seen: set = set()
+            for key_node, value_node in n.value:
+                key = getattr(key_node, "value", None)
+                if isinstance(key, str) and key in seen:
+                    items.append(diag(
+                        relpath, key_node.start_mark.line + 1,
+                        key_node.start_mark.column + 1, "error",
+                        "yaml-duplicate-key",
+                        f"duplicate key '{key}'",
+                        "the later value silently wins; delete one"))
+                seen.add(key)
+                dup(value_node)
+        elif isinstance(n, yaml.SequenceNode):
+            for child in n.value:
+                dup(child)
+
+    dup(node)
+    schema = _YAML_SCHEMAS.get(PurePosixPath(relpath).name)
+    if schema is not None and isinstance(node, yaml.MappingNode):
+        for key_node, value_node in node.value:
+            key = getattr(key_node, "value", "")
+            if key not in schema:
+                items.append(diag(
+                    relpath, key_node.start_mark.line + 1, 1,
+                    "warning", "yaml-unknown-key",
+                    f"unknown top-level key '{key}'",
+                    "known keys: " + ", ".join(sorted(schema))))
+            elif schema[key] and isinstance(value_node,
+                                            yaml.MappingNode):
+                for sub_node, _ in value_node.value:
+                    sub = getattr(sub_node, "value", "")
+                    if sub not in schema[key]:
+                        items.append(diag(
+                            relpath, sub_node.start_mark.line + 1, 1,
+                            "warning", "yaml-unknown-key",
+                            f"unknown key '{key}.{sub}'",
+                            "known keys: " + ", ".join(
+                                sorted(schema[key]))))
     return sorted(items, key=lambda d: (d["line"], d["col"]))
 
 

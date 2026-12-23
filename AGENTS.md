@@ -24,13 +24,13 @@
 | `docs/` | `codebase-structure.md`, `vibe-coding.md`, `web-parity.md`, `architecture.md`, `audit-2026-12-10.md` |
 | `ASSETS/` | Agent scratch space. Never imported by product code. |
 | `deploy/aledger.service` | Systemd unit template (ships disabled) |
-| `Dockerfile`, `docker-compose.yml` | Container: `python:3.12-slim` + hledger |
+| `Dockerfile`, `docker-compose.yml` | Container: `python:3.12-slim`, default build network-free (no apt/pip; stdlib-only, `core.yamlmini`); opt-in `--build-arg INSTALL_EXTRAS=1` / `refresh.sh --with-hledger` adds hledger + python3-yaml via apt |
 
 ## New packages (`lib/aledger/`)
 
 | Package | Responsibility | Key file |
 |---|---|---|
-| `core` | paths (`$ALEDGER_DATA`), config, `Decimal` money, dates, account syntax, atomic writes | `core/paths.py`, `core/money.py`, `core/dates.py`, `core/accounts.py`, `core/atomic.py`, `core/config.py` |
+| `core` | paths (`$ALEDGER_DATA`), config, `Decimal` money, dates, account syntax, atomic writes | `core/paths.py`, `core/money.py`, `core/dates.py`, `core/accounts.py`, `core/atomic.py`, `core/config.py`, `core/yamlmini.py` (+yamlflow/yamlparse/yamldump) |
 | `services` | Shared back-end for CLI/TUI/GUI/API: journal store, accounts/tree/balances, filtering, filtered views, classify queue, recategorize. Interfaces are thin adapters over this. | `services/journal_store.py`, `services/accounts.py`, `services/filtering.py`, `services/classify.py` |
 | `journal` | Parse/write/balance-check journals (incl. `@` cost, `commodity`/`P` directives) | `journal/__init__.py` |
 | `csv_import` | Prosperity CSV profile: `date,description,check_number,amount,balance,order,category`, `%m/%d/%Y` | `csv_import/__init__.py` |

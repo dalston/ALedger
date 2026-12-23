@@ -69,7 +69,7 @@ def _cmd_status(args) -> int:
     _migration_offer()
     print(f"ollama:    {cfg['ollama']['endpoint']} "
           f"model={cfg['ollama']['model']}")
-    print(f"hledger:   {shutil.which('hledger') or '(not found)'}")
+    print(f"hledger:   {shutil.which('hledger') or '(not found; optional)'}")
     if cfg.get("errors"):
         print("config errors:")
         for e in cfg["errors"]:
@@ -84,7 +84,7 @@ def _cmd_doctor(args) -> int:
     rc = _doctor_main([])
     cfg = load_config()
     print("--- environment ---")
-    print(f"hledger:   {shutil.which('hledger') or '(not found)'}")
+    print(f"hledger:   {shutil.which('hledger') or '(not found; optional)'}")
     print(f"ollama:    {cfg['ollama']['endpoint']} "
           f"model={cfg['ollama']['model']} "
           f"(fallback {cfg['ollama']['fallback_model']})")

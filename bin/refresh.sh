@@ -19,8 +19,15 @@
 #                                  # no ssh/pull/down
 #   bin/refresh.sh --single-user   # testing only: container bypasses
 #                                  # user management + token auth
+#   bin/refresh.sh --with-hledger  # opt-in apt extras in image build
+#                                  # (hledger + python3-yaml); default
+#                                  # build is network-free, no apt/pip
+#   bin/refresh.sh --build-network-host
+#                                  # docker build --network=host (apt
+#                                  # mirrors via host DNS/proxy/VPN)
 # Env: PYTHON (default python3), ALEDGER_DATA (default $HOME/.aledger),
-#   SSH_KEY_FINGERPRINT (key that must be loaded in the agent).
+#   SSH_KEY_FINGERPRINT (key that must be loaded in the agent),
+#   ALEDGER_INSTALL_EXTRAS=1 (same as --with-hledger).
 # systemd unit is installed, NOT enabled on boot. Data is never touched.
 set -euo pipefail
 echo "refresh.sh: starting (args: $*)"
@@ -34,6 +41,7 @@ trap 'echo "refresh.sh: FAILED at line $LINENO while running: $BASH_COMMAND" >&2
 
 RUN_TESTS=1 RUN_INSTALL=1 RUN_DOCKER=1 DETACH=0 DOWN=0 NO_CACHE=0 LOGS=0
 DIAGNOSE=0 SINGLE_USER=0 RUN_SSH=1 RUN_PULL=1
+INSTALL_EXTRAS="${ALEDGER_INSTALL_EXTRAS:-0}" BUILD_NETWORK_HOST=0
 SSH_KEY_FINGERPRINT="${SSH_KEY_FINGERPRINT:-SHA256:uTb6p6ANbEQsdCIzAAcUuNdd3JryAk86PDhkSy2ZKJQ}"
 for arg in "$@"; do case "$arg" in
   -d|--detach) DETACH=1 ;;
@@ -48,8 +56,10 @@ for arg in "$@"; do case "$arg" in
   --no-cache) NO_CACHE=1 ;;
   --logs) LOGS=1 ;;
   --single-user) SINGLE_USER=1 ;;
+  --with-hledger|--install-extras) INSTALL_EXTRAS=1 ;;
+  --build-network-host) BUILD_NETWORK_HOST=1 ;;
   --diagnose) DIAGNOSE=1 ;;
-  -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+  -h|--help) sed -n '2,31p' "$0"; exit 0 ;;
   *) echo "refresh.sh: unknown option '$arg' (try --help)" >&2; exit 2 ;;
 esac; done
 
@@ -209,12 +219,22 @@ if [ "$RUN_DOCKER" = 1 ]; then
   take_container_down
   BUILD_ARGS=()
   [ "$NO_CACHE" = 1 ] && BUILD_ARGS+=(--no-cache)
+  # Opt-in apt extras; exported so `docker compose up --build`
+  # below rebuilds with the same build arg (compose reads it).
+  export ALEDGER_INSTALL_EXTRAS="$INSTALL_EXTRAS"
+  [ "$INSTALL_EXTRAS" = 1 ] && BUILD_ARGS+=(--build-arg INSTALL_EXTRAS=1)
+  [ "$BUILD_NETWORK_HOST" = 1 ] && BUILD_ARGS+=(--network=host)
   step "3/4 build: docker build -t aledger:latest . ${BUILD_ARGS[*]}"
   if ! docker build -t aledger:latest . "${BUILD_ARGS[@]}"; then
     echo "refresh.sh: docker build FAILED (full error above)." >&2
     echo "  Next step: re-run the build alone with plain progress" >&2
     echo "  to see every step's output, then share that log:" >&2
     echo "    docker build --progress=plain -t aledger:latest ." >&2
+    echo "  Default build needs no network; if you used" >&2
+    echo "  --with-hledger and apt could not locate packages, apt" >&2
+    echo "  sources/mirrors are unreachable from the build" >&2
+    echo "  environment — try --build-network-host, or" >&2
+    echo "  --build-arg HTTP_PROXY/HTTPS_PROXY (see Dockerfile)." >&2
     exit 1
   fi
   if [ "$DETACH" = 1 ]; then

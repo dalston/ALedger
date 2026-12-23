@@ -11,7 +11,8 @@ Invariants:
   - Secrets (web token, API keys) come from env or file, never defaults
     that grant access: web token defaults to a random per-install token
     stored in $ALEDGER_DATA/config/.web-token (created once).
-  - yaml.safe_load only; never yaml.load.
+  - Parsed by core.yamlmini (internal subset, no PyYAML
+    dependency); real PyYAML only as out-of-subset fallback.
 """
 from __future__ import annotations
 
@@ -20,12 +21,8 @@ import secrets
 from pathlib import Path
 from typing import Any
 
-try:
-    import yaml
-    _HAS_YAML = True
-except ImportError:  # pragma: no cover
-    _HAS_YAML = False
 
+from . import yamlmini
 from .errors import is_verbose
 from .logging import redact
 from .paths import config_file, data_root
@@ -63,18 +60,7 @@ def save_config(cfg: dict[str, Any], root: Path | None = None) -> Path:
     cfg.pop("errors", None)
     path = config_file(root)
     path.parent.mkdir(parents=True, exist_ok=True)
-    if _HAS_YAML:
-        text = yaml.safe_dump(cfg, sort_keys=False)  # type: ignore[union-attr]
-    else:  # pragma: no cover — pyyaml is a declared dependency
-        lines = []
-        for key, val in cfg.items():
-            if isinstance(val, dict):
-                lines.append(f"{key}:")
-                for k2, v2 in val.items():
-                    lines.append(f"  {k2}: {v2}")
-            else:
-                lines.append(f"{key}: {val}")
-        text = "\n".join(lines) + "\n"
+    text = yamlmini.dump(cfg)
     atomic_write(path, text)
     try:
         os.chmod(path, 0o600)
@@ -125,7 +111,7 @@ def load_config(root: Path | None = None) -> dict[str, Any]:
     if path.is_file():
         try:
             raw = path.read_text(encoding="utf-8")
-            data = yaml.safe_load(raw) if _HAS_YAML else {}
+            data = yamlmini.load(raw)
             if isinstance(data, dict):
                 cfg = _deep_merge(cfg, data)
                 cfg = _normalize_legacy(cfg)

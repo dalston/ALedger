@@ -11,16 +11,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..auth import ACL
+from ..core import yamlmini
 from ..core.atomic import atomic_write
 from ..core.paths import (data_root, ensure_organization,
                           is_valid_organization_id, organization_root,
                           organizations_root, trash_root)
 
-try:
-    import yaml
-    _HAS_YAML = True
-except ImportError:  # pragma: no cover
-    _HAS_YAML = False
 
 __all__ = [
     "metadata_path", "load_metadata", "save_metadata",
@@ -45,31 +41,15 @@ def metadata_path(organization_id: str, root: Path | None = None) -> Path:
 
 
 def _dump_mapping(mapping: dict) -> str:
-    if _HAS_YAML:
-        return yaml.safe_dump(mapping, sort_keys=False)  # type: ignore[union-attr]
-    lines = []
-    for key, val in mapping.items():
-        if val is None:
-            lines.append(f"{key}:")
-        else:
-            lines.append(f"{key}: {val}")
-    return "\n".join(lines) + "\n"
+    return yamlmini.dump(mapping)
 
 
 def _load_mapping(path: Path) -> dict:
     if not path.is_file():
         return {}
     text = path.read_text(encoding="utf-8")
-    if _HAS_YAML:
-        data = yaml.safe_load(text) or {}
-        return data if isinstance(data, dict) else {}
-    out: dict = {}
-    for line in text.splitlines():
-        if ":" in line and not line.startswith((" ", "#")):
-            key, _, val = line.partition(":")
-            val = val.strip().strip('"').strip("'")
-            out[key.strip()] = val or None
-    return out
+    data = yamlmini.load(text) or {}
+    return data if isinstance(data, dict) else {}
 
 
 def load_metadata(organization_id: str, root: Path | None = None) -> dict:

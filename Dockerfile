@@ -6,20 +6,66 @@
 # Ollama: host Ollama is reached via host.docker.internal:11434
 #         (set ALEDGER_OLLAMA_HOST=http://host.docker.internal:11434).
 #         Or run Ollama as a second service in docker-compose.yml.
+#
+# NETWORK: the default build needs NO network beyond pulling the
+# python:3.12-slim base image (which already ships python3 +
+# ca-certificates). No apt, no pip/PyPI: both failed on David's
+# workstation (PyPI unreachable from the build container, then
+# apt-get update ran ~360s and still could not locate hledger /
+# python3-yaml — apt sources/mirror unreachable or incomplete in
+# that build environment, not a Dockerfile syntax issue). The app
+# is stdlib-only (core.yamlmini replaces PyYAML) and runs from its
+# source tree via PYTHONPATH, same as bin/aledger.
+#
+# OPT-IN EXTRAS (only where apt actually works):
+#   docker build --build-arg INSTALL_EXTRAS=1 -t aledger:latest .
+#   bin/refresh.sh --with-hledger        # same, via refresh.sh
+#   ALEDGER_INSTALL_EXTRAS=1 docker compose up --build
+# installs hledger (optional; built-in parser/reports/check are
+# the core, MCP hledger_query degrades to a coded error without
+# it) + python3-yaml (full-YAML fallback for out-of-subset files).
+#
+# If apt cannot reach its mirrors in your build environment, the
+# usual Docker fixes, in order:
+#   docker build --network=host --build-arg INSTALL_EXTRAS=1 .
+#       Build on the host network (host DNS/proxy/VPN apply).
+#   docker build --build-arg INSTALL_EXTRAS=1 \
+#     --build-arg HTTP_PROXY=http://proxy:3128 \
+#     --build-arg HTTPS_PROXY=http://proxy:3128 \
+#     --build-arg NO_PROXY=localhost,127.0.0.1 .
+#       Behind a corporate proxy. (Predefined proxy build args are
+#       passed to RUN steps as environment; apt honours them.)
+#   Daemon DNS: /etc/docker/daemon.json {"dns": ["1.1.1.1"]} then
+#       restart docker — fixes builds that cannot resolve mirrors.
+#   Check the base image's apt sources:
+#       docker run --rm python:3.12-slim cat /etc/apt/sources.list.d/debian.sources
+#       docker run --rm python:3.12-slim apt-get update
+#     If that fails too, it is the environment, not this file —
+#     and the default build above still works with zero network.
 FROM python:3.12-slim
 
-# hledger binary + CA certs for HTTPS rate lookups + PyYAML (the app's
-# only runtime dependency), all from Debian repos.
-# NO pip/PyPI in this build, on purpose: `pip install -e .` fetched
-# setuptools (build isolation) and the PyYAML wheel from PyPI, so the
-# build failed on any workstation where PyPI is unreachable from the
-# build container (proxy/DNS/firewall) even though apt worked. The app
-# runs from its source tree via PYTHONPATH (same as bin/aledger), so
-# no package install is needed at all.
-RUN apt-get update \
- && apt-get install -y --no-install-recommends \
-      hledger ca-certificates python3-yaml \
- && rm -rf /var/lib/apt/lists/*
+ARG INSTALL_EXTRAS=0
+# Predefined proxy args: declared so they reach the apt RUN below
+# as environment. Empty by default; never baked into image ENV.
+ARG HTTP_PROXY=
+ARG HTTPS_PROXY=
+ARG NO_PROXY=
+ARG http_proxy=
+ARG https_proxy=
+ARG no_proxy=
+# Opt-in only (INSTALL_EXTRAS=1): skipped entirely by default, so
+# the default build cannot fail on apt. python3-yaml lands in
+# /usr/lib/python3/dist-packages, which /usr/local Python does not
+# search — link the pure-Python yaml package into site-packages.
+RUN if [ "$INSTALL_EXTRAS" = "1" ]; then \
+      apt-get update \
+      && apt-get install -y --no-install-recommends \
+           hledger ca-certificates python3-yaml \
+      && rm -rf /var/lib/apt/lists/* \
+      && python3 -c "import os, site; os.symlink('/usr/lib/python3/dist-packages/yaml', site.getsitepackages()[0] + '/yaml')"; \
+    else \
+      echo "INSTALL_EXTRAS=0: skipping apt (network-free build)"; \
+    fi
 
 WORKDIR /app
 # Only the new package: legacy lib/hl is never shipped in the image.
@@ -30,13 +76,10 @@ COPY data-example/ ./data-example/
 COPY docker/entrypoint.sh ./entrypoint.sh
 
 ENV PYTHONPATH=/app/lib
-# Debian's python3-yaml lands in /usr/lib/python3/dist-packages, which
-# the /usr/local Python does not search. Link just the yaml package
-# (pure Python; its C accelerator is version-tagged and ignored) into
-# site-packages, then prove both imports work — a failure here names
-# this step instead of surfacing as a runtime crash.
-RUN python3 -c "import os, site; os.symlink('/usr/lib/python3/dist-packages/yaml', site.getsitepackages()[0] + '/yaml')"
-RUN python3 -c "import yaml, aledger.cli; print('import ok: aledger, yaml', yaml.__version__)"
+# Prove the app imports with NO yaml package and round-trips its
+# config YAML through core.yamlmini — a failure here names this
+# step instead of surfacing as a runtime crash.
+RUN python3 -c "import aledger.cli; from aledger.core import yamlmini; assert yamlmini.load(yamlmini.dump({'web': {'port': 8080}})) == {'web': {'port': 8080}}; print('import ok: aledger (stdlib only)')"
 RUN python3 -m compileall -q lib/aledger
 # Console entry point (replaces the pip-installed `aledger` script).
 RUN printf '%s\n' '#!/bin/sh' 'exec python3 -m aledger.cli "$@"' \

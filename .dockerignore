@@ -1,0 +1,39 @@
+# Build context: the image COPYs only lib/aledger/, share/,
+# data-example/, docker/entrypoint.sh. Keep everything else —
+# especially .git, runtime data, and secrets — out of the context.
+# (pyproject.toml / README.md stay in context: small, and harmless
+# if a future build step needs them again.)
+.git
+.env
+.aledger
+**/*.pem
+**/*.key
+**/*.token
+**/secrets.yaml
+**/*.secret
+# Legacy prototype: never shipped in the image.
+lib/hl
+lib/*.egg-info
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.venv
+venv
+build
+dist
+# Runtime data dirs at repo root (data-example/ is NOT excluded).
+/import
+/imported
+/reports
+/etc
+/rules
+/*.journal
+/logs
+/cache
+/budget
+# Not needed in the image.
+tests
+tests_new
+docs
+ASSETS
+deploy

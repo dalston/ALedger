@@ -210,7 +210,13 @@ if [ "$RUN_DOCKER" = 1 ]; then
   BUILD_ARGS=()
   [ "$NO_CACHE" = 1 ] && BUILD_ARGS+=(--no-cache)
   step "3/4 build: docker build -t aledger:latest . ${BUILD_ARGS[*]}"
-  docker build -t aledger:latest . "${BUILD_ARGS[@]}"
+  if ! docker build -t aledger:latest . "${BUILD_ARGS[@]}"; then
+    echo "refresh.sh: docker build FAILED (full error above)." >&2
+    echo "  Next step: re-run the build alone with plain progress" >&2
+    echo "  to see every step's output, then share that log:" >&2
+    echo "    docker build --progress=plain -t aledger:latest ." >&2
+    exit 1
+  fi
   if [ "$DETACH" = 1 ]; then
     step "4/4 up: docker compose up --build -d"
     docker compose up --build -d

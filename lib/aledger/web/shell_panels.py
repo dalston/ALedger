@@ -145,9 +145,16 @@ Undo last entry)</span></div></div>
 <div class="help-row"><span class="help-key"><kbd>.</kbd></span><span>Editing: repeat the last To-account change (From/To edit, inline edit, or bulk apply) on the cursor row</span></div>
 <div class="help-row"><span class="help-key"><kbd>B</kbd></span><span>Bulk Edit panel for selected rows (Space/<kbd>v</kbd> visual): date (fuzzy), From, To (+ AI Suggestion), status, tags add/remove/replace, comment append/replace/clear — amount and description never bulk-edit. <kbd>Enter</kbd> applies, <kbd>Esc</kbd> back to rows; updated rows flash in place, selection + Editing kept, one Undo restores the batch</span></div></div>
 <div class="help-section"><h4>Views</h4>
-<div class="help-row"><span class="help-key"><kbd>1</kbd>–<kbd>9</kbd>
-</span><span>Dashboards / Budget / Burn-down / Transactions /
-Calendar / Workflows / Rules / Import / Files (owner/editor only)</span></div>
+<div class="help-row"><span class="help-key"><kbd>1</kbd>–<kbd>9</kbd>,
+<kbd>0</kbd></span><span>Dashboards / Budget / Burn-down /
+Transactions / Accounts / Calendar / Workflows / Rules /
+Import, then <kbd>0</kbd> Files (owner/editor only)</span></div>
+<div class="help-row"><span class="help-key">Accounts</span>
+<span>Rapid assign queue: <kbd>j</kbd>/<kbd>k</kbd> next/prev,
+<kbd>Enter</kbd> accept account, <kbd>E</kbd> edit account,
+<kbd>T</kbd> quick-tag, <kbd>I</kbd> AI Suggestion,
+<kbd>s</kbd> skip, <kbd>u</kbd> undo, <kbd>B</kbd> bulk assign,
+<kbd>Space</kbd>/<kbd>v</kbd> select rows</span></div>
 <div class="help-row"><span class="help-key"><kbd>n</kbd></span>
 <span>Quick Entry</span></div>
 <div class="help-row"><span class="help-key"><kbd>?</kbd></span>

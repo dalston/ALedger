@@ -191,6 +191,9 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                 return
             if handle_parity_api(self, parsed, self._org_from):
                 return
+            from .assign_routes import handle_assign
+            if handle_assign(self, parsed, self._org_from):
+                return
             from .edit_routes import handle_edit
             if handle_edit(self, parsed, self._org_from):
                 return

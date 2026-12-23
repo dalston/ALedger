@@ -63,9 +63,31 @@ class OllamaClient:
 
     def chat(self, prompt: str, model: str | None = None) -> str:
         """POST /api/chat (non-streaming). Distinct errors, see module doc."""
+        return self.chat_messages(
+            [{"role": "user", "content": prompt}], model=model)
+
+    def chat_messages(self, messages, model: str | None = None) -> str:
+        """POST /api/chat with a role/content message list.
+
+        Roles must be system/user/assistant with string content;
+        anything else is OllamaError (never sent). A malformed
+        response body (bad JSON, no message.content string) is
+        OllamaError too — distinct from unreachable/model-missing.
+        """
+        clean = []
+        for msg in messages or []:
+            if not isinstance(msg, dict) \
+                    or msg.get("role") not in ("system", "user",
+                                               "assistant") \
+                    or not isinstance(msg.get("content"), str):
+                raise OllamaError("invalid chat message (role/content)")
+            clean.append({"role": msg["role"],
+                          "content": msg["content"]})
+        if not clean:
+            raise OllamaError("no chat messages to send")
         payload = json.dumps({
             "model": model or self.model,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": clean,
             "stream": False,
         }).encode("utf-8")
         req = urllib.request.Request(
@@ -73,7 +95,12 @@ class OllamaClient:
             headers={"Content-Type": "application/json"}, method="POST")
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                data = json.loads(resp.read())
+                try:
+                    data = json.loads(resp.read())
+                except (ValueError, UnicodeDecodeError) as exc:
+                    raise OllamaError(
+                        "Ollama returned a malformed response "
+                        "(not JSON)") from exc
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", "replace")[:500]
             if exc.code == 404:
@@ -89,4 +116,10 @@ class OllamaClient:
                 f"Ollama is not reachable at {self.endpoint}: {exc}. "
                 f"Start it: ollama serve (or systemctl --user start ollama).",
                 ) from exc
-        return data.get("message", {}).get("content", "")
+        content = (data.get("message") or {}).get("content") \
+            if isinstance(data, dict) else None
+        if not isinstance(content, str):
+            raise OllamaError(
+                "Ollama returned a malformed response "
+                "(no message.content)")
+        return content

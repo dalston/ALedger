@@ -1,0 +1,117 @@
+/* Accounts rapid-assign view + Agent chat + AI-suggest
+   chips (loaded on every page via shell.py). Theme vars
+   only; panes by background/shadow, no border lines. */
+.assign-view{max-width:100%;overflow-x:hidden}
+.assign-view button,.assign-view input,.assign-view .assign-filter{
+  min-height:48px}
+.assign-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  margin:8px 0}
+.assign-filter{display:inline-flex;align-items:center;padding:0 14px;
+  border-radius:var(--radius);background:var(--bg-raised);
+  color:var(--fg);text-decoration:none}
+.assign-filter.active{background:var(--accent);color:var(--accent-fg);
+  font-weight:700}
+.assign-search{display:flex;gap:8px;flex:1 1 220px;min-width:0}
+.assign-search input{flex:1;min-width:0}
+.assign-progress{color:var(--fg-muted);margin:4px 0 10px}
+.assign-readonly{background:var(--bg-raised);border-radius:var(--radius);
+  padding:10px 14px}
+.assign-layout{display:grid;grid-template-columns:minmax(320px,5fr) 7fr;
+  gap:16px;align-items:start}
+.assign-view.list-only .assign-queue{display:none}
+.assign-view.list-only .assign-layout{grid-template-columns:1fr}
+.assign-card{background:var(--bg-surface);border-radius:var(--radius-lg);
+  box-shadow:var(--shadow);padding:18px}
+.assign-meta{display:flex;justify-content:space-between;
+  color:var(--fg-muted)}
+.assign-desc{font-size:1.6rem;font-weight:700;line-height:1.25;
+  margin:10px 0;overflow-wrap:anywhere}
+.assign-from{color:var(--fg-muted);overflow-wrap:anywhere}
+.assign-account-field input{font-size:1.15rem;width:100%}
+.assign-suggestion{color:var(--teal);font-weight:600;min-height:1.2em;
+  overflow-wrap:anywhere}
+.assign-proposal{display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  margin:6px 0}
+.assign-learn{display:flex;gap:8px;align-items:center;min-height:48px}
+.assign-learn input{width:24px;height:24px;min-height:24px}
+.assign-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.assign-actions button{flex:1 1 120px;font-size:1.05rem}
+#assign-accept{flex:2 1 160px}
+.assign-quicktag,.assign-bulk{display:flex;flex-wrap:wrap;gap:8px;
+  align-items:center;margin-top:12px;background:var(--bg-surface);
+  border-radius:var(--radius-lg);padding:10px}
+.assign-quicktag input,.assign-bulk input{flex:1 1 140px;min-width:0}
+.assign-quick-chip,.assign-tag-chip{background:var(--bg-raised);
+  color:var(--fg);border-radius:999px;padding:0 14px}
+.assign-help{color:var(--fg-muted);font-size:.9rem}
+.assign-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.assign-row{display:flex;gap:10px;align-items:center;min-height:48px;
+  background:var(--bg-surface);border-radius:var(--radius);
+  padding:6px 10px;cursor:pointer;min-width:0}
+.assign-row.cursor{background:var(--highlighted-bg);
+  color:var(--highlighted-fg)}
+.assign-row[aria-selected="true"]{box-shadow:var(--selected-ring)}
+.assign-row .assign-select{width:24px;height:24px;min-height:24px;
+  flex:none}
+.assign-row-date{color:var(--fg-muted);flex:none}
+.assign-row.cursor .assign-row-date{color:inherit}
+.assign-row-desc{flex:1;min-width:0;overflow-wrap:anywhere}
+.assign-row-acct{color:var(--teal);overflow-wrap:anywhere}
+.assign-tag-chip{min-height:32px;font-size:.85rem;margin-left:6px}
+.assign-thumbbar{display:none}
+@keyframes assign-flash{from{background:var(--green)}to{background:transparent}}
+.assign-flash .assign-card{animation:assign-flash .6s ease}
+/* Phone / narrow: single column, sticky thumb bar. */
+@media (max-width:720px){
+  .assign-layout{grid-template-columns:1fr}
+  .assign-desc{font-size:1.35rem}
+  .assign-actions{display:none}
+  .assign-thumbbar{display:flex;gap:8px;position:sticky;bottom:0;
+    background:var(--bg-surface);box-shadow:var(--shadow-lg);
+    padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));
+    z-index:5}
+  .assign-thumbbar button{flex:1;min-height:56px;font-size:1.05rem}
+  #assign-thumb-accept{flex:2}
+  .assign-row-date{display:none}
+}
+/* Short landscape phones: compact card, bar stays reachable. */
+@media (max-height:480px) and (orientation:landscape){
+  .assign-desc{font-size:1.15rem;margin:4px 0}
+  .assign-card{padding:10px}
+  .assign-help{display:none}
+  .assign-thumbbar{display:flex;gap:8px;position:sticky;bottom:0;
+    background:var(--bg-surface);box-shadow:var(--shadow-lg);
+    padding:6px;z-index:5}
+  .assign-thumbbar button{flex:1;min-height:48px}
+  #assign-thumb-accept{flex:2}
+}
+/* Agent chat (right panel). */
+.agent-head{display:flex;justify-content:space-between;align-items:center;
+  font-weight:700;margin-bottom:8px}
+.agent-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.agent-chip{background:var(--bg-raised);color:var(--fg);
+  border-radius:999px;padding:6px 12px;min-height:36px}
+#agent-messages{display:grid;gap:8px;margin-bottom:10px}
+.agent-msg{background:var(--bg-raised);border-radius:var(--radius-lg);
+  padding:10px 12px;overflow-wrap:anywhere;white-space:pre-wrap}
+.agent-msg.user{background:var(--bg-inset)}
+.agent-msg.error{background:var(--bg-inset);color:var(--red)}
+.agent-msg .agent-copy{float:right;min-height:32px}
+.agent-proposals{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.agent-proposal{display:inline-flex;gap:6px;align-items:center;
+  background:var(--bg-surface);border-radius:999px;padding:4px 6px 4px 12px}
+.agent-proposal button{min-height:36px;border-radius:999px}
+.agent-status{display:flex;gap:8px;align-items:center;margin:8px 0;
+  color:var(--fg-muted)}
+.agent-spinner{width:16px;height:16px;border-radius:50%;flex:none;
+  background:conic-gradient(var(--accent) 25%,transparent 0);
+  animation:agent-spin .8s linear infinite}
+@keyframes agent-spin{to{transform:rotate(360deg)}}
+.agent-note{color:var(--fg-muted);font-size:.9rem}
+/* AI-suggest sparkle + proposal chip (ai-suggest.js). */
+.ai-suggest-btn{background:var(--bg-raised);color:var(--yellow);
+  border-radius:var(--radius);min-width:40px;min-height:40px;
+  margin-left:6px;vertical-align:middle}
+.ai-suggest-proposal{display:flex;flex-wrap:wrap;gap:6px;
+  align-items:center;margin:4px 0;color:var(--teal)}
+.ai-suggest-proposal button{min-height:36px}

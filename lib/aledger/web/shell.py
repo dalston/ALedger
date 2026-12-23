@@ -78,7 +78,7 @@ _qs = page_qs
 
 def _header(data: dict, active: str,
             can_write: bool = False) -> str:
-    # Files (9) is raw-file access: owner/editor only, so
+    # Files (0) is raw-file access: owner/editor only, so
     # viewers get no nav entry at all (server also 403s).
     nav = nav_html(active, _qs(data), can_write)
     status = (f'{esc(data["org_display"])} · {data["txn_count"]} transactions · '
@@ -214,13 +214,21 @@ Rename</button></form>
 {mini_txn_rows(data['all_transactions'][:20], can_write)}
 </div></div></section>
 <section data-detail-panel="agent" hidden>
-<div id="agent-messages"></div>
+<div class="agent-head"><span>AI Agent</span><button id="agent-clear" type="button" title="Clear this conversation">Clear</button></div>
+<div class="agent-chips" aria-label="Suggested prompts">
+<button class="agent-chip" type="button" data-agent-prompt="What are my top expense accounts this period?">Top expenses</button>
+<button class="agent-chip" type="button" data-agent-prompt="Which uncategorized transactions should I assign first, and to what accounts?">Assign uncategorized</button>
+<button class="agent-chip" type="button" data-agent-prompt="Suggest rules I could learn from my recent descriptions.">Suggest rules</button>
+<button class="agent-chip" type="button" data-agent-prompt="Any unusual spending this period?">Unusual spending</button>
+</div>
+<div id="agent-messages" aria-live="polite"></div>
+<div id="agent-status" class="agent-status" hidden><span class="agent-spinner" aria-hidden="true"></span><span>Asking local Ollama…</span><button id="agent-cancel" type="button">Cancel</button></div>
 <label class="field"><span>Ask the AI agent</span>
 <textarea id="agent-input" rows="3"
- placeholder="Ask the AI agent..."></textarea></label>
+ placeholder="Ask the AI agent... (Enter sends, Shift+Enter newline)"></textarea></label>
 <button id="agent-submit" class="btn-primary" type="button">
 Ask</button>
-<p>Aggregate context only; local Ollama; optional.</p>
+<p class="agent-note">Aggregate context only is sent to your local Ollama (totals/top accounts, never raw journal lines); optional. Proposals never apply themselves — Use only fills or navigates for your review.</p>
 </section></div></div>
 {settings_panel()}</aside>"""
 
@@ -242,7 +250,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <link rel="stylesheet" href="/static/actions.css?v={v}"><link rel="stylesheet" href="/static/calendar.css?v={v}">
 <link rel="stylesheet" href="/static/settings.css?v={v}">
 <link rel="stylesheet" href="/static/org-picker.css?v={v}">
-<link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}"><link rel="stylesheet" href="/static/journal.css?v={v}"><link rel="stylesheet" href="/static/account-colors.css?v={v}"><link rel="stylesheet" href="/static/columns.css?v={v}"><link rel="stylesheet" href="/static/date-range.css?v={v}"><link rel="stylesheet" href="/static/txn-edit.css?v={v}"><link rel="stylesheet" href="/static/txn-chart.css?v={v}">
+<link rel="stylesheet" href="/static/rules.css?v={v}"><link rel="stylesheet" href="/static/import.css?v={v}"><link rel="stylesheet" href="/static/chart-links.css?v={v}"><link rel="stylesheet" href="/static/journal.css?v={v}"><link rel="stylesheet" href="/static/account-colors.css?v={v}"><link rel="stylesheet" href="/static/columns.css?v={v}"><link rel="stylesheet" href="/static/date-range.css?v={v}"><link rel="stylesheet" href="/static/txn-edit.css?v={v}"><link rel="stylesheet" href="/static/txn-chart.css?v={v}"><link rel="stylesheet" href="/static/assign.css?v={v}">
 <script src="/static/theme.js?v={v}"></script></head>
 <body data-view="{esc(active)}"
  data-organization="{esc(data['organization'])}"
@@ -269,7 +277,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <span><kbd>Esc</kbd> clear</span>
 <span><kbd>?</kbd> help</span>
 <span><kbd>⇧</kbd><kbd>↑↓←→</kbd> period</span><span><kbd>Alt</kbd>+<kbd>T</kbd> date range</span>
-<span><kbd>1</kbd>–<kbd>9</kbd> views</span>
+<span><kbd>1</kbd>–<kbd>9</kbd> views · <kbd>0</kbd> Files</span>
 <span id="edit-status" role="status"></span>
 </footer></div>
 <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
@@ -287,5 +295,5 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/calendar.js?v={v}" defer></script><script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>
-<script src="/static/right-panel.js?v={v}" defer></script><script src="/static/chart-links.js?v={v}" defer></script><script src="/static/widget-select.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script><script src="/static/date-range.js?v={v}" defer></script><script src="/static/txn-edit.js?v={v}" defer></script><script src="/static/txn-vim.js?v={v}" defer></script><script src="/static/bulk-edit.js?v={v}" defer></script><script src="/static/txn-chart-core.js?v={v}" defer></script><script src="/static/txn-chart.js?v={v}" defer></script><script src="/static/panel-send.js?v={v}" defer></script>
+<script src="/static/right-panel.js?v={v}" defer></script><script src="/static/chart-links.js?v={v}" defer></script><script src="/static/widget-select.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script><script src="/static/date-range.js?v={v}" defer></script><script src="/static/txn-edit.js?v={v}" defer></script><script src="/static/txn-vim.js?v={v}" defer></script><script src="/static/bulk-edit.js?v={v}" defer></script><script src="/static/txn-chart-core.js?v={v}" defer></script><script src="/static/txn-chart.js?v={v}" defer></script><script src="/static/panel-send.js?v={v}" defer></script><script src="/static/assign.js?v={v}" defer></script><script src="/static/agent-chat.js?v={v}" defer></script><script src="/static/ai-suggest.js?v={v}" defer></script>
 </body></html>"""

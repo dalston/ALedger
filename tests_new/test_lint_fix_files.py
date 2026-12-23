@@ -210,7 +210,7 @@ def test_cli_lint_fix_tree_and_outside(tmp_path, capsys):
 
 def test_nav_files_entry_and_glyph_contract():
     assert NAV[-1] == ("files", "Files", "/files")
-    assert len(NAV) == 9                       # shortcut 9 stays
+    assert len(NAV) == 10                      # Accounts 5, Files 0
     assert set(NAV_GLYPHS) == {k for k, _l, _p in NAV}
     assert all(0xE000 <= ord(g) <= 0xF8FF
                for g in NAV_GLYPHS.values())   # Nerd Font PUA
@@ -253,4 +253,4 @@ def test_files_page_and_error_buttons_renamed():
     assert "Open Files Editor" in degraded_html(
         "bad-journal", "m", "h").decode()
     assert "Fix now in Files Editor" in banner_html()
-    assert "Import / Files (owner/editor only)" in HELP_HTML
+    assert "Files (owner/editor only)" in HELP_HTML

@@ -1,6 +1,7 @@
 """tui.classify — uncategorized queue. Headless: --list/
 --dry-run/--apply. Keys: j/k Space A a/e/l/i/s / search
-Delete (prompted) u undo q ? legend. Backup+atomic writes."""
+t quick-tag T bulk-assign-tag Delete (prompted) u undo q ?
+legend. Backup+atomic writes; header shows n of m remaining."""
 from __future__ import annotations
 
 from ..cli_helpers import organization_arg
@@ -17,8 +18,8 @@ from . import classify_actions, classify_search, common, queue
 __all__ = ["main"]
 
 HELP = ("j/k move · Space select · A accept selected · a accept · "
-        "e edit · l learn · i AI proposal · s skip · / search · "
-        "Del delete · u undo · q quit · ? help")
+        "e edit · l learn · i AI proposal · t tag · T assign-tag · "
+        "s skip · / search · Del delete · u undo · q quit · ? help")
 AI_HELP = ("AI proposal · a/Enter accept · e edit · "
            "l accept + learn · Esc reject")
 
@@ -35,13 +36,10 @@ def request_ai_suggestion(description: str, organization: str,
         description, candidates or default_candidates(organization),
         client=client, cache=cache)
 
-
 def _apply(args) -> int:
     organization = organization_arg(args)
     if not args.yes:
-        raise AledgerError(
-            "usage",
-            "--apply needs --yes (hint: "
+        raise AledgerError("usage", "--apply needs --yes (hint: "
             "`aledger classify --apply N --account ACCT --yes`)")
     try:
         require_writable(organization)
@@ -53,35 +51,38 @@ def _apply(args) -> int:
     if result["backup"]:
         print(f"backup: {result['backup']}")
     if args.learn:
-        if result["rule_saved"]:
-            print("learned rule saved to rules/learned.rules")
-        else:
-            print("no learned rule saved (an existing rule already "
-                  "matches this description)")
+        print("learned rule saved to rules/learned.rules"
+              if result["rule_saved"] else
+              "no learned rule saved (existing rule matches)")
     return 0
 
 def _screen(stdscr, organization: str) -> int:
     import curses
     from ..ai.suggest import SuggestError, SuggestionCache
     curses.curs_set(0)
-    selected, message, proposal = 0, "", None
+    selected, message, proposal, total = 0, "", None, 0
     search = ""
     marked: set[int] = set()  # Space multi-selection (journal idx)
     ai_cache = SuggestionCache()  # session-only; no repeat calls
     while True:
         _, items = queue.classify_queue(organization)
+        remaining = len(items); total = max(total, remaining)
         if search:
             items = classify_search.filter_items(items, search)
         if not items:
             stdscr.erase()
             common.addstr(stdscr, 0, 0, "Classify — queue empty", curses.A_BOLD)
-            common.help_line(stdscr, "/ search · Esc clear · q quit")
+            common.help_line(stdscr, "/ search · T assign-tag · "
+                             "Esc clear · q quit")
             common.status(stdscr, message or
                           (f"no match for {search!r}" if search
                            else "nothing uncategorized"))
             stdscr.refresh()
             key0 = stdscr.getch()
-            if key0 == ord("/"):
+            if key0 == ord("T"):
+                message = classify_actions.bulk_assign_tag(
+                    stdscr, organization)
+            elif key0 == ord("/"):
                 search = classify_search.prompt_search(stdscr, search, common) or search
                 message = ""
             elif key0 == 27 and search:
@@ -94,7 +95,7 @@ def _screen(stdscr, organization: str) -> int:
         h, w = stdscr.getmaxyx()
         marked &= {it.index for it in items}
         common.addstr(stdscr, 0, 0, f"Classify — {organization} "
-                      f"({len(items)} uncategorized"
+                      f"({remaining} of {total} remaining"
                       + (f", {len(marked)} selected" if marked else "")
                       + ")", curses.A_BOLD)
         top = max(0, selected - (h - 5))
@@ -170,6 +171,16 @@ def _screen(stdscr, organization: str) -> int:
                 message = f"AI unavailable ({exc.code}): {exc.hint}"
             except Exception:  # noqa: BLE001 — never crash the queue on AI
                 message = "AI unavailable (ollama-error): try again, or use a/e/l"
+            continue
+        elif key == ord("t"):
+            message, clear = classify_actions.quick_tag(
+                stdscr, organization, item, marked, items)
+            if clear:
+                marked.clear()
+            continue
+        elif key == ord("T"):
+            message = classify_actions.bulk_assign_tag(
+                stdscr, organization)
             continue
         elif key == ord(" "):
             on = common.toggle_in_set(marked, item.index)
@@ -249,17 +260,15 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true",
                    help="headless: print the queue, write nothing")
     p.add_argument("--apply", type=int, metavar="N",
-                   help="headless: classify transaction N (needs "
-                        "--account and --yes)")
-    p.add_argument("--account", metavar="ACCT",
-                   help="account for --apply")
+                   help="classify txn N (needs --account --yes)")
+    p.add_argument("--account", metavar="ACCT", help="for --apply")
     p.add_argument("--learn", action="store_true",
-                   help="with --apply: also save a learned rule")
+                   help="with --apply: save a learned rule")
     p.add_argument("--yes", action="store_true",
                    help="confirm a headless --apply write")
     p.add_argument("--search", metavar="QUERY", default="",
-                   help="filter queue: fuzzy, \"phrase\", /regex/, "
-                        "-exclude, $amount (spaces = AND)")
+                   help='filter: fuzzy, "phrase", /regex/, -exclude,'
+                        " $amount (spaces = AND)")
     p.add_argument("--verbose", action="store_true")
     add_organization_argument(p)
     return p
@@ -277,14 +286,11 @@ def main(argv: list[str] | None = None) -> int:
         args.verbose = True
     organization = organization_arg(args)
     if args.list or args.dry_run:
-        return classify_search.print_queue(
-            organization, args.search, queue)
+        return classify_search.print_queue(organization, args.search, queue)
     if args.apply is not None:
         if not args.account:
-            raise AledgerError(
-                "usage",
-                "--apply needs --account (hint: "
-                "`aledger classify --apply N --account ACCT --yes`)")
+            raise AledgerError("usage", "--apply needs --account "
+                "(hint: `aledger classify --apply N --account ACCT --yes`)")
         return _apply(args)
     common.require_tty("`aledger classify --list`")
     common.curses_or_error("`aledger classify --list`")

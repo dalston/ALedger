@@ -2,8 +2,10 @@
 
 Pages: GET / /budget /burndown /transactions /calendar
   /workflows (shell in web.shell, bodies in web.views).
-APIs: POST /api/agent (read ACL, aggregate context, local
-  Ollama), POST /api/workflows/run (write ACL, existing
+APIs: POST /api/agent (read ACL, {question, history?} ->
+  {answer, proposals, applied: false} via services.ai_chat;
+  aggregate context only, proposals never applied; coded
+  errors 400/403/502/503), POST /api/workflows/run (write ACL, existing
   allowlisted workflow by name only — steps never come from
   the web), GET /api/report?format=csv (read ACL, download;
   account/search/uncategorized filters compose),
@@ -35,7 +37,7 @@ __all__ = ["handle_page", "handle_parity_api", "PAGE_PATHS"]
 
 PAGE_PATHS = {"/": "dashboards", "/index.html": "dashboards",
               "/budget": "budget", "/burndown": "burndown",
-              "/transactions": "transactions",
+              "/transactions": "transactions", "/accounts": "accounts",
               "/calendar": "calendar", "/workflows": "workflows",
               "/rules": "rules", "/import": "import"}
 
@@ -51,6 +53,9 @@ def handle_page(handler, parsed, user: str,
     # account= repeats for the multi-select account filter.
     qs["account"] = raw.get("account", [])
     data = build_page_data(organization, qs)
+    if view == "accounts":
+        from .assign_routes import fill_assign_data
+        fill_assign_data(data, organization, qs)
     # Organization picker rows: orgs this user may access, with
     # roles, so owner-only CRUD icons render only for owners.
     data["org_rows"] = handler._org_list_for(user, False)
@@ -67,34 +72,47 @@ def handle_page(handler, parsed, user: str,
     return True
 
 
+_AGENT_FIELDS = {"question", "history", "organization",
+                 "household"}
+_AGENT_STATUS = {"bad-input": 400, "ollama-unreachable": 503,
+                 "ollama-model-missing": 503,
+                 "ollama-disabled": 503, "ollama-error": 502}
+
+
 def _agent(handler, user, organization, data) -> None:
-    question = data.get("question")
-    if not isinstance(question, str) or not question.strip() \
-            or len(question) > 2000:
-        handler._json(400, {"error": "question is required"})
-        return
+    """AI chat (read ACL). Proposals returned, never applied."""
     try:
         handler._require(user, organization, "read")
     except PermissionError as exc:
-        handler._json(403, {"error": str(exc)})
+        handler._json(403, {"error": str(exc), "code": "forbidden",
+                            "applied": False})
         return
-    from ..ai import OllamaError
-    from ..ai_surface.chat import ask, build_context, make_client
+    from ..services.ai_chat import ChatError, chat
+    if set(data) - _AGENT_FIELDS:
+        handler._json(400, {"error": "bad-input", "code": "bad-input",
+                            "message": "unknown field(s); send "
+                            "{question, history?}",
+                            "applied": False})
+        return
     path = journal_file(organization)
     txns = parse_file(path) if path.is_file() else []
     try:
-        answer = ask(question.strip(), make_client(),
-                     build_context(txns))
-    except OllamaError:
-        handler._json(503, {"error": "ollama: not reachable or "
-                            "model missing (hint: `ollama serve`, "
-                            "`ollama pull qwen3:8b`)"})
+        result = chat(data.get("question"),
+                      history=data.get("history"), txns=txns,
+                      org=organization)
+    except ChatError as exc:
+        handler._json(_AGENT_STATUS.get(exc.code, 502),
+                      {"error": exc.code, "code": exc.code,
+                       "message": exc.message, "hint": exc.hint,
+                       "applied": False})
         return
-    except Exception:
-        handler._json(503, {"error": "ollama: AI unavailable"})
+    except Exception as exc:  # never leak journal/body content
+        handler._error_response(exc)
         return
     handler._json(200, {"organization": organization,
-                        "answer": answer})
+                        "answer": result["answer"],
+                        "proposals": result["proposals"],
+                        "applied": False})
 
 
 def _workflow_run(handler, user, organization, data) -> None:

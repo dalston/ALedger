@@ -26,6 +26,7 @@ PASSTHROUGH: dict[str, tuple[str, tuple[str, ...]]] = {
     "categories": ("aledger.tui.categories", ()),  # legacy alias
     "calendar": ("aledger.tui.calendar", ()),
     "classify": ("aledger.tui.classify", ()),
+    "chat": ("aledger.tui.chat", ()),
     "forecast": ("aledger.forecast_cmd", ()),
     "recategorize": ("aledger.recategorize_cmd", ()),
     "pipeline": ("aledger.pipeline.cli", ()),

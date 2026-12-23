@@ -127,6 +127,14 @@ STATIC_FILES = {
         "txn-chart-core.js", "text/javascript; charset=utf-8"),
     "/static/panel-send.js": (
         "panel-send.js", "text/javascript; charset=utf-8"),
+    "/static/assign.js": (
+        "assign.js", "text/javascript; charset=utf-8"),
+    "/static/assign.css": (
+        "assign.css", "text/css; charset=utf-8"),
+    "/static/agent-chat.js": (
+        "agent-chat.js", "text/javascript; charset=utf-8"),
+    "/static/ai-suggest.js": (
+        "ai-suggest.js", "text/javascript; charset=utf-8"),
 }
 _cache: dict[str, tuple[bytes, str]] = {}
 

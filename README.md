@@ -33,7 +33,7 @@ bin/aledger web                  # web/API on http://127.0.0.1:8080 (token requi
 # mode switches, search refreshes, and reloads (session).
 # Space toggles transaction selection; Alt+Shift+A clears filters
 # (date kept); Alt+T edits the date range; Alt+[/]/| focus panels
-# button opens Import tab (8) — auto/manual account assignment, sample CSV.
+# button opens Import tab (9) — auto/manual account assignment, sample CSV.
 # Browser: open http://127.0.0.1:8080/ — a login page asks for the token
 # (from $ALEDGER_DATA/config/.web-token); API clients keep using
 # Authorization: Bearer <token> and still get 401 JSON without one.
@@ -88,15 +88,17 @@ aledger quickstart FILE.csv --organization organization-1
 | `doctor` | hledger / Ollama / journal checks (Ollama down ≠ model missing) |
 | `check [--organization H]` | Parse journal, verify every transaction balances |
 | `edit [FILE] [--ignore-errors] [--lint-only] [--print-vimscript]` · `lint` | Journal Editing IDE: nvim/vim (tree + quickfix + syntax, auto-jump first error) / lint only; web: Files view (`/files`; `/journal` redirects). `lint --fix` auto-fixes date order. [docs/journal-editing.md](docs/journal-editing.md) |
-| `import FILE [--write] [--learn-rules] [--map FIELD=COLUMN] [--date-format FMT] [--bank-account ACCT] [--ai-suggest]` | Bank CSV (Prosperity + generic header-mapped) preview; `--write` imports atomically (backup, dedupe, archive); `--learn-rules` explicit permission; `--ai-suggest` preview-only AI proposals, never applied. Web: Import tab (8) Upload (default) / Imports (pick from org `import/`, archived to `imported/` on confirm) tabs, preview, confirm, undo |
+| `import FILE [--write] [--learn-rules] [--map FIELD=COLUMN] [--date-format FMT] [--bank-account ACCT] [--ai-suggest]` | Bank CSV (Prosperity + generic header-mapped) preview; `--write` imports atomically (backup, dedupe, archive); `--learn-rules` explicit permission; `--ai-suggest` preview-only AI proposals, never applied. Web: Import tab (9) Upload (default) / Imports (pick from org `import/`, archived to `imported/` on confirm) tabs, preview, confirm, undo |
 | `rules list\|show\|generate\|edit` | List/show rules files; `generate --from-journal [--write]` learns rules from journal history; `edit` opens `$EDITOR` |
 | `budget init --from D --to D [--period auto] [--write]` | Generate a budget from actuals (fuzzy dates: `last 6 months`, `jan`, `ytd`); `budget show [--month YYYY-MM]` compares budgeted vs actual |
 | `remote status\|balance\|transactions\|organizations\|check\|import` | Workstation client for the container API (`ALEDGER_URL`, default `http://127.0.0.1:8080`) |
-| `categorize DESC [--ai] [--allow-new] [--json]` | Rules/keyword account; `--ai` local-AI proposal only. Also `rules suggest PATTERN`; TUI classify `i`; Web AI Suggestion icon (Rules single/bulk, Import rows, I) |
-| Web Rules tab (`7`) | GUI rules editor: Search → file dropdown → Save (dirty only, diff preview, undo); fuzzy autocomplete, new accounts, Ctrl/Shift multi-select + bulk assign account, Esc reverts. Read-Only toggle = view-only; Editing edits pattern, account, comment, and priority (row order); Matches is derived |
+| `categorize DESC [--ai] [--allow-new] [--json]` | Rules/keyword account; `--ai` local-AI proposal only. Also `rules suggest PATTERN`; TUI classify `i`; Web AI Suggestion icon in every account drop-down (docs/ai-parity.md) |
+| Web Rules tab (`8`) | GUI rules editor: Search → file dropdown → Save (dirty only, diff preview, undo); fuzzy autocomplete, new accounts, Ctrl/Shift multi-select + bulk assign account, Esc reverts. Read-Only toggle = view-only; Editing edits pattern, account, comment, and priority (row order); Matches is derived |
 | `accounts [--list] [--rename OLD NEW --yes] [--merge OLD NEW --yes]` | Account tree TUI (curses; legacy alias `categories`); `--list` prints tree + balances; rename/merge rewrite journal postings + rules (backup, re-parse) |
 | `calendar [--print [YYYY-MM]] [--day YYYY-MM-DD]` | Month-view TUI (curses) with per-day expense totals; `--print` / `--day` are headless |
 | `classify [--list] [--dry-run] [--apply N --account ACCT [--learn] --yes]` | Uncategorized queue TUI (curses) with categoriser suggestion + confidence; `--learn` saves a learned rule only on confirmation |
+| `chat` / `ai [--ask Q]` | AI chat TUI / REPL (local Ollama optional, aggregate context only, proposals never auto-apply); Web Agent tab same service. `t` quick-tag, `T` bulk-assign-by-tag in classify |
+| Web Accounts tab (`5`) | Rapid-assign queue right of Transactions: one decision at a time, suggested account, Enter accept, AI Suggestion (`I`), quick `tmp-*` tags + bulk assign group, progress, phone thumb bar. Nav: Transactions 4, Accounts 5, Calendar 6, Workflows 7, Rules 8, Import 9, Files 0 |
 | `forecast [--months N] [--json]` | Mean monthly spend per account, per commodity |
 | `budget rollover --from YYYY-MM --to YYYY-MM [--yes]` | Materialise a month budget file from the recurring/from-month budget (`--yes` = overwrite, backup) |
 | `recategorize [--dry-run] [--yes] [--all] [--learn] [--json]` | Re-apply categoriser; dry-run default; correction history (hash only) in org `config/corrections.jsonl` |

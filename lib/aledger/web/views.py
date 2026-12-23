@@ -18,10 +18,11 @@ from .rules_page import render_rules_content
 from ..services.filtering import is_uncategorized_account
 from .txn_actions import (destination_html, flow_fields_html, flow_of, txn_actions_html)
 from .views_extra import calendar_view, transactions_view, workflows_view
+from .assign_view import render_assign_content
 from .widget_scope import widget_html as _widget, widget_scopes
 
 __all__ = ["render_view", "VIEWS"]
-VIEWS = ("dashboards", "budget", "burndown", "transactions", "calendar", "workflows", "rules", "import")
+VIEWS = ("dashboards", "budget", "burndown", "transactions", "accounts", "calendar", "workflows", "rules", "import")
 _PATHS = {v: "/" if v == "dashboards" else "/" + v for v in VIEWS}
 
 def _filters(data):
@@ -287,14 +288,13 @@ def _burndown(data, can_write):
 
 _RENDERERS = {"dashboards": _dashboards, "budget": _budget,
               "burndown": _burndown, "transactions": lambda d, w: transactions_view(d, w, _search_bar, _txn_table, _link),
-              "calendar": lambda d, w: calendar_view(d, w, _search_bar),
+              "accounts": render_assign_content, "calendar": lambda d, w: calendar_view(d, w, _search_bar),
               "workflows": lambda d, w: workflows_view(d, w, _search_bar), "rules": lambda d, w: render_rules_content(w),
               "import": render_import_content}
-_TITLES = {"dashboards": "Dashboards", "budget": "Budget", "burndown": "Burn-down", "transactions": "Transactions", "calendar": "Calendar", "workflows": "Workflows", "rules": "Rules", "import": "Import"}
+_TITLES = {"dashboards": "Dashboards", "budget": "Budget", "burndown": "Burn-down", "transactions": "Transactions", "accounts": "Accounts", "calendar": "Calendar", "workflows": "Workflows", "rules": "Rules", "import": "Import"}
 
 
 def render_view(data: dict, view: str, can_write: bool = False) -> str:
-    if view not in _RENDERERS:
-        view = "dashboards"
+    if view not in _RENDERERS: view = "dashboards"
     content = _RENDERERS[view](data, can_write)
     return render_page(data, view, _TITLES[view], content, can_write)

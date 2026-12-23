@@ -134,6 +134,12 @@
    (opacity only); visible on hover, checked (included),
    cursor/focus rows. Selected/cursor row colours are the
    shared Accounts scheme in selection.css. */
+/* Checkbox column: 22px box + 4px padding each side = 30px,
+   pinned data-no-resize so saved widths never widen it. */
+.import-table th.import-check-col,.import-table td.import-check-col{
+  width:30px;min-width:30px;max-width:30px;padding-left:4px;
+  padding-right:4px;text-align:center;box-sizing:border-box}
+.import-select-all-label{display:none}
 .import-include{width:22px;height:22px;opacity:0;padding:0;
   background:none;box-shadow:none;
   transition:opacity var(--transition)}
@@ -145,7 +151,15 @@
 @media (max-width:720px){
   .import-page{padding:4px 0 24px}
   .import-card{padding:12px}
-  .import-table thead{display:none}
+  .import-table thead{display:block}
+  .import-table thead tr{display:block}
+  .import-table thead th{display:none}
+  .import-table thead th.import-check-col{display:flex;gap:10px;
+    align-items:center;width:auto;min-width:0;max-width:none;
+    padding:8px 10px;text-align:left}
+  .import-select-all-label{display:inline;font-weight:600}
+  .import-table td.import-check-col{width:auto;min-width:0;
+    max-width:none;text-align:left}
   .import-table,.import-table tbody,.import-table tr,
   .import-table td{display:block;width:100%;box-sizing:border-box}
   .import-table tr{background:var(--bg-surface);

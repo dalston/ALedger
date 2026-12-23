@@ -106,7 +106,7 @@ def render_rules_content(can_write: bool = False) -> str:
 <div id="rules-banner" class="rules-banner" role="alert" hidden>
 </div>
 {bulk}
-<div class="rules-head" aria-hidden="true"><span></span>
+<div class="rules-head"><span class="rules-check-col"><input type="checkbox" class="select-all-check" id="rules-select-all" aria-label="Select all visible rules" title="Select all visible rules"></span>
 <span>Pattern</span><span>Account</span><span title="Derived from the journal; not editable">Matches</span>
 <span></span></div>
 <div id="rules-list" role="listbox" aria-multiselectable="true"

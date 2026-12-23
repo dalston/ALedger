@@ -255,6 +255,10 @@ select · <kbd>⇧E</kbd> Editing · <kbd>Alt</kbd>+<kbd>T</kbd> date
 range · <kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>A</kbd> clear filters</p>
 </section>
 <section class="assign-list-wrap" aria-label="Queue list">
+<div class="assign-list-head"><input type="checkbox"
+ class="select-all-check assign-select-all" id="assign-select-all"
+ aria-label="Select all visible transactions"
+ title="Select all visible transactions" {dis}><span>Select all visible</span></div>
 <ul class="assign-list" id="assign-list">{_rows(queue, dis)}</ul>
 </section></div>
 <datalist id="assign-account-list">{accounts}</datalist>

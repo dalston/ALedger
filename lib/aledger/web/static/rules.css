@@ -49,10 +49,11 @@
   font-weight:700}
 /* Rows */
 .rules-head,.rules-row{display:grid;align-items:center;gap:10px;
-  grid-template-columns:34px
+  grid-template-columns:28px
   minmax(0,var(--rules-pattern-w,1.35fr))
   minmax(0,var(--rules-account-w,1fr))
   minmax(0,.85fr) auto}
+.rules-check-col{display:flex;justify-content:center}
 .rules-head{color:var(--fg-muted);font-size:.8rem;
   text-transform:uppercase;letter-spacing:.5px;padding:2px 12px}
 .rules-row{background:var(--bg-surface);border-radius:var(--radius);
@@ -166,7 +167,9 @@ button.rules-comment:hover{background:var(--bg-raised);
 /* Phone: stacked rows, toolbar wraps Search first, Save stays
    reachable beside the dropdown, targets >= 44px. */
 @media (max-width:720px){
-  .rules-head{display:none}
+  .rules-head{grid-template-columns:34px minmax(0,1fr) auto;
+    padding:2px 12px}
+  .rules-head span:not(.rules-check-col){display:none}
   .rules-row{
     grid-template-columns:34px minmax(0,1fr) auto;
     grid-template-areas:"check pattern actions"
@@ -191,6 +194,13 @@ button.rules-comment:hover{background:var(--bg-raised);
   .rules-actions button{min-width:44px;min-height:44px}
   .rules-ac-item{min-height:44px;align-items:center}
   .rules-check{width:26px;height:26px}
+  .rules-head .select-all-check{width:26px;height:26px}
+  .rules-head,.rules-row{grid-template-columns:34px
+    minmax(0,var(--rules-pattern-w,1.35fr))
+    minmax(0,var(--rules-account-w,1fr))
+    minmax(0,.85fr) auto}
+  @media (max-width:720px){.rules-head,.rules-row{
+    grid-template-columns:34px minmax(0,1fr) auto}}
 }
 @media (prefers-reduced-motion:reduce){
   .rules-row,.rules-actions{transition:none}

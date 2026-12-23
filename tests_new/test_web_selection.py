@@ -100,7 +100,7 @@ def test_checkbox_reveal_no_layout_shift():
         assert marker in rules, marker
     # No display:none checkbox reflow; column always reserved.
     assert ".rules-check{display:none" not in rules.replace(" ", "")
-    assert "grid-template-columns:34px" in rules
+    assert "grid-template-columns:28px" in rules
     assert "display:none" not in comp.split(".txn-select")[1][:200]
 
 

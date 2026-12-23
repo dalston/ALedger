@@ -142,7 +142,7 @@ Re-preview with this mapping</button></div></div>
 <span>Show only rows needing attention (low confidence or
 uncategorized)</span></label>
 <div class="table-wrap import-table-wrap"><table class="import-table">
-<thead><tr><th>Include</th><th>Date</th><th>Description</th>
+<thead><tr><th class="check-col import-check-col" data-no-resize="1" data-fixed-width="30"><input type="checkbox" class="select-all-check" id="import-select-all" aria-label="Select all visible import rows" title="Select all visible import rows (include)"{dis}><span class="import-select-all-label">Select all visible</span></th><th>Date</th><th>Description</th>
 <th class="num">Amount</th><th>Account (type to change)</th>
 <th>Source</th><th>AI</th></tr></thead>
 <tbody id="import-rows"></tbody></table></div>

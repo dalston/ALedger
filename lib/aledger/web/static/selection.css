@@ -30,6 +30,12 @@
    mode is active (>=1 selected) so keyboard/touch users are
    never stranded. First touch tap selects the row, which
    reveals its checked checkbox. */
+/* Checkbox column: only as wide as the 20px box + 4px
+   padding each side (28px), pinned via data-no-resize /
+   data-fixed-width so draggable widths never widen it. */
+th.check-col,td.check-col{width:28px;min-width:28px;
+  max-width:28px;padding-left:4px;padding-right:4px;
+  text-align:center;box-sizing:border-box}
 .txn-select{width:20px;height:20px;accent-color:var(--blue);
   padding:0;background:none;box-shadow:none;opacity:0;transition:opacity var(--transition)}
 #txn-table tbody tr:hover .txn-select,
@@ -38,6 +44,15 @@
 #txn-table tbody tr.selected .txn-select,
 #txn-table.selection-mode .txn-select,
 .txn-select:checked,.txn-select:focus-visible{opacity:1}
+/* Header select-all: discoverable at rest (unlike row boxes),
+   full opacity on hover/focus/checked/indeterminate. */
+.select-all-check{width:20px;height:20px;accent-color:var(--blue);
+  padding:0;margin:0;background:none;box-shadow:none;
+  opacity:.6;cursor:pointer;vertical-align:middle;
+  transition:opacity var(--transition)}
+.select-all-check:hover,.select-all-check:focus-visible,
+.select-all-check:checked,.select-all-check:indeterminate{opacity:1}
+.select-all-check:disabled{opacity:.3;cursor:default}
 #bulk-count{font-weight:700}
 /* Vim visual range (txn-vim.js v/V): distinct inset ring over
    the selected fill; cursor row keeps its fill + ring. */

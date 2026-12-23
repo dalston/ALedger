@@ -128,7 +128,7 @@ def _txn_rows(data, txns, can_write):
             f'data-description="{esc(t["description"])}" '
             
             f'data-amount="{esc(t["amount"])}">'
-            f'<td><input type="checkbox" class="txn-select" '
+            f'<td class="check-col"><input type="checkbox" class="txn-select" '
             f'value="{t["index"]}" aria-label="Select transaction">'
             f'</td><td>{esc(t["date"])}</td>'
             f'<td>{esc(t["description"])} {tags}</td>'
@@ -139,17 +139,17 @@ def _txn_rows(data, txns, can_write):
 def _txn_table(data, txns, can_write, empty_html=None):
     if not txns:
         if empty_html: return empty_html
-        msg = ("No transactions match the current filters — "
-               "press Alt+Shift+A to clear them (date range is kept)"
+        msg = ("No transactions match the current filters — press Alt+Shift+A to clear them (date range is kept)"
                if _filtering(data) else "No transactions")
         return f'<div class="empty">{esc(msg)}</div>'
-    # No "Actions" label: last column is an unlabelled 52px
-    # gutter holding the fade-in icon tray (actions.css).
+    # Last column: unlabelled 52px action-tray gutter; first:
+    # 28px checkbox column with header select-all (visible only).
     cls = " has-txn-actions" if can_write else ""
-    head = ('<th class="txn-actions-head" data-no-resize="1" '
-            'data-fixed-width="52" aria-hidden="true"></th>')
+    head = '<th class="txn-actions-head" data-no-resize="1" data-fixed-width="52" aria-hidden="true"></th>'
+    check_head = ('<th class="check-col" data-no-resize="1" data-fixed-width="28">'
+                  '<input type="checkbox" class="select-all-check" aria-label="Select all visible transactions" title="Select all visible transactions"></th>')
     return (f'<div class="table-wrap"><table id="txn-table" '
-            f'class="txn-table{cls}"><thead><tr><th></th>'
+            f'class="txn-table{cls}"><thead><tr>' + check_head +
             '<th>Date</th><th>Description</th><th>Account</th>'
             + head + '</tr></thead><tbody>'
             + _txn_rows(data, txns, can_write)

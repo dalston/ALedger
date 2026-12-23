@@ -45,6 +45,13 @@
   color:var(--fg);border-radius:999px;padding:0 14px}
 .assign-help{color:var(--fg-muted);font-size:.9rem}
 .assign-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+/* List header: select-all aligned over the 24px checkbox
+   column (row padding 10px + 24px box, nothing wider). */
+.assign-list-head{display:flex;gap:10px;align-items:center;
+  min-height:48px;padding:6px 10px;color:var(--fg-muted);
+  font-size:.9rem}
+.assign-list-head .assign-select-all{width:24px;height:24px;
+  min-height:24px;flex:0 0 24px;margin:0}
 .assign-row{display:flex;gap:10px;align-items:center;min-height:48px;
   background:var(--bg-surface);border-radius:var(--radius);
   padding:6px 10px;cursor:pointer;min-width:0}
@@ -52,7 +59,7 @@
   color:var(--highlighted-fg)}
 .assign-row[aria-selected="true"]{box-shadow:var(--selected-ring)}
 .assign-row .assign-select{width:24px;height:24px;min-height:24px;
-  flex:none}
+  flex:0 0 24px;margin:0}
 .assign-row-date{color:var(--fg-muted);flex:none}
 .assign-row.cursor .assign-row-date{color:inherit}
 .assign-row-desc{flex:1;min-width:0;overflow-wrap:anywhere}

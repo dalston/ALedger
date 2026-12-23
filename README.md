@@ -176,34 +176,35 @@ docker build -t aledger:latest .
 docker compose up --build        # web on http://127.0.0.1:8080
 ```
 
-Build network: **default build needs no network** beyond pulling
-`python:3.12-slim` (ships python3 + ca-certificates). No apt, no
-pip/PyPI — app is stdlib-only, hledger binary optional (built-in
-parser/reports/check are core; MCP `hledger_query` returns a coded
-error without it).
+Build network: `bin/refresh.sh` tries to install the extras
+(hledger + python3-yaml from the Debian repos) with working
+network, escalating automatically and failing fast (apt timeouts
+capped ~15s, 1 retry, ForceIPv4):
 
-Opt-in extras, only where apt mirrors are reachable:
+1. extras build on the default bridge network
+2. extras build with `--network=host` (host DNS/wifi path)
+3. network-free build + loud warning — the app always runs
+   (stdlib-only; hledger binary optional, built-in
+   parser/reports/check are core)
+
+Why: on openSUSE Tumbleweed with default `zypper install docker`
+(residential wifi, no proxies) the host reaches repos fine but
+the build-container bridge often cannot (DNS/IPv6), so
+`apt-get update` hung ~360s and then could not locate packages —
+the apt index never downloaded. Host-network retry is the usual
+fix. Base stays Debian `python:3.12-slim` (pinned Python, small,
+known packages); an openSUSE base would need zypper over the
+same broken bridge and fail identically. See Dockerfile header.
 
 ```bash
-docker build --build-arg INSTALL_EXTRAS=1 -t aledger:latest .
-bin/refresh.sh --with-hledger    # hledger + python3-yaml via apt
-ALEDGER_INSTALL_EXTRAS=1 docker compose up --build
-```
-
-`apt-get update` taking minutes then `Unable to locate package`
-= apt sources/mirror unreachable or incomplete in the build
-environment, not a Dockerfile syntax issue. Usual Docker fixes:
-
-```bash
-docker build --network=host --build-arg INSTALL_EXTRAS=1 .
-bin/refresh.sh --with-hledger --build-network-host
-docker build --build-arg INSTALL_EXTRAS=1 \
-  --build-arg HTTP_PROXY=http://proxy:3128 \
-  --build-arg HTTPS_PROXY=http://proxy:3128 \
-  --build-arg NO_PROXY=localhost,127.0.0.1 .
-# Daemon DNS: /etc/docker/daemon.json {"dns": ["1.1.1.1"]}, restart docker
-docker run --rm python:3.12-slim cat /etc/apt/sources.list.d/debian.sources
-docker run --rm python:3.12-slim apt-get update   # env check
+bin/refresh.sh -d                # auto-escalate as above
+bin/refresh.sh -d --no-extras    # skip apt: network-free build
+bin/refresh.sh -d --with-hledger # force extras; fail if apt cannot
+bin/refresh.sh -d --build-network-host  # host network first
+bin/refresh.sh --diagnose        # bridge vs host repo probe + verdict
+docker build -t aledger:latest . # manual: network-free
+docker build --network=host --build-arg INSTALL_EXTRAS=1 -t aledger:latest .
+ALEDGER_INSTALL_EXTRAS=1 ALEDGER_BUILD_NETWORK=host docker compose up --build
 ```
 
 Permissions: the container entrypoint (`docker/entrypoint.sh`) runs as

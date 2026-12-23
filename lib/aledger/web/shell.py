@@ -2,7 +2,7 @@
 detail/footer/help/entry/toast) shared by every parity page.
 
 Appearance parity with legacy hl_web_templates: inverted status
-header with `hl` logo + Dashboards/Budget/Burn-down/Transactions/
+header with `AL` logo + Dashboards/Budget/Burn-down/Transactions/
 Calendar/Workflows nav (that order), time-period bar, Accounts
 sidebar tree, right detail pane (Details/Statistics/Chart/
 Transactions/Agent; Settings is a gear-toggled panel mode),
@@ -84,7 +84,7 @@ def _header(data: dict, active: str,
     status = (f'{esc(data["org_display"])} · {data["txn_count"]} transactions · '
               f'journal: {"ok" if data["journal_ok"] else "error"}')
     return f"""<header id="header">
-<span class="logo">hl <small>ALedger</small></span>
+<span class="logo">AL <small>ALedger</small></span>
 <button id="nav-toggle" class="menu-toggle" type="button"
  aria-expanded="false" aria-controls="primary-nav"
  aria-label="Open navigation">☰ Menu</button>
@@ -240,7 +240,7 @@ def render_page(data: dict, active: str, title: str, content: str,
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hl — {esc(title)} · {esc(data['org_display'])}</title>
+<title>AL — {esc(title)} · {esc(data['org_display'])}</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/favicon.svg">
 <link rel="stylesheet" href="/static/themes.css?v={v}">
 <link rel="stylesheet" href="/static/layout.css?v={v}">
 <link rel="stylesheet" href="/static/components.css?v={v}">

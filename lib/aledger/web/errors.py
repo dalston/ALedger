@@ -117,10 +117,10 @@ def error_html(status: int, code: str, message: str,
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ALedger — {esc(code)}</title>{css}
+<title>ALedger — {esc(code)}</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/favicon.svg">{css}
 <script src="/static/theme.js"></script></head>
 <body><main class="login-wrap"><section class="login-card">
-<div class="logo">hl <small>ALedger</small></div>
+<div class="logo">AL <small>ALedger</small></div>
 <h1>{status} · {esc(code)}</h1>
 <p role="alert">{esc(message)}</p>
 <p>Hint: {esc(hint)}</p>

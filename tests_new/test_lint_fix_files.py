@@ -241,7 +241,7 @@ def test_nav_files_entry_and_glyph_contract():
 
 def test_files_page_and_error_buttons_renamed():
     page = render_journal_page("org-1", True, False)
-    assert "<title>hl — Files Editor" in page
+    assert "<title>AL — Files Editor" in page
     assert 'data-view="files"' in page
     assert "Files Editor" in page
     assert "Journal Editor" not in page

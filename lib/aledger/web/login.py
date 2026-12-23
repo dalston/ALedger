@@ -25,14 +25,14 @@ cookie_name = "aledger-token"
 LOGIN_HTML = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hl — ALedger sign in</title>
+<title>AL — ALedger sign in</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/favicon.svg">
 <link rel="stylesheet" href="/static/themes.css?v=chart2">
 <link rel="stylesheet" href="/static/layout.css?v=chart2">
 <link rel="stylesheet" href="/static/components.css?v=chart2">
 <link rel="stylesheet" href="/static/responsive.css?v=chart2">
 <script src="/static/theme.js?v=chart2"></script></head>
 <body><main class="login-wrap"><section class="login-card">
-<div class="logo">hl <small>ALedger</small></div>
+<div class="logo">AL <small>ALedger</small></div>
 <h1>ALedger</h1>
 <p>Enter the web token to continue.</p>
 <p>Token: <code>$ALEDGER_WEB_TOKEN</code> or

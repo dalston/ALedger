@@ -11,11 +11,15 @@ services:
   aledger:
     build:
       context: .
+      # bin/refresh.sh builds the image itself (bridge -> host ->
+      # network-free escalation) and exports the chosen mode, then
+      # runs `docker compose up` without --build. For a manual
+      # `docker compose up --build`: default 0 = network-free;
+      # ALEDGER_INSTALL_EXTRAS=1 adds hledger + python3-yaml via
+      # apt, and ALEDGER_BUILD_NETWORK=host builds on the host
+      # network (openSUSE default Docker bridge DNS/IPv6 fix).
+      network: ${ALEDGER_BUILD_NETWORK:-default}
       args:
-        # Default 0 = network-free build (no apt/pip). Set
-        # ALEDGER_INSTALL_EXTRAS=1 for hledger + python3-yaml via
-        # apt, only where apt mirrors are reachable (Dockerfile
-        # header lists --network=host / proxy / DNS fixes).
         INSTALL_EXTRAS: ${ALEDGER_INSTALL_EXTRAS:-0}
     image: aledger:latest
     container_name: aledger

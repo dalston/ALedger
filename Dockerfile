@@ -7,41 +7,42 @@
 #         (set ALEDGER_OLLAMA_HOST=http://host.docker.internal:11434).
 #         Or run Ollama as a second service in docker-compose.yml.
 #
-# NETWORK: the default build needs NO network beyond pulling the
-# python:3.12-slim base image (which already ships python3 +
-# ca-certificates). No apt, no pip/PyPI: both failed on David's
-# workstation (PyPI unreachable from the build container, then
-# apt-get update ran ~360s and still could not locate hledger /
-# python3-yaml — apt sources/mirror unreachable or incomplete in
-# that build environment, not a Dockerfile syntax issue). The app
-# is stdlib-only (core.yamlmini replaces PyYAML) and runs from its
-# source tree via PYTHONPATH, same as bin/aledger.
+# BASE IMAGE DECISION (Dec 22, 2026): keep Debian python:3.12-slim,
+# do NOT switch to openSUSE Tumbleweed. David's host is openSUSE
+# Tumbleweed + default `zypper install docker`, residential wifi,
+# no proxies; apt-get update in the build container ran ~360s then
+# could not locate hledger/python3-yaml. That is a build-container
+# bridge-network problem (DNS/IPv6: host reaches repos, container
+# bridge does not; apt index never downloaded), not a distro
+# problem — a Tumbleweed base would need zypper over the same
+# broken bridge and fail the same way, while adding a rolling
+# Python version, a much larger image, and unverified package
+# names. Debian slim gives pinned Python 3.12, small image, and
+# known packages (hledger, python3-yaml in bookworm). The fix is
+# network escalation in bin/refresh.sh, not a base switch.
 #
-# OPT-IN EXTRAS (only where apt actually works):
+# BUILD NETWORK (bin/refresh.sh default, auto):
+#   1. extras build on bridge network
+#   2. extras build with --network=host (host DNS/wifi path —
+#      the usual fix for openSUSE default Docker bridge DNS/IPv6)
+#   3. network-free build (INSTALL_EXTRAS=0) + loud warning;
+#      the app always runs (stdlib-only, core.yamlmini; hledger
+#      binary is optional, built-in parser/reports/check are core)
+# Flags: --with-hledger forces extras (fail if apt cannot),
+# --no-extras skips apt, --build-network-host tries host first.
+# apt timeouts below are capped (~15s, 1 retry, ForceIPv4 — the
+# residential-IPv6 stall: deb.debian.org has AAAA records but the
+# container bridge often has no working IPv6 route), so a dead
+# network fails in seconds, never another 360s hang.
+#
+# MANUAL BUILDS:
+#   docker build -t aledger:latest .                 # network-free
 #   docker build --build-arg INSTALL_EXTRAS=1 -t aledger:latest .
-#   bin/refresh.sh --with-hledger        # same, via refresh.sh
-#   ALEDGER_INSTALL_EXTRAS=1 docker compose up --build
-# installs hledger (optional; built-in parser/reports/check are
-# the core, MCP hledger_query degrades to a coded error without
-# it) + python3-yaml (full-YAML fallback for out-of-subset files).
-#
-# If apt cannot reach its mirrors in your build environment, the
-# usual Docker fixes, in order:
 #   docker build --network=host --build-arg INSTALL_EXTRAS=1 .
-#       Build on the host network (host DNS/proxy/VPN apply).
-#   docker build --build-arg INSTALL_EXTRAS=1 \
-#     --build-arg HTTP_PROXY=http://proxy:3128 \
-#     --build-arg HTTPS_PROXY=http://proxy:3128 \
-#     --build-arg NO_PROXY=localhost,127.0.0.1 .
-#       Behind a corporate proxy. (Predefined proxy build args are
-#       passed to RUN steps as environment; apt honours them.)
-#   Daemon DNS: /etc/docker/daemon.json {"dns": ["1.1.1.1"]} then
-#       restart docker — fixes builds that cannot resolve mirrors.
-#   Check the base image's apt sources:
-#       docker run --rm python:3.12-slim cat /etc/apt/sources.list.d/debian.sources
-#       docker run --rm python:3.12-slim apt-get update
-#     If that fails too, it is the environment, not this file —
-#     and the default build above still works with zero network.
+#   ALEDGER_INSTALL_EXTRAS=1 docker compose up --build
+# Behind a proxy add --build-arg HTTP_PROXY/HTTPS_PROXY/NO_PROXY
+# (declared below, passed to RUN as env, never baked into image).
+# Diagnose bridge vs host repo reachability: bin/refresh.sh --diagnose
 FROM python:3.12-slim
 
 ARG INSTALL_EXTRAS=0
@@ -53,13 +54,15 @@ ARG NO_PROXY=
 ARG http_proxy=
 ARG https_proxy=
 ARG no_proxy=
-# Opt-in only (INSTALL_EXTRAS=1): skipped entirely by default, so
-# the default build cannot fail on apt. python3-yaml lands in
+# Extras only (INSTALL_EXTRAS=1; refresh.sh auto-escalates
+# bridge -> host -> network-free): skipped when 0, so the
+# network-free build cannot fail on apt. python3-yaml lands in
 # /usr/lib/python3/dist-packages, which /usr/local Python does not
 # search — link the pure-Python yaml package into site-packages.
 RUN if [ "$INSTALL_EXTRAS" = "1" ]; then \
-      apt-get update \
-      && apt-get install -y --no-install-recommends \
+      export DEBIAN_FRONTEND=noninteractive \
+      && apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=1 -o Acquire::ForceIPv4=true update \
+      && apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=1 -o Acquire::ForceIPv4=true install -y --no-install-recommends \
            hledger ca-certificates python3-yaml \
       && rm -rf /var/lib/apt/lists/* \
       && python3 -c "import os, site; os.symlink('/usr/lib/python3/dist-packages/yaml', site.getsitepackages()[0] + '/yaml')"; \

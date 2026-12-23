@@ -80,7 +80,7 @@ def test_all_nav_pages_render_with_original_shell(tmp_path):
             assert marker in html, path
             # Original shell: logo, nav order, period bar,
             # accounts sidebar, detail tabs, footer, help, entry.
-            assert 'class="logo">hl' in html
+            assert 'class="logo">AL' in html
             nav = [html.index(f">{label}<") for label in (
                 "Dashboards", "Budget", "Burn-down",
                 "Transactions", "Calendar", "Workflows")]

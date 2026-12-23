@@ -46,21 +46,39 @@ def test_default_build_network_free_extras_opt_in():
     # Proxy build args declared for apt-behind-proxy environments.
     for arg in ("ARG HTTP_PROXY", "ARG HTTPS_PROXY", "ARG NO_PROXY"):
         assert arg in DOCKERFILE
-    # Network-fix documentation lives in the header.
+    # apt fails fast: capped timeouts, 1 retry, ForceIPv4 (the
+    # residential-IPv6 stall behind the ~360s hang).
+    for opt in ("Acquire::http::Timeout=15",
+                "Acquire::https::Timeout=15",
+                "Acquire::Retries=1", "Acquire::ForceIPv4=true",
+                "DEBIAN_FRONTEND=noninteractive"):
+        assert opt in instructions, opt
+    # Base decision + network-fix documentation lives in header:
+    # Debian kept, openSUSE base rejected with reasons.
     for hint in ("--network=host", "INSTALL_EXTRAS=1",
-                 "daemon.json", "debian.sources"):
-        assert hint in DOCKERFILE
+                 "openSUSE Tumbleweed", "zypper",
+                 "bridge", "--no-extras", "--diagnose"):
+        assert hint in DOCKERFILE, hint
+    assert "FROM python:3.12-slim" in DOCKERFILE
 
 
 def test_refresh_and_compose_wire_install_extras():
     refresh = (REPO / "bin" / "refresh.sh").read_text()
-    assert "--with-hledger" in refresh
-    assert "ALEDGER_INSTALL_EXTRAS" in refresh
-    assert "--build-arg INSTALL_EXTRAS=1" in refresh
-    assert "--build-network-host" in refresh
-    assert "--network=host" in refresh
+    for flag in ("--with-hledger", "--no-extras",
+                 "--build-network-host", "--network=host",
+                 "ALEDGER_INSTALL_EXTRAS", "ALEDGER_BUILD_NETWORK",
+                 "build_image", "probe_build_network"):
+        assert flag in refresh, flag
+    # Auto-escalation order is bridge -> host -> network-free;
+    # behaviour itself is stub-tested in
+    # test_refresh_build_network.py.
+    assert 'local first=bridge second=host' in refresh
+    # Compose matches the mode refresh chose; refresh `up` has no
+    # --build (image just built; compose rebuild = bridge again).
+    assert "docker compose up --build" not in refresh
     compose = (REPO / "docker-compose.yml").read_text()
     assert "INSTALL_EXTRAS: ${ALEDGER_INSTALL_EXTRAS:-0}" in compose
+    assert "network: ${ALEDGER_BUILD_NETWORK:-default}" in compose
 
 
 def test_source_tree_layout_and_console_shim():

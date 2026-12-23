@@ -14,6 +14,9 @@ __all__ = ["handle_static", "STATIC_FILES"]
 
 _DIR = Path(__file__).parent / "static"
 STATIC_FILES = {
+    # AL site icon (pre-auth; login/error pages link it too).
+    "/favicon.svg": ("favicon.svg", "image/svg+xml"),
+    "/static/favicon.svg": ("favicon.svg", "image/svg+xml"),
     "/static/themes.css": ("themes.css", "text/css; charset=utf-8"),
     "/static/layout.css": ("layout.css", "text/css; charset=utf-8"),
     "/static/components.css": (

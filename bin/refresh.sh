@@ -19,15 +19,23 @@
 #                                  # no ssh/pull/down
 #   bin/refresh.sh --single-user   # testing only: container bypasses
 #                                  # user management + token auth
-#   bin/refresh.sh --with-hledger  # opt-in apt extras in image build
-#                                  # (hledger + python3-yaml); default
-#                                  # build is network-free, no apt/pip
+#   bin/refresh.sh --with-hledger  # force apt extras (hledger +
+#                                  # python3-yaml); fail if apt cannot
+#                                  # install them (bridge, then host net)
+#   bin/refresh.sh --no-extras     # skip apt entirely: network-free
+#                                  # build (app still runs; no hledger)
 #   bin/refresh.sh --build-network-host
-#                                  # docker build --network=host (apt
-#                                  # mirrors via host DNS/proxy/VPN)
+#                                  # try --network=host FIRST for apt
+#                                  # (host DNS/wifi path), then bridge
+# Default build: try extras on bridge network, retry extras with
+# --network=host, then fall back to network-free with a warning.
+# (openSUSE default Docker: host works, build-container bridge DNS/
+# IPv6 often does not — host network is the usual fix. apt timeouts
+# are capped in the Dockerfile, so attempts fail in seconds.)
 # Env: PYTHON (default python3), ALEDGER_DATA (default $HOME/.aledger),
 #   SSH_KEY_FINGERPRINT (key that must be loaded in the agent),
-#   ALEDGER_INSTALL_EXTRAS=1 (same as --with-hledger).
+#   ALEDGER_INSTALL_EXTRAS=1 (force extras, =0 network-free,
+#   unset = auto-escalate as above).
 # systemd unit is installed, NOT enabled on boot. Data is never touched.
 set -euo pipefail
 echo "refresh.sh: starting (args: $*)"
@@ -41,7 +49,14 @@ trap 'echo "refresh.sh: FAILED at line $LINENO while running: $BASH_COMMAND" >&2
 
 RUN_TESTS=1 RUN_INSTALL=1 RUN_DOCKER=1 DETACH=0 DOWN=0 NO_CACHE=0 LOGS=0
 DIAGNOSE=0 SINGLE_USER=0 RUN_SSH=1 RUN_PULL=1
-INSTALL_EXTRAS="${ALEDGER_INSTALL_EXTRAS:-0}" BUILD_NETWORK_HOST=0
+BUILD_NETWORK_HOST=0 EXTRAS_FLAG=""
+case "${ALEDGER_INSTALL_EXTRAS:-}" in
+  1) EXTRAS_MODE=force ;;
+  0) EXTRAS_MODE=off ;;
+  "") EXTRAS_MODE=auto ;;
+  *) echo "refresh.sh: WARNING: ALEDGER_INSTALL_EXTRAS must be 0 or 1; using auto" >&2
+     EXTRAS_MODE=auto ;;
+esac
 SSH_KEY_FINGERPRINT="${SSH_KEY_FINGERPRINT:-SHA256:uTb6p6ANbEQsdCIzAAcUuNdd3JryAk86PDhkSy2ZKJQ}"
 for arg in "$@"; do case "$arg" in
   -d|--detach) DETACH=1 ;;
@@ -56,10 +71,17 @@ for arg in "$@"; do case "$arg" in
   --no-cache) NO_CACHE=1 ;;
   --logs) LOGS=1 ;;
   --single-user) SINGLE_USER=1 ;;
-  --with-hledger|--install-extras) INSTALL_EXTRAS=1 ;;
+  --with-hledger|--install-extras)
+    [ -n "$EXTRAS_FLAG" ] && [ "$EXTRAS_FLAG" != force ] && {
+      echo "refresh.sh: --with-hledger conflicts with --no-extras" >&2; exit 2; }
+    EXTRAS_FLAG=force; EXTRAS_MODE=force ;;
+  --no-extras)
+    [ -n "$EXTRAS_FLAG" ] && [ "$EXTRAS_FLAG" != off ] && {
+      echo "refresh.sh: --no-extras conflicts with --with-hledger" >&2; exit 2; }
+    EXTRAS_FLAG=off; EXTRAS_MODE=off ;;
   --build-network-host) BUILD_NETWORK_HOST=1 ;;
   --diagnose) DIAGNOSE=1 ;;
-  -h|--help) sed -n '2,31p' "$0"; exit 0 ;;
+  -h|--help) sed -n '2,39p' "$0"; exit 0 ;;
   *) echo "refresh.sh: unknown option '$arg' (try --help)" >&2; exit 2 ;;
 esac; done
 
@@ -134,9 +156,138 @@ take_container_down() {
   fi
 }
 
+build_attempt() {
+  # $1 extras 0|1, $2 network bridge|host, $3 human label.
+  local extras="$1" network="$2" label="$3"
+  local args=(--build-arg "INSTALL_EXTRAS=$extras")
+  [ "$NO_CACHE" = 1 ] && args+=(--no-cache)
+  [ "$network" = host ] && args+=(--network=host)
+  step "3/4 build ($label): docker build -t aledger:latest . ${args[*]}"
+  docker build -t aledger:latest . "${args[@]}"
+}
+
+build_image() {
+  # Extras = hledger + python3-yaml from Debian repos. Default
+  # (auto): bridge -> host network -> network-free fallback, so
+  # the app always runs. --with-hledger (force): bridge -> host,
+  # fail if neither installs extras. --no-extras (off): straight
+  # to network-free. --build-network-host: host attempt first.
+  # Chosen mode is exported so compose matches this build.
+  local first=bridge second=host
+  if [ "$BUILD_NETWORK_HOST" = 1 ]; then first=host; second=bridge; fi
+  if [ "$EXTRAS_MODE" != off ]; then
+    if build_attempt 1 "$first" "extras via $first network"; then
+      export ALEDGER_INSTALL_EXTRAS=1
+      if [ "$first" = host ]; then export ALEDGER_BUILD_NETWORK=host
+      else export ALEDGER_BUILD_NETWORK=default; fi
+      echo "refresh.sh: build OK: extras (hledger + python3-yaml) via $first network"
+      return 0
+    fi
+    echo "refresh.sh: extras build via $first network FAILED;" >&2
+    echo "  retrying extras via $second network" >&2
+    if build_attempt 1 "$second" "extras via $second network"; then
+      export ALEDGER_INSTALL_EXTRAS=1
+      if [ "$second" = host ]; then export ALEDGER_BUILD_NETWORK=host
+      else export ALEDGER_BUILD_NETWORK=default; fi
+      echo "refresh.sh: build OK: extras (hledger + python3-yaml) via $second network"
+      return 0
+    fi
+    echo "refresh.sh: extras build via $second network FAILED too." >&2
+    if [ "$EXTRAS_MODE" = force ]; then
+      echo "refresh.sh: docker build FAILED: --with-hledger requires" >&2
+      echo "  apt extras, and apt could not install them on either" >&2
+      echo "  network. Manual tries:" >&2
+      echo "    docker build --network=host --build-arg INSTALL_EXTRAS=1 -t aledger:latest ." >&2
+      echo "    bin/refresh.sh --diagnose   # bridge vs host repo probe" >&2
+      echo "    bin/refresh.sh -d --no-extras   # run without hledger" >&2
+      return 1
+    fi
+    echo "refresh.sh: WARNING: apt extras unavailable on bridge AND" >&2
+    echo "  host networks; falling back to the network-free build." >&2
+    echo "  The app runs fully (built-in parser/reports/check);" >&2
+    echo "  only the optional hledger binary is missing. Manual:" >&2
+    echo "    docker build --network=host --build-arg INSTALL_EXTRAS=1 -t aledger:latest ." >&2
+    echo "    bin/refresh.sh --diagnose   # bridge vs host repo probe" >&2
+  fi
+  if build_attempt 0 bridge "network-free, no apt/pip"; then
+    export ALEDGER_INSTALL_EXTRAS=0 ALEDGER_BUILD_NETWORK=default
+    echo "refresh.sh: build OK: network-free (no hledger; built-in parser/check still work)"
+    return 0
+  fi
+  echo "refresh.sh: docker build FAILED (full error above)." >&2
+  echo "  Next step: re-run the build alone with plain progress" >&2
+  echo "  to see every step's output, then share that log:" >&2
+  echo "    docker build --progress=plain -t aledger:latest ." >&2
+  return 1
+}
+
+probe_build_network() {
+  # --diagnose: can a container reach the Debian repos, on the
+  # default bridge vs host network? Plain verdict, capped time.
+  step "diagnose: build-network probe (Debian repos, bridge vs host)"
+  echo "  (uses python:3.12-slim; pulls it first if absent)"
+  local net label rc bridge_rc=1 host_rc=1
+  for net in bridge host; do
+    label="$net network"
+    local run=(docker run --rm)
+    [ "$net" = host ] && run+=(--network=host)
+    run+=(python:3.12-slim sh -c '
+      python3 -c "import socket; print("DNS deb.debian.org ->", socket.gethostbyname("deb.debian.org"))" || exit 3
+      apt-get -o Acquire::http::Timeout=10 -o Acquire::https::Timeout=10 -o Acquire::Retries=1 -o Acquire::ForceIPv4=true update')
+    echo "--- probe: $label ---"
+    rc=0
+    if command -v timeout >/dev/null 2>&1; then
+      timeout 90 "${run[@]}" || rc=$?
+    else
+      "${run[@]}" || rc=$?
+    fi
+    if [ "$net" = bridge ]; then bridge_rc=$rc; else host_rc=$rc; fi
+    if [ "$rc" = 0 ]; then echo "probe: $label OK (DNS + apt index reachable)"
+    else echo "probe: $label FAILED (exit $rc)"; fi
+  done
+  if [ "$bridge_rc" = 0 ]; then
+    echo "verdict: bridge network reaches Debian repos; extras build should work as-is."
+  elif [ "$host_rc" = 0 ]; then
+    echo "verdict: bridge cannot reach Debian repos but host network can"
+    echo "  (typical openSUSE default Docker bridge DNS/IPv6 issue)."
+    echo "  bin/refresh.sh already retries extras with --network=host."
+  else
+    echo "verdict: neither bridge nor host network reaches Debian repos."
+    echo "  Check wifi/DNS on the host; meanwhile the network-free"
+    echo "  build still runs the app: bin/refresh.sh -d --no-extras"
+  fi
+}
+
 diagnose() {
   step "diagnose: docker + web status (no rebuild)"
   need docker
+  # Distinguish "never built" (build kept failing, so no image,
+  # no container, nothing on :8080 — David's Dec 22 state, data
+  # ownership fine) from "built but stopped/crashed".
+  echo "--- image / container existence ---"
+  local have_image=0 have_container=0
+  if docker image inspect aledger:latest >/dev/null 2>&1; then
+    have_image=1; echo "image aledger:latest: present"
+  else
+    echo "image aledger:latest: MISSING (never built successfully)"
+  fi
+  if docker container inspect aledger >/dev/null 2>&1; then
+    have_container=1; echo "container aledger: present"
+  else
+    echo "container aledger: MISSING (never started)"
+  fi
+  if [ "$have_image" = 0 ] && [ "$have_container" = 0 ]; then
+    echo "verdict: NEVER BUILT — no image and no container exist yet,"
+    echo "  so nothing can listen on :8080 and health/token curls"
+    echo "  will refuse/000. This is a build problem, not a runtime"
+    echo "  or ownership problem. Next step (first successful"
+    echo "  build + up + health):"
+    echo "    bin/refresh.sh -d"
+    echo "  It auto-escalates apt extras bridge -> host network ->"
+    echo "  network-free, so the app comes up even if apt cannot."
+  elif [ "$have_container" = 0 ]; then
+    echo "verdict: image built but container never started; run: bin/refresh.sh -d"
+  fi
   echo "--- data dir ownership (must match you: $(id -u):$(id -g)) ---"
   ls -ld "${ALEDGER_DATA:-$HOME/.aledger}" 2>&1 \
     || echo "refresh.sh: no data dir yet"
@@ -175,6 +326,7 @@ diagnose() {
   else
     echo "refresh.sh: no token found (ALEDGER_WEB_TOKEN unset and no .web-token file); skipping token curl"
   fi
+  probe_build_network
   echo "refresh.sh: diagnose done."
 }
 
@@ -217,29 +369,17 @@ if [ "$RUN_DOCKER" = 1 ]; then
   fi
   [ -f .env ] || echo "refresh.sh: no .env — using defaults (see .env.example)"
   take_container_down
-  BUILD_ARGS=()
-  [ "$NO_CACHE" = 1 ] && BUILD_ARGS+=(--no-cache)
-  # Opt-in apt extras; exported so `docker compose up --build`
-  # below rebuilds with the same build arg (compose reads it).
-  export ALEDGER_INSTALL_EXTRAS="$INSTALL_EXTRAS"
-  [ "$INSTALL_EXTRAS" = 1 ] && BUILD_ARGS+=(--build-arg INSTALL_EXTRAS=1)
-  [ "$BUILD_NETWORK_HOST" = 1 ] && BUILD_ARGS+=(--network=host)
-  step "3/4 build: docker build -t aledger:latest . ${BUILD_ARGS[*]}"
-  if ! docker build -t aledger:latest . "${BUILD_ARGS[@]}"; then
-    echo "refresh.sh: docker build FAILED (full error above)." >&2
-    echo "  Next step: re-run the build alone with plain progress" >&2
-    echo "  to see every step's output, then share that log:" >&2
-    echo "    docker build --progress=plain -t aledger:latest ." >&2
-    echo "  Default build needs no network; if you used" >&2
-    echo "  --with-hledger and apt could not locate packages, apt" >&2
-    echo "  sources/mirrors are unreachable from the build" >&2
-    echo "  environment — try --build-network-host, or" >&2
-    echo "  --build-arg HTTP_PROXY/HTTPS_PROXY (see Dockerfile)." >&2
+  # build_image escalates bridge -> host -> network-free (auto)
+  # and exports the chosen ALEDGER_INSTALL_EXTRAS /
+  # ALEDGER_BUILD_NETWORK so compose matches. Compose `up` below
+  # deliberately has no --build: the image was just built here,
+  # and a compose rebuild would use bridge networking again.
+  if ! build_image; then
     exit 1
   fi
   if [ "$DETACH" = 1 ]; then
-    step "4/4 up: docker compose up --build -d"
-    docker compose up --build -d
+    step "4/4 up: docker compose up -d (image built above)"
+    docker compose up -d
     echo "web: http://127.0.0.1:8080"
     step "status: docker compose ps + last 20 log lines"
     docker compose ps || echo "refresh.sh: 'docker compose ps' failed (see above)"
@@ -262,8 +402,8 @@ if [ "$RUN_DOCKER" = 1 ]; then
     fi
     [ "$LOGS" = 1 ] && docker compose logs -f
   else
-    step "4/4 up: docker compose up --build (foreground, Ctrl-C to stop)"
-    docker compose up --build
+    step "4/4 up: docker compose up (foreground, Ctrl-C to stop; image built above)"
+    docker compose up
   fi
 fi
 echo; echo "refresh.sh: done."

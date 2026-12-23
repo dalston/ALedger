@@ -194,7 +194,7 @@ def render_journal_page(organization: str, can_write: bool,
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hl — Files Editor · {esc(organization)}</title>
+<title>AL — Files Editor · {esc(organization)}</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/favicon.svg">
 <link rel="stylesheet" href="/static/themes.css?v={v}">
 <link rel="stylesheet" href="/static/layout.css?v={v}">
 <link rel="stylesheet" href="/static/components.css?v={v}">
@@ -206,7 +206,7 @@ def render_journal_page(organization: str, can_write: bool,
  data-can-write="{'1' if can_write else '0'}">
 <div id="app" class="journal-app">
 <header id="header">
-<span class="logo">hl <small>ALedger</small></span>
+<span class="logo">AL <small>ALedger</small></span>
 <button id="nav-toggle" class="menu-toggle" type="button"
  aria-expanded="false" aria-controls="primary-nav"
  aria-label="Open navigation">☰ Menu</button>

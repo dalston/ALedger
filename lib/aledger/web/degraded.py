@@ -68,10 +68,10 @@ def degraded_html(code: str, message: str, hint: str) -> bytes:
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hl — ALedger (degraded)</title>{css}
+<title>AL — ALedger (degraded)</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/favicon.svg">{css}
 <script src="/static/theme.js"></script></head>
 <body><div id="app"><header id="header">
-<span class="logo">hl <small>ALedger</small></span>
+<span class="logo">AL <small>ALedger</small></span>
 <nav class="nav" aria-label="Primary">{nav}</nav></header>
 {banner_html()}
 <main class="degraded-main"><section class="login-card">

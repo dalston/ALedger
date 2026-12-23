@@ -20,14 +20,14 @@ from .txn_actions import (destination_html, flow_fields_html, flow_of, txn_actio
 from .views_extra import calendar_view, transactions_view, workflows_view
 from .assign_view import render_assign_content
 from .widget_scope import widget_html as _widget, widget_scopes
+from .dashboard_compare import compare_widgets
 
 __all__ = ["render_view", "VIEWS"]
 VIEWS = ("dashboards", "budget", "burndown", "transactions", "accounts", "calendar", "workflows", "rules", "import")
 _PATHS = {v: "/" if v == "dashboards" else "/" + v for v in VIEWS}
 
 def _filters(data):
-    return data.get("account_filters") or (
-        [data["account_filter"]] if data.get("account_filter") else [])
+    return data.get("account_filters") or ([data["account_filter"]] if data.get("account_filter") else [])
 
 
 def _link(data, view, **over):
@@ -62,7 +62,7 @@ def _search_bar(data, view):
             'title="Turn off Uncategorized only" '
             'aria-label="Turn off Uncategorized only">×</a></span>')
     hidden = [("organization", data["organization"]), ("period", data["period"])]
-    if data.get("offset"): hidden.append(("offset", data["offset"]))
+    if data.get("offset"): hidden.append(("offset", data["offset"]))  # noqa
     for key in ("begin", "end", "month"):
         if data.get(key + "_input"):
             hidden.append((key, data[key + "_input"]))
@@ -213,7 +213,7 @@ def _dashboards(data, can_write):
 + Dashboard</button>
 <span class="not-migrated">Widget editing / extra dashboard pages:
 not yet migrated</span></div>
-<div class="widget-grid">{widgets}</div>
+<div class="widget-grid">{widgets}{compare_widgets(data)}</div>
 <h2>Recent Transactions</h2>
 {_txn_table(data, data['all_transactions'][:15], can_write)}"""
 

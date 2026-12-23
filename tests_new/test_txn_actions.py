@@ -169,7 +169,7 @@ def test_action_tray_vertical_fade_no_actions_label():
 
 
 def test_ai_icons_everywhere_no_text_buttons():
-    for name in ("import.js", "rules.js", "uncategorized.js"):
+    for name in ("import.js", "rules.js"):  # uncat row: tray only
         js = _read(name)
         assert "hlActionIcon" in js, name
         assert '"AI Suggestion"' not in js.replace(

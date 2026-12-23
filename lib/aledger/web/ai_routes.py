@@ -56,6 +56,7 @@ __all__ = ["handle_ai", "clear_caches"]
 
 _PATH = "/api/ai/suggest"
 _ASSIGN_PATH = "/api/ai/auto-assign"
+_HEALTH_PATH = "/api/ai/health"
 _FIELDS = {"organization", "household", "description",
            "descriptions", "candidates", "allow_new", "per_item"}
 _STATUS = {"bad-input": 400, "ollama-unreachable": 503,
@@ -109,8 +110,17 @@ def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
     headers/command/verbose). `client_factory` (tests only) is a
     zero-arg callable returning a chat(prompt)->str client; default
     builds one from config per request (cheap; no connection)."""
-    if parsed.path not in (_PATH, _ASSIGN_PATH):
+    if parsed.path not in (_PATH, _ASSIGN_PATH, _HEALTH_PATH):
         return False
+    if parsed.path == _HEALTH_PATH:
+        if getattr(handler, "command", "") != "GET":
+            handler._json(405, {"error": "method not allowed"})
+            return True
+        if not handler._check_token():
+            return True
+        from ..services.ollama_health import ollama_health
+        handler._json(200, ollama_health())
+        return True
     if getattr(handler, "command", "") != "POST":
         handler._json(405, {"error": "method not allowed"})
         return True

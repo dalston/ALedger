@@ -1,0 +1,30 @@
+/* Dashboard period comparisons: numbers first, no borders,
+   panes by background; phone table scrolls in its wrap. */
+.compare-subtitle, .compare-note { color: var(--muted); }
+.compare-summary { font-variant-numeric: tabular-nums; }
+.compare-toggle { display: flex; gap: .4rem; margin: .5rem 0; }
+.compare-view-btn { min-height: 44px; padding: .4rem 1rem; }
+.compare-view-btn.active {
+  background: var(--selected-bg); color: var(--selected-fg);
+}
+.compare-table-el td.num, .compare-table-el th.num {
+  text-align: right; font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.compare-current { background: var(--selected-bg);
+  color: var(--selected-fg); }
+.compare-current a { color: inherit; }
+.compare-subtotal { background: var(--surface-muted, var(--bg-hover));
+  font-weight: 700; }
+.compare-range, .compare-yoy { color: var(--muted);
+  font-size: .85em; }
+.compare-current .compare-range,
+.compare-current .compare-yoy { color: inherit; opacity: .85; }
+.compare-chart-wrap { overflow-x: auto; }
+.compare-bucket { text-decoration: none; }
+.compare-bucket:hover, .compare-bucket:focus-visible {
+  text-decoration: underline; }
+@media (max-width: 720px) {
+  .compare-table-el { font-size: .92em; }
+  .compare-view-btn { flex: 1; }
+}

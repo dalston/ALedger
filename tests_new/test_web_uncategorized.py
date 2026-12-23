@@ -334,13 +334,13 @@ def test_uncategorized_js_contract():
     for marker in ('"u"', "uncategorized-toggle",
                    "Alt+Shift+A", "isClearFilters", "uncat-cat-btn",
                    "/api/transactions/categorize",
-                   "/api/ai/suggest", "AI Suggestion",
+                   "tray Ask AI",
                    "Learn rule for this description",
                    "learn_rule: learn.checked",
                    "expected_account: current",
                    "new account", "Escape", "Enter saves",
                    "queueNext", "data-open-entry"):
         assert marker in js, marker
-    # AI never commits: Use only fills the input.
-    assert "input.value = s" in js
+    # No AI beside the field: tray Ask AI is the row entry.
+    assert "/api/ai/suggest" not in js
     assert "innerHTML" not in js

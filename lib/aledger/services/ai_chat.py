@@ -277,11 +277,12 @@ def chat(question, history=None, txns=None, client=None,
             f"{FALLBACK_MODEL}, then set ollama.model: "
             f"{FALLBACK_MODEL})") from exc
     except OllamaUnreachable as exc:
-        raise ChatError(
-            "ollama-unreachable", "Ollama is not reachable",
-            "start it: `ollama serve` (or systemctl --user start "
-            "ollama); heuristics work without it: "
-            "`aledger ai expert top-expenses`") from exc
+        from .ollama_health import unreachable_hint
+        endpoint = getattr(resolved, "endpoint", DEFAULT_ENDPOINT)
+        raise ChatError("ollama-unreachable",
+            f"Ollama is not reachable at {endpoint}",
+            unreachable_hint(endpoint) + "; heuristics work "
+            "without it: `aledger ai expert top-expenses`") from exc
     except OllamaError as exc:
         raise ChatError("ollama-error", "Ollama returned an error",
                         "check `ollama serve` output and retry"

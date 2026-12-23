@@ -30,7 +30,12 @@ GEAR_HTML = (
 def settings_panel() -> str:
     """Settings view mode of the right panel (hidden at rest;
     settings.js shows it and hides #detail-normal)."""
-    return """<div id="detail-settings" hidden>
+    from ..core.config import load_config
+    from .html import esc
+    ollama = load_config().get("ollama") or {}
+    endpoint = esc(ollama.get("endpoint") or "http://127.0.0.1:11434")
+    model = esc(ollama.get("model") or "qwen3:8b")
+    return f"""<div id="detail-settings" hidden>
 <div class="settings-head">Settings</div>
 <div class="detail-tabs settings-tabs" role="tablist"
  aria-label="Settings sections">
@@ -63,6 +68,16 @@ account. Personal appearance, saved in this browser,
 applied by index in every theme.</p>
 <div id="txn-colors"></div></div></section>
 <section data-settings-panel="general" role="tabpanel" hidden>
+<div class="field"><span>Ollama endpoint</span>
+<code id="ollama-endpoint">{endpoint}</code></div>
+<div class="field"><span>Ollama model</span>
+<code id="ollama-model">{model}</code></div>
+<button type="button" id="ollama-test">Test connection</button>
+<p id="ollama-test-result" role="status" aria-live="polite"></p>
+<p>Container reaches host Ollama at
+host.docker.internal; if Ollama binds host loopback only,
+restart it with <code>OLLAMA_HOST=0.0.0.0:11434 ollama
+serve</code> (firewall the port — LAN exposure).</p>
 <p class="not-migrated">Not yet migrated: saving AI endpoint /
 model / date-format settings from the web (edit
 $ALEDGER_DATA/config/aledger.yaml).</p>

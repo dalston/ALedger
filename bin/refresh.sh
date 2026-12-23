@@ -32,6 +32,12 @@
 # (openSUSE default Docker: host works, build-container bridge DNS/
 # IPv6 often does not — host network is the usual fix. apt timeouts
 # are capped in the Dockerfile, so attempts fail in seconds.)
+# Ollama: port auto-detected (ALEDGER_OLLAMA_HOST / OLLAMA_HOST
+#   env, config endpoint, ss listening socket, else 11434);
+#   container endpoint http://host.docker.internal:<port> via
+#   compose extra_hosts host-gateway; loopback-only host bind
+#   warned with exact OLLAMA_HOST=0.0.0.0 fix; after up, an
+#   in-container probe prints the AI verdict + models.
 # Env: PYTHON (default python3), ALEDGER_DATA (default $HOME/.aledger),
 #   SSH_KEY_FINGERPRINT (key that must be loaded in the agent),
 #   ALEDGER_INSTALL_EXTRAS=1 (force extras, =0 network-free,
@@ -258,6 +264,124 @@ probe_build_network() {
   fi
 }
 
+ollama_port_from() {
+  # $1 URL or host:port -> port digits or empty.
+  local v="$1"
+  v="${v#*://}"; v="${v%%/*}"; v="${v##*:}"
+  case "$v" in ''|*[!0-9]*) echo "" ;; *) echo "$v" ;; esac
+}
+
+detect_ollama() {
+  # Auto-detect host Ollama port + bind so the container can
+  # reach it: ALEDGER_OLLAMA_HOST env, OLLAMA_HOST env, config
+  # file endpoint, listening socket (ss), else 11434. Exports
+  # ALEDGER_OLLAMA_HOST=http://host.docker.internal:<port>
+  # (compose extra_hosts maps that to host-gateway). Inside
+  # the container 127.0.0.1 is the container itself, never
+  # the host — that mismatch is why "AI is not available".
+  OLLAMA_PORT=""; OLLAMA_BIND=""; OLLAMA_SOURCE=""
+  if [ -n "${ALEDGER_OLLAMA_HOST:-}" ]; then
+    OLLAMA_PORT="$(ollama_port_from "$ALEDGER_OLLAMA_HOST")"
+    OLLAMA_SOURCE="ALEDGER_OLLAMA_HOST env (respected as-is)"
+  elif [ -n "${OLLAMA_HOST:-}" ]; then
+    OLLAMA_PORT="$(ollama_port_from "$OLLAMA_HOST")"
+    OLLAMA_SOURCE="OLLAMA_HOST env"
+  fi
+  local cfg="${ALEDGER_DATA:-$HOME/.aledger}/config/aledger.yaml"
+  if [ -z "$OLLAMA_PORT" ] && [ -f "$cfg" ]; then
+    local ep
+    ep="$(grep -E '^[[:space:]]*endpoint:' "$cfg" 2>/dev/null | head -1 | sed 's/.*endpoint:[[:space:]]*//; s/["'\'']//g' || true)"
+    OLLAMA_PORT="$(ollama_port_from "$ep")"
+    [ -n "$OLLAMA_PORT" ] && OLLAMA_SOURCE="config $cfg"
+  fi
+  local ss_out=""
+  if command -v ss >/dev/null 2>&1; then
+    ss_out="$(ss -ltnp 2>/dev/null | grep -E 'ollama|:11434([[:space:]]|$)' || true)"
+  fi
+  if [ -n "$ss_out" ]; then
+    local local_addr
+    local_addr="$(echo "$ss_out" | head -1 | awk '{print $4}')"
+    OLLAMA_BIND="${local_addr%:*}"
+    if [ -z "$OLLAMA_PORT" ]; then
+      OLLAMA_PORT="$(ollama_port_from "$local_addr")"
+      OLLAMA_SOURCE="listening socket (ss)"
+    fi
+  fi
+  [ -z "$OLLAMA_PORT" ] && { OLLAMA_PORT=11434; OLLAMA_SOURCE="default"; }
+  OLLAMA_MODEL="${ALEDGER_OLLAMA_MODEL:-}"
+  if [ -z "$OLLAMA_MODEL" ] && [ -f "$cfg" ]; then
+    OLLAMA_MODEL="$(grep -E '^[[:space:]]*model:' "$cfg" 2>/dev/null | head -1 | sed 's/.*model:[[:space:]]*//; s/["'\'']//g' || true)"
+  fi
+  [ -z "$OLLAMA_MODEL" ] && OLLAMA_MODEL="qwen3:8b"
+  export OLLAMA_PORT OLLAMA_BIND OLLAMA_MODEL
+  if [ -z "${ALEDGER_OLLAMA_HOST:-}" ]; then
+    export ALEDGER_OLLAMA_HOST="http://host.docker.internal:$OLLAMA_PORT"
+  fi
+  echo "refresh.sh: ollama: port $OLLAMA_PORT ($OLLAMA_SOURCE), model $OLLAMA_MODEL"
+  echo "refresh.sh: ollama: container endpoint $ALEDGER_OLLAMA_HOST"
+  if [ -n "$OLLAMA_BIND" ]; then
+    echo "refresh.sh: ollama: host bind $OLLAMA_BIND:$OLLAMA_PORT"
+    case "$OLLAMA_BIND" in
+      127.0.0.1|"[::1]"|::1)
+        echo "refresh.sh: WARNING: Ollama binds host loopback only;" >&2
+        echo "  the container reaches the host via host-gateway IP," >&2
+        echo "  so AI will be unreachable until Ollama binds wider:" >&2
+        echo "    OLLAMA_HOST=0.0.0.0:$OLLAMA_PORT ollama serve" >&2
+        echo "  systemd: sudo systemctl edit ollama  # add:" >&2
+        echo "    [Service]" >&2
+        echo "    Environment=OLLAMA_HOST=0.0.0.0:$OLLAMA_PORT" >&2
+        echo "  then: sudo systemctl daemon-reload && sudo systemctl restart ollama" >&2
+        echo "  Note: 0.0.0.0 exposes Ollama to your LAN; firewall" >&2
+        echo "  port $OLLAMA_PORT or bind the docker bridge IP instead" >&2
+        echo "  (ip -4 addr show docker0). refresh.sh never changes" >&2
+        echo "  your Ollama service for you." >&2
+        ;;
+    esac
+  elif [ -z "$ss_out" ]; then
+    echo "refresh.sh: ollama: no listening socket seen on host" \
+      "(is Ollama running? ss -ltnp | grep $OLLAMA_PORT;" \
+      "curl http://127.0.0.1:$OLLAMA_PORT/api/tags)"
+  fi
+}
+
+probe_ollama_container() {
+  # After up: probe Ollama FROM INSIDE the container and print
+  # a plain verdict. Never fails the refresh (AI is optional).
+  step "ollama probe: from inside container ($ALEDGER_OLLAMA_HOST)"
+  local out rc=0
+  out="$(docker exec aledger python3 -c '
+import json, os, urllib.request
+url = os.environ.get("ALEDGER_OLLAMA_HOST", "http://host.docker.internal:11434").rstrip("/") + "/api/tags"
+try:
+    with urllib.request.urlopen(url, timeout=3) as r:
+        data = json.loads(r.read())
+    print("MODELS:" + ",".join(m.get("name","") for m in data.get("models", [])))
+except Exception as e:
+    print("ERROR:" + str(e))
+' 2>&1)" || rc=$?
+  echo "refresh.sh: ollama probe: $out"
+  case "$out" in
+    MODELS:*"$OLLAMA_MODEL"*)
+      echo "refresh.sh: AI verdict: Ollama reachable from container; model $OLLAMA_MODEL present" ;;
+    MODELS:*)
+      echo "refresh.sh: AI verdict: Ollama reachable from container but model $OLLAMA_MODEL missing" >&2
+      echo "  fix: ollama pull $OLLAMA_MODEL  (fallback: ollama pull qwen2.5:3b)" >&2 ;;
+    *)
+      echo "refresh.sh: AI verdict: Ollama UNREACHABLE from container at $ALEDGER_OLLAMA_HOST" >&2
+      case "${OLLAMA_BIND:-}" in
+        127.0.0.1|"[::1]"|::1)
+          echo "  cause: Ollama binds host loopback only (see WARNING above);" >&2
+          echo "  fix: OLLAMA_HOST=0.0.0.0:$OLLAMA_PORT ollama serve" >&2 ;;
+        *)
+          echo "  check on host: ss -ltnp | grep $OLLAMA_PORT;" >&2
+          echo "    curl http://127.0.0.1:$OLLAMA_PORT/api/tags" >&2
+          echo "  check in container: docker exec aledger python3 -c \"import urllib.request; print(urllib.request.urlopen('http://host.docker.internal:$OLLAMA_PORT/api/tags', timeout=3).read())\"" >&2 ;;
+      esac
+      ;;
+  esac
+  return 0
+}
+
 diagnose() {
   step "diagnose: docker + web status (no rebuild)"
   need docker
@@ -326,6 +450,13 @@ diagnose() {
   else
     echo "refresh.sh: no token found (ALEDGER_WEB_TOKEN unset and no .web-token file); skipping token curl"
   fi
+  step "diagnose: ollama detect + container probe"
+  detect_ollama
+  if [ "$have_container" = 1 ]; then
+    probe_ollama_container
+  else
+    echo "refresh.sh: ollama: no container to probe from yet"
+  fi
   probe_build_network
   echo "refresh.sh: diagnose done."
 }
@@ -368,6 +499,7 @@ if [ "$RUN_DOCKER" = 1 ]; then
     echo "  management + token auth (testing only, localhost only)"
   fi
   [ -f .env ] || echo "refresh.sh: no .env — using defaults (see .env.example)"
+  detect_ollama
   take_container_down
   # build_image escalates bridge -> host -> network-free (auto)
   # and exports the chosen ALEDGER_INSTALL_EXTRAS /
@@ -400,6 +532,7 @@ if [ "$RUN_DOCKER" = 1 ]; then
     else
       echo "refresh.sh: WARNING: /api/health did not answer within 15s — run: bin/refresh.sh --diagnose" >&2
     fi
+    probe_ollama_container
     [ "$LOGS" = 1 ] && docker compose logs -f
   else
     step "4/4 up: docker compose up (foreground, Ctrl-C to stop; image built above)"

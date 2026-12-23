@@ -235,9 +235,7 @@ def build_page_data(organization: str, qs: dict) -> dict:
     except Exception:
         workflows = []
     try:  # <8d columns / >=8d grid / month fallback
-        calendar_data = calendar_for_display(
-            indexed, month, begin, end, bool(qs.get("month")),
-            filters, search, uncat_only)
+        calendar_data = calendar_for_display(indexed, month, begin, end, bool(qs.get("month")), filters, search, uncat_only)
     except Exception:
         calendar_data = {"month": month, "days": [], "totals": {}, "transaction_count": 0, "layout": "grid", "weekdays": (0, 1, 2, 3, 4)}
     # Recent/detail lists: account + search filtered, but not
@@ -251,8 +249,13 @@ def build_page_data(organization: str, qs: dict) -> dict:
     from ..services.txn_chart import aggregate, default_categorize
     chart_pairs = [(i + 1, t) for i, t in visible]
     data["chart_pairs"] = chart_pairs
-    data["txn_chart"] = aggregate(
-        period_txns, default_categorize(period_txns))
+    data["txn_chart"] = aggregate(period_txns, default_categorize(period_txns))
+    # Period comparisons: account/search/uncat filtered, not period-bound.
+    from ..services.period_compare import comparisons as _cmp
+    _cmp_txns = [t for _i, t in indexed if txn_matches(t, filters)
+                 and search_matches(t, search)
+                 and (not uncat_only or txn_is_uncategorized(t))]
+    data["comparisons"] = _cmp(_cmp_txns, period, begin or shifted)
     data.update({
         "period": period, "offset": offset,
         "begin": begin.isoformat() if begin else "",
@@ -284,11 +287,8 @@ def build_page_data(organization: str, qs: dict) -> dict:
         "budget_lines": budget_lines, "budget_exists":
         budget_exists,
         "burndown": burn_rows, "workflows": workflows,
-        "top_accounts": _top(period_txns, lambda t, p:
-            ":".join(p.account.split(":")[:2]),
-            account_fn=lambda label: label),
-        "top_payees": _top(period_txns, lambda t, p:
-                           t.description),
+        "top_accounts": _top(period_txns, lambda t, p: ":".join(p.account.split(":")[:2]), account_fn=lambda label: label),
+        "top_payees": _top(period_txns, lambda t, p: t.description),
         "stats": [{"commodity": c,
                    "income": str(Money(v["income"], c)),
                    "expenses": str(Money(v["expenses"], c)),

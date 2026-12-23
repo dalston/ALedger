@@ -231,7 +231,7 @@ def test_from_never_ai():
                       "ie-from", "bulk-from"):
         assert forbidden not in js
     assert '["#entry-account", "to"]' in js
-    assert '[".ie-to", "to"]' in js
+    assert '[".ie-to", "to"]' not in js  # row field: tray Ask AI only
 
 
 def test_bulk_ai_and_status_bar_wiring():

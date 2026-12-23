@@ -335,7 +335,9 @@ def test_dashboard_has_edit_forms_actions_and_calendar(tmp_path):
         assert '<link rel="stylesheet" href="/static/themes.css' in html
         assert '<script src="/static/app.js' in html
         assert "http://" not in html.replace(
-            "http://www.w3.org", "")
+            "http://www.w3.org", "").replace(
+            "http://127.0.0.1:11434", "").replace(
+            "http://host.docker.internal:11434", "")
         js = ""
         for asset in ("/static/app.js", "/static/interact.js",
                       "/static/entry.js"):

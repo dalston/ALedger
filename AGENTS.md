@@ -24,7 +24,7 @@
 | `docs/` | `codebase-structure.md`, `vibe-coding.md`, `web-parity.md`, `architecture.md`, `audit-2026-12-10.md` |
 | `ASSETS/` | Agent scratch space. Never imported by product code. |
 | `deploy/aledger.service` | Systemd unit template (ships disabled) |
-| `Dockerfile`, `docker-compose.yml` | Container: `python:3.12-slim` (kept over openSUSE base: bridge DNS/IPv6 is the fault, zypper would fail identically; pinned Python). `refresh.sh` build auto-escalates extras (hledger + python3-yaml via apt, timeouts ~15s/1 retry/ForceIPv4) bridge -> `--network=host` -> network-free fallback + warning; `--with-hledger` forces extras, `--no-extras` network-free, `--build-network-host` host first; app stdlib-only (`core.yamlmini`), hledger optional |
+| `Dockerfile`, `docker-compose.yml` | Container: `python:3.12-slim` (kept over openSUSE base: bridge DNS/IPv6 is the fault, zypper would fail identically; pinned Python). `refresh.sh` build auto-escalates extras (hledger + python3-yaml via apt, timeouts ~15s/1 retry/ForceIPv4) bridge -> `--network=host` -> network-free fallback + warning; `--with-hledger` forces extras, `--no-extras` network-free, `--build-network-host` host first; app stdlib-only (`core.yamlmini`), hledger optional; Ollama port auto-detected by refresh (env/config/ss/default 11434) -> `ALEDGER_OLLAMA_HOST=http://host.docker.internal:<port>` + extra_hosts host-gateway, loopback-only host bind warned with `OLLAMA_HOST=0.0.0.0` fix, in-container probe verdict after up; `services/ollama_health` exact endpoint/reason/hint everywhere |
 
 ## New packages (`lib/aledger/`)
 

@@ -142,6 +142,8 @@ STATIC_FILES = {
         "status-bar.js", "text/javascript; charset=utf-8"),
     "/static/status.css": (
         "status.css", "text/css; charset=utf-8"),
+    "/static/compare.css": ("compare.css", "text/css; charset=utf-8"),
+    "/static/compare.js": ("compare.js", "text/javascript; charset=utf-8"),
     "/static/account-fit.js": (
         "account-fit.js", "text/javascript; charset=utf-8"),
 }

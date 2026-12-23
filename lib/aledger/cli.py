@@ -54,26 +54,25 @@ def _cmd_status(args) -> int:
     if getattr(args, "json", False):
         org = organization_arg(args)
         jpath = journal_file(org)
-        print(json.dumps({
-            "version": __version__, "organization": org,
+        print(json.dumps({"version": __version__, "organization": org,
             "data_root": str(data_root()), "journal": str(jpath),
             "journal_exists": jpath.is_file(),
             "transactions": len(parse_file(jpath)) if jpath.is_file() else 0,
-            "ollama_endpoint": cfg["ollama"]["endpoint"],
-            "ollama_model": cfg["ollama"]["model"],
+            "ollama_endpoint": cfg["ollama"]["endpoint"], "ollama_model": cfg["ollama"]["model"],
+            "ollama": __import__("aledger.services.ollama_health", fromlist=["ollama_health"]).ollama_health(cfg),
             "hledger": shutil.which("hledger"),
             "config_errors": cfg.get("errors") or []}, indent=2))
         return 0
     print(f"aledger {__version__}")
     _init_status(data_root(), organization_arg(args))
     _migration_offer()
-    print(f"ollama:    {cfg['ollama']['endpoint']} "
-          f"model={cfg['ollama']['model']}")
+    from .services.ollama_health import ollama_health
+    health = ollama_health(cfg)
+    print(f"ollama:    {health['message']}")
+    if health["hint"]: print(f"           hint: {health['hint']}")
     print(f"hledger:   {shutil.which('hledger') or '(not found; optional)'}")
     if cfg.get("errors"):
-        print("config errors:")
-        for e in cfg["errors"]:
-            print(f"  - {e}")
+        print("config errors:"); [print(f"  - {e}") for e in cfg["errors"]]
     return 0
 
 
@@ -85,14 +84,15 @@ def _cmd_doctor(args) -> int:
     cfg = load_config()
     print("--- environment ---")
     print(f"hledger:   {shutil.which('hledger') or '(not found; optional)'}")
-    print(f"ollama:    {cfg['ollama']['endpoint']} "
-          f"model={cfg['ollama']['model']} "
-          f"(fallback {cfg['ollama']['fallback_model']})")
+    from .services.ollama_health import ollama_health
+    health = ollama_health(cfg)
+    print(f"ollama:    {health['message']} (fallback {health['fallback_model']}{' present' if health['fallback_present'] else ''})")
+    if health["models"]: print(f"           models: {', '.join(health['models'])}")
+    if health["hint"]: print(f"           hint: {health['hint']}")
     jpath = journal_file(organization_arg(args))
     if jpath.is_file():
         try:
-            print(f"journal:   {len(parse_file(jpath))} transactions "
-                  f"({jpath})")
+            print(f"journal:   {len(parse_file(jpath))} transactions ({jpath})")
         except Exception as exc:  # noqa: BLE001 — doctor must not crash
             print(f"journal:   UNREADABLE: {exc}")
     else:

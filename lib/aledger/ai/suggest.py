@@ -185,7 +185,9 @@ def client_from_config(timeout: int | None = None) -> OllamaClient:
                            "set ollama.enabled: true in "
                            "$ALEDGER_DATA/config/aledger.yaml")
     endpoint = ollama.get("endpoint") or "http://127.0.0.1:11434"
-    if urlparse(endpoint).hostname not in ("127.0.0.1", "localhost", "::1"):
+    if urlparse(endpoint).hostname not in ("127.0.0.1", "localhost", "::1",
+                                          "host.docker.internal",
+                                          "host.containers.internal"):
         print(f"warning: Ollama endpoint {endpoint} is not loopback; "
               "transaction descriptions will leave this machine", file=sys.stderr)
     return OllamaClient(endpoint=endpoint, model=ollama.get("model") or DEFAULT_MODEL,
@@ -216,10 +218,13 @@ def suggest_account(descriptions, candidates, *, client=None,
                            f"model {model!r} is not pulled (Ollama IS running)",
                            f"ollama pull {model}") from exc
     except OllamaUnreachable as exc:
-        raise SuggestError("ollama-unreachable", "Ollama is not reachable",
-                           "start it: `ollama serve` (or systemctl --user "
-                           "start ollama); rules/keyword suggestions still "
-                           "work") from exc
+        from ..services.ollama_health import unreachable_hint
+        endpoint = getattr(client, "endpoint", "http://127.0.0.1:11434")
+        raise SuggestError(
+            "ollama-unreachable",
+            f"Ollama is not reachable at {endpoint}",
+            unreachable_hint(endpoint) +
+            "; rules/keyword suggestions still work") from exc
     except OllamaError as exc:
         raise SuggestError("ollama-error", "Ollama request failed",
                            "check `aledger status`; try again") from exc

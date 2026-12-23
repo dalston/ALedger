@@ -191,7 +191,7 @@ def test_agent_markup_and_js_contract():
 def test_ai_suggest_coverage_selectors():
     js = _read(STATIC / "ai-suggest.js")
     # To-only: From accounts never get AI (Dec 22).
-    for needle in ('"#entry-account"', '".ie-to"',
+    for needle in ('"#entry-account"', '"#entry-account"',
                    '"/api/ai/suggest"', "MutationObserver",
                    "data-description", "#entry-desc",
                    "expenses|income", "cache",

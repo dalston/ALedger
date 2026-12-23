@@ -54,7 +54,16 @@ Settings mode, Alt+,; Appearance -> Transaction Colors: 64-entry algorithmic acc
 Pages (nav order as in the original):
 
 - `/` Dashboards — Overview widgets: Bank Account Balances, Summary,
-  Latest Month, Monthly Spending, Top Accounts, Top Payees
+  Latest Month, Monthly Spending, Top Accounts, Top Payees.
+  Period comparisons by preset (table + chart toggle, bucket
+  click → right-panel Transactions, account/search filters
+  compose, per-commodity): Weekly = 7 days vs same day last
+  week + week vs previous week; Monthly = trailing 12 months
+  (+ same-month-last-year) and ISO weeks overlapping the month;
+  Quarterly = trailing 8 quarters (+ same quarter last year)
+  and 12 months of the year with quarter subtotals; Yearly =
+  trailing 5 years, 4 quarters, 12 months. ISO Mon–Sun weeks,
+  calendar months/quarters/years, partial current bucket marked
 - `/budget` Budget vs Actual · `/burndown` Burn-down
 - `/transactions` search/account filter, pagination, recategorize
 - `/calendar` grid (weekend columns only when needed; <8-day ranges as side-by-side day columns) · `/workflows` list + run (allowlisted)
@@ -93,7 +102,7 @@ aledger quickstart FILE.csv --organization organization-1
 | `rules list\|show\|generate\|edit` | List/show rules files; `generate --from-journal [--write]` learns rules from journal history; `edit` opens `$EDITOR` |
 | `budget init --from D --to D [--period auto] [--write]` | Generate a budget from actuals (fuzzy dates: `last 6 months`, `jan`, `ytd`); `budget show [--month YYYY-MM]` compares budgeted vs actual |
 | `remote status\|balance\|transactions\|organizations\|check\|import` | Workstation client for the container API (`ALEDGER_URL`, default `http://127.0.0.1:8080`) |
-| `categorize DESC [--ai] [--allow-new] [--json]` | Rules/keyword account; `--ai` local-AI proposal only. Also `rules suggest PATTERN`; TUI classify `i`; Web Ask AI tray action auto-assigns To account (60%+ confidence, 80%+ new account; From never AI-assisted); AI Suggestion in To drop-downs (docs/ai-parity.md) |
+| `categorize DESC [--ai] [--allow-new] [--json]` | Rules/keyword account; `--ai` local-AI proposal only. Also `rules suggest PATTERN`; TUI classify `i`; Web Ask AI tray action auto-assigns To account (60%+ confidence, 80%+ new account; From never AI-assisted); AI Suggestion in Bulk Edit / Rules / Import / Accounts / Quick Entry To fields — never beside a transaction-row Account field, tray Ask AI only (docs/ai-parity.md) |
 | Web Rules tab (`8`) | GUI rules editor: Search → file dropdown → Save (dirty only, diff preview, undo); fuzzy autocomplete, new accounts, Ctrl/Shift multi-select + bulk assign account, Esc reverts. Read-Only toggle = view-only; Editing edits pattern, account, comment, and priority (row order); Matches is derived |
 | `accounts [--list] [--rename OLD NEW --yes] [--merge OLD NEW --yes]` | Account tree TUI (curses; legacy alias `categories`); `--list` prints tree + balances; rename/merge rewrite journal postings + rules (backup, re-parse) |
 | `calendar [--print [YYYY-MM]] [--day YYYY-MM-DD]` | Month-view TUI (curses) with per-day expense totals; `--print` / `--day` are headless |
@@ -239,8 +248,21 @@ systemctl --user status aledger.service
 bin/aledger --uninstall
 ```
 
-Ollama from Docker: `ALEDGER_OLLAMA_HOST=http://host.docker.internal:11434`
-(see `docker-compose.yml`, `.env.example`).
+Ollama from Docker: `bin/refresh.sh` auto-detects the host
+Ollama port (`ALEDGER_OLLAMA_HOST` / `OLLAMA_HOST` env, config
+endpoint, `ss` listening socket, else 11434) and exports
+`ALEDGER_OLLAMA_HOST=http://host.docker.internal:<port>`
+(compose `extra_hosts: host-gateway`). Inside the container
+127.0.0.1 is the container itself. If Ollama binds host
+loopback only, the container cannot reach it — refresh warns
+with the fix: `OLLAMA_HOST=0.0.0.0:11434 ollama serve`
+(systemd override in refresh output; 0.0.0.0 exposes Ollama
+to the LAN, firewall the port or bind the docker bridge IP).
+After `up`, refresh probes Ollama from inside the container
+and prints the AI verdict + models. `bin/aledger doctor` /
+`status`, Settings → General → Test connection, and every AI
+error name the exact endpoint/reason/hint — never a bare
+"AI is not available".
 
 ## `$ALEDGER_DATA` layout
 

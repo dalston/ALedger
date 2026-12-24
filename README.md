@@ -195,7 +195,7 @@ bin/refresh.sh                   # ssh-agent/key + git pull + tests + install
                                  # + take running container down + build + up
 bin/refresh.sh -d                # same, detached; --fast skips tests/install
 bin/refresh.sh --no-ssh --no-pull  # skip ssh-agent/ssh-add and git pull
-bin/refresh.sh --diagnose        # docker ps + logs + curl /api/health (no rebuild)
+bin/refresh.sh --diagnose        # container/journal/AI/build-network verdicts + one next command (no rebuild)
 docker build -t aledger:latest .
 docker compose up --build        # web on http://127.0.0.1:8080
 ```
@@ -225,7 +225,7 @@ bin/refresh.sh -d                # auto-escalate as above
 bin/refresh.sh -d --no-extras    # skip apt: network-free build
 bin/refresh.sh -d --with-hledger # force extras; fail if apt cannot
 bin/refresh.sh -d --build-network-host  # host network first
-bin/refresh.sh --diagnose        # bridge vs host repo probe + verdict
+bin/refresh.sh --diagnose        # overall verdict: container, journal, AI, build network, next command
 docker build -t aledger:latest . # manual: network-free
 docker build --network=host --build-arg INSTALL_EXTRAS=1 -t aledger:latest .
 ALEDGER_INSTALL_EXTRAS=1 ALEDGER_BUILD_NETWORK=host docker compose up --build
@@ -265,7 +265,10 @@ bin/aledger --uninstall
 
 Ollama from Docker: `bin/refresh.sh` auto-detects the host
 Ollama port and bind (`ALEDGER_OLLAMA_HOST` / `OLLAMA_HOST`
-env, config endpoint, `ss` listening socket, else 11434).
+env, config endpoint, `ss` listening socket — IPv4/IPv6/
+wildcard binds, process column optional — else 11434, with a
+curl `/api/tags` loopback fallback when `ss` misses it;
+`--diagnose` prints the raw `ss` line or which fallback fired).
 Inside the container 127.0.0.1 is the container itself, and
 host Ollama usually binds loopback only — so for a
 loopback-only bind refresh automatically starts a bridge-only
@@ -290,6 +293,11 @@ the container and prints the AI verdict + models.
 connection, and every AI error name the exact
 endpoint/reason plus a one-line fix (full detail in
 doctor/`--diagnose`) — never a bare "AI is not available".
+`/api/health` (no org param = configured default) always
+populates `journal_error` + `next_command` when degraded
+(missing journal, legacy `households/` layout, parse error);
+diagnose ends with container/journal/AI/build-network
+verdicts and one next command.
 
 ## `$ALEDGER_DATA` layout
 

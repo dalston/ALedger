@@ -52,27 +52,15 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                            {"Location": "/assign" + q})
                 return
             if parsed.path == "/api/health":
+                # No ?organization= -> configured default org.
+                # Shared verdict: degraded always carries a
+                # populated journal_error + next_command.
                 qs = parse_qs(parsed.query)
                 organization = self._org_from(qs, self.headers)
-                path = journal_file(organization)
-                n, journal_ok, journal_error = 0, False, None
-                if path.is_file():
-                    try:
-                        n = len(parse_file(path))
-                        journal_ok = True
-                    except Exception as exc:
-                        from .errors import classify
-                        _st, code, message, hint = classify(exc)
-                        journal_error = {"error": code,
-                                         "message": message,
-                                         "hint": hint}
-                self._json(200, {
-                    "status": "ok" if journal_ok else "degraded",
-                    "organization": organization,
-                    "household": organization,
-                    "transactions": n,
-                    "journal_ok": journal_ok,
-                    "journal_error": journal_error})
+                from ..services.journal_health import journal_health
+                verdict = journal_health(organization)
+                self._json(200, {**verdict,
+                                 "household": organization})
                 return
             if (parsed.path in PAGE_PATHS
                     or parsed.path in ("/login", "/files", "/journal")) \

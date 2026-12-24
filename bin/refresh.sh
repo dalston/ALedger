@@ -15,8 +15,9 @@
 #   bin/refresh.sh --no-pull       # skip git pull
 #   bin/refresh.sh --no-cache      # docker build --no-cache
 #   bin/refresh.sh --logs          # with -d: follow logs after up
-#   bin/refresh.sh --diagnose      # docker/web status only, no rebuild,
-#                                  # no ssh/pull/down
+#   bin/refresh.sh --diagnose      # container/journal/AI/build-network
+#                                  # verdicts + one next command;
+#                                  # no rebuild, no ssh/pull/down
 #   bin/refresh.sh --single-user   # testing only: container bypasses
 #                                  # user management + token auth
 #   bin/refresh.sh --with-hledger  # force apt extras (hledger +
@@ -38,8 +39,9 @@
 # IPv6 often does not — host network is the usual fix. apt timeouts
 # are capped in the Dockerfile, so attempts fail in seconds.)
 # Ollama: port/bind auto-detected (ALEDGER_OLLAMA_HOST /
-#   OLLAMA_HOST env, config endpoint, ss listening socket, else
-#   11434). Loopback-only host bind (the usual case) is fixed
+#   OLLAMA_HOST env, config endpoint, ss listening socket —
+#   IPv4/IPv6/wildcard, process column optional — else 11434,
+#   curl /api/tags loopback fallback when ss misses it). Loopback-only host bind (the usual case) is fixed
 #   automatically: a bridge-only proxy (bin/aledger-ollama-proxy)
 #   binds ONLY the docker bridge gateway IP :11435 and forwards
 #   to 127.0.0.1:<port> — never 0.0.0.0, never LAN-exposed;
@@ -69,6 +71,10 @@ trap 'echo "refresh.sh: FAILED at line $LINENO while running: $BASH_COMMAND" >&2
 RUN_TESTS=1 RUN_INSTALL=1 RUN_DOCKER=1 DETACH=0 DOWN=0 NO_CACHE=0 LOGS=0
 DIAGNOSE=0 SINGLE_USER=0 RUN_SSH=1 RUN_PULL=1
 BUILD_NETWORK_HOST=0 EXTRAS_FLAG="" OLLAMA_HOST_NETWORK=0
+# Diagnose verdict state (filled by the diagnose probes).
+DIAG_CONTAINER="unknown" DIAG_JOURNAL="unknown" DIAG_AI="unknown"
+DIAG_BUILD="unknown" DIAG_NEXT="" BUILD_PROBE_BRIDGE="" BUILD_PROBE_HOST=""
+AI_VERDICT="" OLLAMA_SS_LINE="" OLLAMA_DETECT_DETAIL="" OLLAMA_TARGET_HOST="127.0.0.1"
 case "${ALEDGER_INSTALL_EXTRAS:-}" in
   1) EXTRAS_MODE=force ;;
   0) EXTRAS_MODE=off ;;
@@ -249,36 +255,71 @@ build_image() {
 
 probe_build_network() {
   # --diagnose: can a container reach the Debian repos, on the
-  # default bridge vs host network? Plain verdict, capped time.
+  # default bridge vs host network? The probe is a real Python
+  # file (bin/aledger-build-network-probe.py) whose text is
+  # passed via python3 -c — NO shell-quoted inline code. (Dec 24
+  # bug: nested quotes inside sh -c were eaten, Python died with
+  # SyntaxError, and the verdict falsely blamed the network.)
+  # Exit codes: 0 ok, 3 DNS, 4 apt, 5 probe-script error; the
+  # verdict keys off those + PROBE-* markers only.
   step "diagnose: build-network probe (Debian repos, bridge vs host)"
   echo "  (uses python:3.12-slim; pulls it first if absent)"
-  local net label rc bridge_rc=1 host_rc=1
+  local probe_script=""
+  probe_script="$(cat bin/aledger-build-network-probe.py 2>/dev/null || true)"
+  if [ -z "$probe_script" ]; then
+    echo "probe: SCRIPT-ERROR bin/aledger-build-network-probe.py missing"
+    BUILD_PROBE_BRIDGE="script-error"; BUILD_PROBE_HOST="script-error"
+    DIAG_BUILD="probe script missing (not a network verdict)"
+    echo "verdict: build-network probe script missing; this says"
+    echo "  nothing about the network. git pull, then re-run diagnose."
+    return 0
+  fi
+  local net label rc out state
+  BUILD_PROBE_BRIDGE=""; BUILD_PROBE_HOST=""
   for net in bridge host; do
     label="$net network"
     local run=(docker run --rm)
     [ "$net" = host ] && run+=(--network=host)
-    run+=(python:3.12-slim sh -c '
-      python3 -c "import socket; print("DNS deb.debian.org ->", socket.gethostbyname("deb.debian.org"))" || exit 3
-      apt-get -o Acquire::http::Timeout=10 -o Acquire::https::Timeout=10 -o Acquire::Retries=1 -o Acquire::ForceIPv4=true update')
+    run+=(python:3.12-slim python3 -c "$probe_script")
     echo "--- probe: $label ---"
     rc=0
     if command -v timeout >/dev/null 2>&1; then
-      timeout 90 "${run[@]}" || rc=$?
+      out="$(timeout 90 "${run[@]}" 2>&1)" || rc=$?
     else
-      "${run[@]}" || rc=$?
+      out="$("${run[@]}" 2>&1)" || rc=$?
     fi
-    if [ "$net" = bridge ]; then bridge_rc=$rc; else host_rc=$rc; fi
-    if [ "$rc" = 0 ]; then echo "probe: $label OK (DNS + apt index reachable)"
-    else echo "probe: $label FAILED (exit $rc)"; fi
+    [ -n "$out" ] && printf '%s\n' "$out"
+    case "$rc" in
+      0) state="ok" ;;
+      3) state="dns-failed" ;;
+      4) state="apt-failed" ;;
+      5) state="script-error" ;;
+      *) if printf '%s' "$out" | grep -q 'PROBE-SCRIPT-ERROR\|SyntaxError'; then
+           state="script-error"
+         else state="failed(exit $rc)"; fi ;;
+    esac
+    if [ "$net" = bridge ]; then BUILD_PROBE_BRIDGE="$state"
+    else BUILD_PROBE_HOST="$state"; fi
+    echo "probe: $label $state (exit $rc)"
   done
-  if [ "$bridge_rc" = 0 ]; then
+  if [ "$BUILD_PROBE_BRIDGE" = "script-error" ] \
+      || [ "$BUILD_PROBE_HOST" = "script-error" ]; then
+    DIAG_BUILD="probe script error (not a network verdict)"
+    echo "verdict: build-network PROBE SCRIPT ERROR — this is a"
+    echo "  probe bug, not evidence about Debian-repo reachability."
+    echo "  git pull and re-run: bin/refresh.sh --diagnose"
+  elif [ "$BUILD_PROBE_BRIDGE" = ok ]; then
+    DIAG_BUILD="bridge reaches Debian repos"
     echo "verdict: bridge network reaches Debian repos; extras build should work as-is."
-  elif [ "$host_rc" = 0 ]; then
+  elif [ "$BUILD_PROBE_HOST" = ok ]; then
+    DIAG_BUILD="bridge fails ($BUILD_PROBE_BRIDGE), host reaches Debian repos"
     echo "verdict: bridge cannot reach Debian repos but host network can"
     echo "  (typical openSUSE default Docker bridge DNS/IPv6 issue)."
     echo "  bin/refresh.sh already retries extras with --network=host."
   else
-    echo "verdict: neither bridge nor host network reaches Debian repos."
+    DIAG_BUILD="neither bridge ($BUILD_PROBE_BRIDGE) nor host ($BUILD_PROBE_HOST) reaches Debian repos"
+    echo "verdict: neither bridge nor host network reaches Debian repos"
+    echo "  (bridge: $BUILD_PROBE_BRIDGE, host: $BUILD_PROBE_HOST)."
     echo "  Check wifi/DNS on the host; meanwhile the network-free"
     echo "  build still runs the app: bin/refresh.sh -d --no-extras"
   fi
@@ -289,6 +330,52 @@ ollama_port_from() {
   local v="$1"
   v="${v#*://}"; v="${v%%/*}"; v="${v##*:}"
   case "$v" in ''|*[!0-9]*) echo "" ;; *) echo "$v" ;; esac
+}
+
+ss_local_addr() {
+  # $1 ss line, $2 port -> local bind address (no port), or empty.
+  # Column positions vary (Netid column present or not, process
+  # column blank without permission), so scan fields: the local
+  # address is the FIRST field ending in :<port> (peer follows).
+  # Handles 127.0.0.1:11434, 0.0.0.0:11434, [::1]:11434,
+  # [::]:11434, *:11434.
+  printf '%s\n' "$1" | awk -v port=":$2" '{
+    for (i = 1; i <= NF; i++) {
+      if (substr($i, length($i) - length(port) + 1) == port) {
+        print substr($i, 1, length($i) - length(port)); exit
+      }
+    }
+  }'
+}
+
+ss_lines_for_port() {
+  # $1 ss output, $2 port -> lines whose LOCAL addr is :<port>.
+  local line
+  printf '%s\n' "$1" | while IFS= read -r line; do
+    [ -n "$(ss_local_addr "$line" "$2")" ] && printf '%s\n' "$line"
+    true  # no match is a result, not a set -e failure
+  done
+  return 0
+}
+
+ollama_tags_ok() {
+  # $1 base URL (http://127.0.0.1:11434 or http://[::1]:11434):
+  # true iff GET /api/tags answers with a models list. Active
+  # fallback when ss parsing/permissions miss a running Ollama.
+  local url="$1/api/tags" body=""
+  if command -v curl >/dev/null 2>&1; then
+    body="$(curl -fsS --max-time 2 "$url" 2>/dev/null || true)"
+  else
+    body="$("${PYTHON:-python3}" -c '
+import sys, urllib.request
+try:
+    print(urllib.request.urlopen(sys.argv[1], timeout=2)
+          .read().decode("utf-8", "replace"))
+except Exception:
+    pass
+' "$url" 2>/dev/null || true)"
+  fi
+  printf '%s' "$body" | grep -q '"models"'
 }
 
 # --- Ollama bridge proxy lifecycle ---------------------------------
@@ -422,23 +509,25 @@ ensure_ollama_proxy() {
            "$dir/ollama-proxy.state" 2>/dev/null \
       && grep -qx "target_port=$OLLAMA_PORT" \
            "$dir/ollama-proxy.state" 2>/dev/null \
+      && grep -qx "target_host=${OLLAMA_TARGET_HOST:-127.0.0.1}" \
+           "$dir/ollama-proxy.state" 2>/dev/null \
       && proxy_listening "$OLLAMA_PROXY_BIND" "$OLLAMA_PROXY_PORT"; then
     OLLAMA_PROXY_PID="$pid"
     echo "refresh.sh: ollama proxy: reusing pid $pid on" \
       "$OLLAMA_PROXY_BIND:$OLLAMA_PROXY_PORT ->" \
-      "127.0.0.1:$OLLAMA_PORT (bridge only, no LAN)"
+      "${OLLAMA_TARGET_HOST:-127.0.0.1}:$OLLAMA_PORT (bridge only, no LAN)"
     return 0
   fi
   [ -n "$pid" ] && stop_ollama_proxy "stale or config changed"
   mkdir -p "$dir"
   echo "--- $(date '+%Y-%m-%d %H:%M:%S') refresh.sh starting" \
     "proxy $OLLAMA_PROXY_BIND:$OLLAMA_PROXY_PORT ->" \
-    "127.0.0.1:$OLLAMA_PORT ---" >> "$dir/ollama-proxy.log"
+    "${OLLAMA_TARGET_HOST:-127.0.0.1}:$OLLAMA_PORT ---" >> "$dir/ollama-proxy.log"
   if command -v setsid >/dev/null 2>&1; then
     nohup setsid "${PYTHON:-python3}" bin/aledger-ollama-proxy \
       --bind "$OLLAMA_PROXY_BIND" \
       --listen-port "$OLLAMA_PROXY_PORT" \
-      --target-host 127.0.0.1 --target-port "$OLLAMA_PORT" \
+      --target-host "${OLLAMA_TARGET_HOST:-127.0.0.1}" --target-port "$OLLAMA_PORT" \
       --pidfile "$dir/ollama-proxy.pid" \
       --state-file "$dir/ollama-proxy.state" \
       >> "$dir/ollama-proxy.log" 2>&1 < /dev/null &
@@ -446,7 +535,7 @@ ensure_ollama_proxy() {
     nohup "${PYTHON:-python3}" bin/aledger-ollama-proxy \
       --bind "$OLLAMA_PROXY_BIND" \
       --listen-port "$OLLAMA_PROXY_PORT" \
-      --target-host 127.0.0.1 --target-port "$OLLAMA_PORT" \
+      --target-host "${OLLAMA_TARGET_HOST:-127.0.0.1}" --target-port "$OLLAMA_PORT" \
       --pidfile "$dir/ollama-proxy.pid" \
       --state-file "$dir/ollama-proxy.state" \
       >> "$dir/ollama-proxy.log" 2>&1 < /dev/null &
@@ -458,7 +547,7 @@ ensure_ollama_proxy() {
       echo "refresh.sh: ollama proxy: started pid" \
         "${OLLAMA_PROXY_PID:-?} on" \
         "$OLLAMA_PROXY_BIND:$OLLAMA_PROXY_PORT ->" \
-        "127.0.0.1:$OLLAMA_PORT (bridge only, no LAN;" \
+        "${OLLAMA_TARGET_HOST:-127.0.0.1}:$OLLAMA_PORT (bridge only, no LAN;" \
         "log $dir/ollama-proxy.log)"
       return 0
     fi
@@ -578,31 +667,77 @@ detect_ollama() {
     [ -n "$OLLAMA_PORT" ] && OLLAMA_SOURCE="config $cfg"
   fi
   local ss_all="" ss_lines=""
+  OLLAMA_SS_LINE=""; OLLAMA_DETECT_DETAIL=""
+  OLLAMA_TARGET_HOST="127.0.0.1"
   if command -v ss >/dev/null 2>&1; then
     ss_all="$(ss -ltnp 2>/dev/null || true)"
+    # Some ss builds/permissions yield nothing for -ltnp; the
+    # -tnlp spelling (David's) is the same query, try it too.
+    [ -z "$ss_all" ] && ss_all="$(ss -tnlp 2>/dev/null || true)"
   fi
   if [ -n "$ss_all" ]; then
-    ss_lines="$(echo "$ss_all" | grep -i 'ollama' || true)"
+    # Process names: ollama, ollama_llama_server, ... (column may
+    # be blank without permission — port match below covers it).
+    ss_lines="$(printf '%s\n' "$ss_all" \
+      | grep -iE 'ollama|llama_server' || true)"
     if [ -z "$OLLAMA_PORT" ] && [ -n "$ss_lines" ]; then
-      OLLAMA_PORT="$(ollama_port_from \
-        "$(echo "$ss_lines" | head -1 | awk '{print $4}')")"
+      local first_addr
+      first_addr="$(printf '%s\n' "$ss_lines" | head -1 \
+        | awk '{for (i=1;i<=NF;i++) if ($i ~ /:[0-9]+$/) {print $i; exit}}')"
+      OLLAMA_PORT="$(ollama_port_from "$first_addr")"
       [ -n "$OLLAMA_PORT" ] && OLLAMA_SOURCE="listening socket (ss)"
-    fi
-    if [ -n "$OLLAMA_PORT" ]; then
-      local port_lines
-      port_lines="$(echo "$ss_all" \
-        | grep -E ":$OLLAMA_PORT([[:space:]]|$)" || true)"
-      [ -n "$port_lines" ] && ss_lines="$port_lines"
     fi
   fi
   [ -z "$OLLAMA_PORT" ] && { OLLAMA_PORT=11434; OLLAMA_SOURCE="default"; }
+  if [ -n "$ss_all" ]; then
+    # Match by local port regardless of process-name visibility.
+    local port_lines
+    port_lines="$(ss_lines_for_port "$ss_all" "$OLLAMA_PORT")"
+    [ -n "$port_lines" ] && ss_lines="$port_lines"
+  fi
   if [ -n "$ss_lines" ]; then
-    OLLAMA_BINDS="$(echo "$ss_lines" | awk '{print $4}' \
-      | sed 's/:[0-9]*$//' | sort -u | tr '\n' ' ')"
-    OLLAMA_BIND="$(echo "$OLLAMA_BINDS" | awk '{print $1}')"
+    OLLAMA_SS_LINE="$(printf '%s\n' "$ss_lines" | head -1)"
+    local line addr
+    OLLAMA_BINDS=""
+    while IFS= read -r line; do
+      addr="$(ss_local_addr "$line" "$OLLAMA_PORT")"
+      [ -n "$addr" ] && OLLAMA_BINDS="$OLLAMA_BINDS$addr "
+    done <<EOF_SS
+$ss_lines
+EOF_SS
+    OLLAMA_BINDS="$(printf '%s' "$OLLAMA_BINDS" | tr ' ' '\n' \
+      | sort -u | tr '\n' ' ')"
+    OLLAMA_BIND="$(printf '%s' "$OLLAMA_BINDS" | awk '{print $1}')"
+    OLLAMA_DETECT_DETAIL="ss: $OLLAMA_SS_LINE"
   elif [ -n "$bind_hint" ]; then
     OLLAMA_BINDS="$bind_hint "; OLLAMA_BIND="$bind_hint"
+    OLLAMA_DETECT_DETAIL="bind hint from OLLAMA_HOST env"
   fi
+  if [ -z "$OLLAMA_BINDS" ]; then
+    # Active fallback: Ollama may be running while ss parsing or
+    # permissions hide it. Probe loopback /api/tags directly.
+    local v4=0 v6=0
+    ollama_tags_ok "http://127.0.0.1:$OLLAMA_PORT" && v4=1
+    ollama_tags_ok "http://[::1]:$OLLAMA_PORT" && v6=1
+    if [ "$v4" = 1 ] || [ "$v6" = 1 ]; then
+      OLLAMA_BINDS=""
+      [ "$v4" = 1 ] && OLLAMA_BINDS="127.0.0.1 "
+      [ "$v6" = 1 ] && OLLAMA_BINDS="${OLLAMA_BINDS}[::1] "
+      OLLAMA_BIND="$(printf '%s' "$OLLAMA_BINDS" | awk '{print $1}')"
+      [ "$v4" = 0 ] && OLLAMA_TARGET_HOST="::1"
+      OLLAMA_DETECT_DETAIL="curl /api/tags OK but ss missed it (loopback bind assumed)"
+      echo "refresh.sh: ollama: curl /api/tags OK but ss missed" \
+        "it; treating as loopback bind ${OLLAMA_BINDS% }"
+    else
+      OLLAMA_DETECT_DETAIL="ss: no :$OLLAMA_PORT listener; curl /api/tags on 127.0.0.1 and [::1]: no answer"
+    fi
+  fi
+  case " $OLLAMA_BINDS " in
+    *" 127."*) OLLAMA_TARGET_HOST="127.0.0.1" ;;
+    *" [::1] "*) [ "$OLLAMA_TARGET_HOST" = "127.0.0.1" ] \
+      && OLLAMA_TARGET_HOST="::1" ;;
+  esac
+  export OLLAMA_TARGET_HOST
   OLLAMA_MODEL="${ALEDGER_OLLAMA_MODEL:-}"
   if [ -z "$OLLAMA_MODEL" ] && [ -f "$cfg" ]; then
     OLLAMA_MODEL="$(grep -E '^[[:space:]]*model:' "$cfg" 2>/dev/null | head -1 | sed 's/.*model:[[:space:]]*//; s/["'\'']//g' || true)"
@@ -612,6 +747,8 @@ detect_ollama() {
   echo "refresh.sh: ollama: port $OLLAMA_PORT ($OLLAMA_SOURCE), model $OLLAMA_MODEL"
   [ -n "$OLLAMA_BINDS" ] \
     && echo "refresh.sh: ollama: host bind(s) ${OLLAMA_BINDS% }:$OLLAMA_PORT"
+  [ -n "$OLLAMA_DETECT_DETAIL" ] \
+    && echo "refresh.sh: ollama: detect: $OLLAMA_DETECT_DETAIL"
   if [ "$explicit" = 1 ]; then
     OLLAMA_MODE="explicit"
     echo "refresh.sh: ollama: container endpoint" \
@@ -677,10 +814,11 @@ detect_ollama() {
   else
     OLLAMA_MODE="unknown"
     export ALEDGER_OLLAMA_HOST="http://host.docker.internal:$OLLAMA_PORT"
-    echo "refresh.sh: ollama: no listening socket seen on host" \
-      "(is Ollama running? ss -ltnp | grep $OLLAMA_PORT;" \
-      "curl http://127.0.0.1:$OLLAMA_PORT/api/tags);" \
-      "endpoint $ALEDGER_OLLAMA_HOST"
+    echo "refresh.sh: ollama: not detected on host (ss and" \
+      "curl /api/tags both silent — Ollama is probably stopped;" \
+      "start it: ollama serve  # or: systemctl --user start" \
+      "ollama; then bin/refresh.sh -d); endpoint" \
+      "$ALEDGER_OLLAMA_HOST"
   fi
   export OLLAMA_MODE OLLAMA_PROXY_BIND OLLAMA_PROXY_PORT
   echo "refresh.sh: ollama: container endpoint $ALEDGER_OLLAMA_HOST (mode: $OLLAMA_MODE)"
@@ -703,18 +841,21 @@ except Exception as e:
     print("ERROR:" + str(e))
 ' 2>&1)" || rc=$?
   echo "refresh.sh: ollama probe: $out"
+  AI_VERDICT="unreachable at $ALEDGER_OLLAMA_HOST (mode ${OLLAMA_MODE:-unknown})"
   case "$out" in
     MODELS:*"$OLLAMA_MODEL"*)
+      AI_VERDICT="reachable from container (mode ${OLLAMA_MODE:-unknown}); model $OLLAMA_MODEL present"
       if [ "${OLLAMA_MODE:-}" = proxy ]; then
         echo "refresh.sh: AI verdict: Ollama reachable from" \
           "container via bridge proxy" \
-          ":$OLLAMA_PROXY_PORT -> 127.0.0.1:$OLLAMA_PORT" \
+          ":$OLLAMA_PROXY_PORT -> ${OLLAMA_TARGET_HOST:-127.0.0.1}:$OLLAMA_PORT" \
           "(loopback Ollama, no LAN exposure); model" \
           "$OLLAMA_MODEL present"
       else
         echo "refresh.sh: AI verdict: Ollama reachable from container; model $OLLAMA_MODEL present"
       fi ;;
     MODELS:*)
+      AI_VERDICT="reachable from container but model $OLLAMA_MODEL missing (ollama pull $OLLAMA_MODEL)"
       echo "refresh.sh: AI verdict: Ollama reachable from container but model $OLLAMA_MODEL missing" >&2
       echo "  fix: ollama pull $OLLAMA_MODEL  (fallback: ollama pull qwen2.5:3b)" >&2 ;;
     *)
@@ -753,10 +894,17 @@ diagnose() {
     echo "image aledger:latest: MISSING (never built successfully)"
   fi
   if docker container inspect aledger >/dev/null 2>&1; then
-    have_container=1; echo "container aledger: present"
+    have_container=1
+    local cstate
+    cstate="$(docker container inspect aledger \
+      --format '{{.State.Status}}' 2>/dev/null || echo unknown)"
+    echo "container aledger: present (state: $cstate)"
+    DIAG_CONTAINER="$cstate"
   else
     echo "container aledger: MISSING (never started)"
+    DIAG_CONTAINER="missing (never started)"
   fi
+  [ "$have_image" = 0 ] && DIAG_CONTAINER="never built (no image, no container)"
   if [ "$have_image" = 0 ] && [ "$have_container" = 0 ]; then
     echo "verdict: NEVER BUILT — no image and no container exist yet,"
     echo "  so nothing can listen on :8080 and health/token curls"
@@ -790,10 +938,48 @@ diagnose() {
   else
     echo "refresh.sh: no ss/lsof available to check :8080"
   fi
-  echo "--- curl -v http://127.0.0.1:8080/api/health ---"
-  curl -sv --max-time 5 \
-    "http://127.0.0.1:8080/api/health?household=household-1" \
-    || echo "refresh.sh: health curl failed (see above)"
+  echo "--- curl http://127.0.0.1:8080/api/health (default organization) ---"
+  # No ?organization= on purpose: the server resolves the
+  # configured default. (Dec 24 bug: diagnose hard-coded
+  # ?household=household-1, probing a nonexistent org and
+  # reporting degraded for a healthy install.)
+  local health_body="" health_rc=0
+  health_body="$(curl -sS --max-time 5 \
+    "http://127.0.0.1:8080/api/health" 2>&1)" || health_rc=$?
+  if [ "$health_rc" = 0 ] && [ -n "$health_body" ]; then
+    printf '%s\n' "$health_body"
+    local parsed
+    parsed="$(printf '%s' "$health_body" | "${PYTHON:-python3}" -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print("unparseable health body"); raise SystemExit
+err = d.get("journal_error") or {}
+print("{}|{}|{}|{}|{}".format(
+    d.get("status", "?"), d.get("organization", "?"),
+    err.get("error", ""), err.get("message", ""),
+    d.get("next_command") or ""))
+' 2>/dev/null || true)"
+    local h_status h_org h_err h_msg h_next
+    IFS='|' read -r h_status h_org h_err h_msg h_next <<EOF_H
+$parsed
+EOF_H
+    if [ "$h_status" = ok ]; then
+      DIAG_JOURNAL="ok (organization $h_org)"
+    elif [ -n "$h_err" ]; then
+      DIAG_JOURNAL="degraded [$h_err] $h_msg (organization $h_org)"
+      [ -n "$h_next" ] && DIAG_NEXT="$h_next"
+    else
+      DIAG_JOURNAL="degraded, no journal_error detail (organization $h_org)"
+    fi
+    echo "journal verdict: $DIAG_JOURNAL"
+    [ -n "${h_next:-}" ] && echo "journal next: $h_next"
+  else
+    printf '%s\n' "$health_body"
+    echo "refresh.sh: health curl failed (see above)"
+    DIAG_JOURNAL="unknown (health endpoint unreachable)"
+  fi
   echo "--- curl / with token (token itself is never printed) ---"
   TOKEN="${ALEDGER_WEB_TOKEN:-}"
   if [ -z "$TOKEN" ]; then
@@ -816,6 +1002,36 @@ diagnose() {
     echo "refresh.sh: ollama: no container to probe from yet"
   fi
   probe_build_network
+  # --- overall verdict: one screen, one next command ---
+  step "diagnose: overall verdict"
+  echo "container:     $DIAG_CONTAINER"
+  echo "journal:       $DIAG_JOURNAL"
+  if [ -n "$AI_VERDICT" ]; then DIAG_AI="$AI_VERDICT"
+  elif [ "${OLLAMA_MODE:-}" = unknown ]; then
+    DIAG_AI="unreachable: Ollama not detected on host (probably stopped)"
+  else
+    DIAG_AI="mode ${OLLAMA_MODE:-unknown}, endpoint ${ALEDGER_OLLAMA_HOST:-?} (no container probe)"
+  fi
+  echo "AI (Ollama):   $DIAG_AI"
+  echo "build network: $DIAG_BUILD"
+  local next_cmd="$DIAG_NEXT"
+  if [ "$have_image" = 0 ] && [ "$have_container" = 0 ]; then
+    next_cmd="bin/refresh.sh -d"
+  elif [ "$DIAG_CONTAINER" != running ]; then
+    next_cmd="bin/refresh.sh -d"
+  elif [ -z "$next_cmd" ]; then
+    case "$DIAG_AI" in
+      reachable*) next_cmd="none — container, journal, and AI are healthy" ;;
+      *"not detected"*)
+        next_cmd="ollama serve  # or: systemctl --user start ollama; then bin/refresh.sh -d" ;;
+      *) next_cmd="bin/refresh.sh -d  # engages the Ollama bridge proxy if Ollama is running" ;;
+    esac
+  else
+    case "$next_cmd" in
+      "aledger "*) next_cmd="bin/$next_cmd" ;;
+    esac
+  fi
+  echo "next command:  $next_cmd"
   echo "refresh.sh: diagnose done."
 }
 
@@ -892,7 +1108,7 @@ if [ "$RUN_DOCKER" = 1 ]; then
     HEALTH_OK=0
     for _ in $(seq 1 15); do
       if curl -fsS --max-time 2 \
-          "http://127.0.0.1:8080/api/health?household=household-1" >/dev/null 2>&1; then
+          "http://127.0.0.1:8080/api/health" >/dev/null 2>&1; then
         HEALTH_OK=1
         break
       fi

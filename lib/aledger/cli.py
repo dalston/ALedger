@@ -54,10 +54,15 @@ def _cmd_status(args) -> int:
     if getattr(args, "json", False):
         org = organization_arg(args)
         jpath = journal_file(org)
+        from .services.journal_health import journal_health
+        verdict = journal_health(org)
         print(json.dumps({"version": __version__, "organization": org,
             "data_root": str(data_root()), "journal": str(jpath),
             "journal_exists": jpath.is_file(),
-            "transactions": len(parse_file(jpath)) if jpath.is_file() else 0,
+            "journal_ok": verdict["journal_ok"],
+            "journal_error": verdict["journal_error"],
+            "next_command": verdict["next_command"],
+            "transactions": verdict["transactions"],
             "ollama_endpoint": cfg["ollama"]["endpoint"], "ollama_model": cfg["ollama"]["model"],
             "ollama": __import__("aledger.services.ollama_health", fromlist=["ollama_health"]).ollama_health(cfg),
             "hledger": shutil.which("hledger"),
@@ -89,15 +94,17 @@ def _cmd_doctor(args) -> int:
     print(f"ollama:    {health['message']} (fallback {health['fallback_model']}{' present' if health['fallback_present'] else ''})")
     if health["models"]: print(f"           models: {', '.join(health['models'])}")
     if health["hint"]: print(f"           hint: {health['hint']}")
-    jpath = journal_file(organization_arg(args))
-    if jpath.is_file():
-        try:
-            print(f"journal:   {len(parse_file(jpath))} transactions ({jpath})")
-        except Exception as exc:  # noqa: BLE001 — doctor must not crash
-            print(f"journal:   UNREADABLE: {exc}")
+    from .services.journal_health import journal_health
+    verdict = journal_health(organization_arg(args))
+    if verdict["journal_ok"]:
+        print(f"journal:   {verdict['transactions']} transactions "
+              f"({verdict['journal']})")
     else:
-        print(f"journal:   missing ({jpath})")
-        print(_NO_JOURNAL_HINT)
+        err = verdict["journal_error"]
+        print(f"journal:   DEGRADED [{err['error']}] {err['message']}")
+        print(f"           hint: {err['hint']}")
+        if verdict["next_command"]:
+            print(f"           next: {verdict['next_command']}")
     _migration_offer()
     return rc
 

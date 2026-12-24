@@ -206,18 +206,22 @@ def status(data_root, organization: str | None = None) -> dict:
                     "journal": str(jpath), "journal_exists": jpath.is_file(),
                     "transactions": None,
                     "missing": detect_missing(root, organization)}
-    if jpath.is_file():
-        try:
-            txns = parse_file(jpath)
-            result["transactions"] = len(txns)
-            print(f"journal: found, {len(txns)} transactions ({jpath})")
-        except JournalError as exc:
-            print(f"journal: found but UNREADABLE: {exc}")
-            result["error"] = str(exc)
+    from .services.journal_health import journal_health
+    verdict = journal_health(organization, root)
+    result["journal_ok"] = verdict["journal_ok"]
+    result["journal_error"] = verdict["journal_error"]
+    result["next_command"] = verdict["next_command"]
+    if verdict["journal_ok"]:
+        result["transactions"] = verdict["transactions"]
+        print(f"journal: found, {verdict['transactions']} "
+              f"transactions ({jpath})")
     else:
-        print(f"No journal found at {jpath}")
-        print("To create one, run one of:")
-        print(missing_hint(root, organization))
+        err = verdict["journal_error"]
+        result["error"] = err["message"]
+        print(f"journal: DEGRADED [{err['error']}] {err['message']}")
+        print(f"  hint: {err['hint']}")
+        if verdict["next_command"]:
+            print(f"  next: {verdict['next_command']}")
     if result["missing"]:
         print("missing:")
         for item in result["missing"]:

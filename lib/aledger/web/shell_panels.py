@@ -106,15 +106,12 @@ selects a range. Checkboxes appear on hover, when selected, or
 while anything is selected</span></div></div>
 <div class="help-section"><h4>Transaction Actions</h4>
 <div class="help-row"><span class="help-key">Icons</span>
-<span>Row actions are icons; hover or focus shows the action
-and its shortcut (Edit ✎ · Ask AI ✦ auto-assign · Tag · Delete)</span></div>
+<span>Row actions are icons; hover/focus shows action + shortcut (Edit ✎ · Ask AI ✦ · Tag · Note · Delete)</span></div>
 <div class="help-row"><span class="help-key"><kbd>Shift</kbd>+<kbd>E</kbd></span>
-<span>Toggle Editing mode on/off (same as the
-Read-Only/Editing button). Transaction selections stay
-selected across mode switches</span></div>
+<span>Toggle Editing mode (same as Read-Only/Editing button). Selections stay selected across mode switches</span></div>
 <div class="help-row"><span class="help-key"><kbd>E</kbd> /
-<kbd>T</kbd> / <kbd>I</kbd></span>
-<span>Edit / Ask AI (auto-assigns To at 60%+ confidence, 80%+ new account; below that only proposes) / Tag (Editing mode). From accounts never get AI.
+<kbd>T</kbd> / <kbd>I</kbd> / <kbd>N</kbd></span>
+<span>Edit / Tag / Ask AI (auto-assigns To at 60%+ confidence, 80%+ new account; below that only proposes) / Note (multiline personal note, stored as # NOTE: lines after the header; hover/focus/long-press shows it without the prefix; viewable in Read-Only, saving needs Editing). From accounts never get AI.
 Edit is inline in the row — every field, Enter saves,
 Esc reverts, no dialog. Account column shows the
 destination account only; hover/focus shows From;
@@ -137,7 +134,7 @@ Undo last entry)</span></div></div>
 <div class="help-row"><span class="help-key"><kbd>Ctrl</kbd>+<kbd>d</kbd> / <kbd>Ctrl</kbd>+<kbd>u</kbd></span><span>Half-page down / up</span></div>
 <div class="help-row"><span class="help-key"><kbd>h</kbd>/<kbd>l</kbd></span><span>Editing: focus From / To account field of the cursor row</span></div>
 <div class="help-row"><span class="help-key"><kbd>i</kbd> / <kbd>Enter</kbd></span><span>Editing: focus To field (inline edit for split rows)</span></div>
-<div class="help-row"><span class="help-key"><kbd>v</kbd>/<kbd>V</kbd></span><span>Visual select rows: <kbd>j</kbd>/<kbd>k</kbd>/<kbd>↑</kbd>/<kbd>↓</kbd> extend (checkboxes follow, so bulk/chart see them), <kbd>Space</kbd> toggles a row inside the range, <kbd>Esc</kbd> ends visual and returns to row navigation, selection kept. Header select-all checkbox (Transactions, Accounts list, Rules, Import) toggles all <em>visible</em> rows only, tri-state dash = some selected; checkbox column is only as wide as the box</span></div>
+<div class="help-row"><span class="help-key"><kbd>v</kbd>/<kbd>V</kbd></span><span>Visual select rows: <kbd>j</kbd>/<kbd>k</kbd>/<kbd>↑</kbd>/<kbd>↓</kbd> extend (checkboxes follow, so bulk/chart see them), <kbd>Space</kbd> toggles a row inside the range, <kbd>Esc</kbd> ends visual and returns to row navigation, selection kept. Header select-all checkbox (Transactions, Assign list, Rules, Import) toggles all <em>visible</em> rows only, tri-state dash = some selected; checkbox column is only as wide as the box</span></div>
 <div class="help-row"><span class="help-key"><kbd>y</kbd></span><span>Yank description + account of selected (or cursor) rows to the clipboard</span></div>
 <div class="help-row"><span class="help-key"><kbd>d</kbd></span><span>Delete selected (or cursor) transactions — always prompted, like <kbd>Delete</kbd></span></div>
 <div class="help-row"><span class="help-key"><kbd>u</kbd></span><span>Editing: undo last entry. Read-Only: <kbd>u</kbd> still toggles Uncategorized only</span></div>
@@ -147,18 +144,20 @@ Undo last entry)</span></div></div>
 <div class="help-section"><h4>Views</h4>
 <div class="help-row"><span class="help-key"><kbd>1</kbd>–<kbd>9</kbd>,
 <kbd>0</kbd></span><span>Dashboards / Budget / Burn-down /
-Transactions / Accounts / Calendar / Workflows / Rules /
+Transactions / Assign / Calendar / Workflows / Rules /
 Import, then <kbd>0</kbd> Files (owner/editor only)</span></div>
-<div class="help-row"><span class="help-key">Accounts</span>
-<span>Rapid assign queue: <kbd>j</kbd>/<kbd>k</kbd> next/prev,
-<kbd>Enter</kbd> accept account, <kbd>E</kbd> edit account,
-<kbd>T</kbd> quick-tag, <kbd>I</kbd> Ask AI auto-assign,
-<kbd>s</kbd> skip, <kbd>u</kbd> undo, <kbd>B</kbd> bulk assign,
-<kbd>Space</kbd>/<kbd>v</kbd> select rows</span></div>
-<div class="help-row"><span class="help-key"><kbd>n</kbd></span>
-<span>Quick Entry</span></div>
-<div class="help-row"><span class="help-key"><kbd>?</kbd></span>
-<span>Toggle this help</span></div></div>
+<div class="help-row"><span class="help-key">Assign</span>
+<span>Rapid assign queue (5; /accounts redirects to /assign):
+just start typing — ASSIGN TO ACCOUNT clears and starts as
+<kbd>expenses:</kbd> + typing (overwrite freely), fuzzy
+autocomplete, <kbd>Enter</kbd> assigns selected/current,
+<kbd>Esc</kbd> reverts field (Quick Tag too). Command keys:
+<kbd>j</kbd>/<kbd>k</kbd> next/prev, <kbd>E</kbd> edit,
+<kbd>T</kbd> quick-tag, <kbd>⇧I</kbd> Ask AI, <kbd>⇧N</kbd>
+note, <kbd>s</kbd> skip, <kbd>u</kbd> undo, <kbd>B</kbd> bulk,
+<kbd>Space</kbd>/<kbd>v</kbd> select</span></div>
+<div class="help-row"><span class="help-key"><kbd>n</kbd></span><span>Quick Entry (not in Assign: n types)</span></div>
+<div class="help-row"><span class="help-key"><kbd>?</kbd></span><span>Toggle this help</span></div></div>
 <div class="help-section"><h4>Calendar &amp; Period</h4>
 <div class="help-row"><span class="help-key"><kbd>h</kbd>/<kbd>l</kbd>
 </span><span>Previous / next month</span></div>

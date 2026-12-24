@@ -222,6 +222,16 @@ def lint_journal(relpath: str, text: str,
         if not line.strip():
             continue
         indented = line[0] in " \t"
+        if line.startswith("# NOTE:") or line == "# NOTE":
+            if scan.txn is None:
+                scan.add(lineno, 1, "warning",
+                         "journal-orphan-note",
+                         "note line outside a transaction",
+                         "put # NOTE: lines directly after a "
+                         "transaction header")
+            continue
+        if line.startswith("#"):
+            continue
         if line.lstrip().startswith(";"):
             if indented and scan.txn is not None:
                 scan.add(lineno, 1, "warning",

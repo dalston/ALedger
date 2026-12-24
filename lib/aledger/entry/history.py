@@ -25,7 +25,8 @@ _LABELS = {"add": "add transaction", "edit": "edit transaction",
            "delete": "delete transaction", "tag": "tag transaction",
            "untag": "untag transaction",
            "bulk-edit": "bulk edit", "assign": "account assignment",
-           "ai-assign": "AI account assignment"}
+           "ai-assign": "AI account assignment",
+           "note": "transaction note"}
 
 
 def record_label(record: dict | None) -> str:

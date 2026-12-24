@@ -8,6 +8,7 @@ viewer gets 403; archived orgs get 409):
   POST   /api/entry/undo|redo       -> 200 {undone,label,history}
   POST   /api/entry/history         -> 200 {history} (labels/depths)
   POST   /api/entry/<n>/tags        tag/untag -> 200 {entry, changed}
+  POST   /api/entry/<n>/note        note set/clear -> 200
   POST   /api/transactions/bulk-edit bulk edit -> 200 {updated, ...}
          (services.bulk_edit; amount/description rejected)
 <n> is the 1-based journal index (`aledger entry list`).
@@ -43,7 +44,7 @@ from ..services import bulk_edit as _bulk
 
 __all__ = ["handle_entry"]
 
-_ENTRY_RE = re.compile(r"^/api/entry/(\d+)(/tags)?$")
+_ENTRY_RE = re.compile(r"^/api/entry/(\d+)(/tags|/note)?$")
 _STATUS = {"bad-input": 400, "bad-date": 400, "usage": 400,
            "not-found": 404, "no-journal": 404, "archived": 409}
 _FIELDS = {
@@ -57,10 +58,11 @@ _FIELDS = {
     "redo": {"organization", "household"},
     "history": {"organization", "household"},
     "tags": {"organization", "household", "tag", "action"},
+    "note": {"organization", "household", "note"},
     "bulk": {"organization", "household", "indexes", "fields"},
 }
 _STR_FIELDS = ("description", "account", "from_account", "date",
-               "tag", "status", "comment")
+               "tag", "status", "comment", "note")
 
 
 def _route(method: str, path: str):
@@ -78,7 +80,7 @@ def _route(method: str, path: str):
     if m:
         index = int(m.group(1))
         if m.group(2):
-            return ("tags", index) if method == "POST" \
+            return (m.group(2)[1:], index) if method == "POST" \
                 else ("method", None)
         if method == "PATCH":
             return ("edit", index)
@@ -122,6 +124,9 @@ def _validate(action: str, data: dict) -> str | None:
             return "indexes must be a list"
         if not isinstance(data.get("fields"), dict):
             return "fields must be an object"
+    if action == "note":
+        if not isinstance(data.get("note"), str):
+            return "note is required (string; '' clears)"
     if action == "tags":
         if not data.get("tag"):
             return "tag is required"
@@ -170,6 +175,11 @@ def _dispatch(action: str, index, organization: str, data: dict):
             "updated", "changed_indexes", "unchanged_indexes",
             "skipped", "fields_changed", "resolved_date",
             "changed")}
+    if action == "note":
+        result = logic.set_note(organization, index, data["note"])
+        return 200, {"entry": result["entry"],
+                     "changed": result["changed"],
+                     "history": logic.history_state(organization)}
     fn = logic.tag_transaction if data.get("action", "add") == "add" \
         else logic.untag_transaction
     result = fn(organization, index, data["tag"])

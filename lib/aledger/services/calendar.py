@@ -89,7 +89,8 @@ def _txn_dict(index: int, txn) -> dict:
         "comment": ", ".join(
             x.strip() for x in (txn.comment or "").split(",")
             if x.strip() and not x.strip().startswith("tag:")),
-        "tags": comment_tags(txn.comment), "flow": flow,
+        "tags": comment_tags(txn.comment),
+        "note": getattr(txn, "note", "") or "", "flow": flow,
         "account": flow["destination"],
         "amount": flow["amount"],
         "amount_value": next(

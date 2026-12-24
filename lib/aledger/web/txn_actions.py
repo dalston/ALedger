@@ -115,6 +115,8 @@ _PATHS = {
     "ai": '<path d="M11 3l1.7 4.8L17.5 9.5l-4.8 1.7L11 16l-1.7-'
           '4.8L4.5 9.5l4.8-1.7Z"/><path d="M18.5 14.5l.8 2.2 2.2'
           '.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z"/>',
+    "note": '<path d="M6 2h9l5 5v15H6Z"/><path d="M14 2v6h6"/>'
+            '<path d="M9 13h6M9 17h4"/>',
 }
 
 # (action, label, shortcut) — shortcut acts on the
@@ -124,6 +126,7 @@ ACTIONS = (
     ("edit", "Edit transaction", "E"),
     ("ai", "Ask AI — auto-assign account", "I"),
     ("tag", "Tag transaction", "T"),
+    ("note", "Add note", "N"),
     ("delete", "Delete transaction",
      "Delete; Alt+Shift+Delete skips the prompt"),
 )
@@ -137,18 +140,35 @@ def icon_svg(name: str) -> str:
             f'{_PATHS[name]}</svg>')
 
 
-def icon_button(action: str, label: str, shortcut: str) -> str:
-    tip = f"{label} ({shortcut})"
-    return (f'<button type="button" class="icon-btn" '
+def icon_button(action: str, label: str, shortcut: str,
+                note: str = "") -> str:
+    # Existing note: hovertext IS the note (prefix stripped in
+    # the parser); aria-label keeps action + note for AT.
+    if action == "note" and note:
+        tip, aria = note, f"Note (N): {note}"
+        cls = "icon-btn has-note"
+    elif action == "note":
+        tip = aria = "Add note (N)"
+        cls = "icon-btn"
+    else:
+        tip = aria = f"{label} ({shortcut})"
+        cls = "icon-btn"
+    return (f'<button type="button" class="{cls}" '
             f'data-action="{action}" data-tip="{esc(tip)}" '
-            f'aria-label="{esc(tip)}">{icon_svg(action)}</button>')
+            f'aria-label="{esc(aria)}">{icon_svg(action)}</button>')
 
 
-def txn_actions_html(t: dict) -> str:
-    """Icon action group for one transaction row. Caller gates
-    on can_write (viewer sees no mutating icons at all);
-    Read-Only mode disables them (app.js setEditMode)."""
-    buttons = "".join(icon_button(*a) for a in ACTIONS)
+def txn_actions_html(t: dict, can_write: bool = True) -> str:
+    """Icon action group for one transaction row. Viewer sees
+    only the Note button (and only when a note exists) for
+    view-only reading; Read-Only disables mutating icons but
+    never Note (app.js setEditMode)."""
+    note = t.get("note") or ""
+    if not can_write and not note:
+        return ""
+    actions = ACTIONS if can_write else (ACTIONS[3],)
+    buttons = "".join(icon_button(*a, note=note)
+                      for a in actions)
     flow = flow_of(t)
     return (f'<span class="txn-actions" data-index="{t["index"]}" '
             f'data-description="{esc(t["description"])}" '
@@ -158,6 +178,7 @@ def txn_actions_html(t: dict) -> str:
             f'data-status="{esc(t.get("status") or "")}" '
             f'data-tags="{esc(",".join(t.get("tags") or []))}" '
             f'data-comment="{esc(t.get("comment") or "")}" '
+            f'data-note="{esc(note)}" '
             f'data-date="{esc(t["date"])}" '
             f'data-amount="{esc(flow.get("amount") or t.get("amount") or "")}" '
             f'data-amount-value="{esc(t.get("amount_value") or next((d["amount"] for d in flow.get("destinations") or [] if d["account"] == flow.get("destination")), ""))}">'
@@ -179,7 +200,7 @@ def mini_txn_rows(txns, can_write: bool) -> str:
         return '<div class="empty">No transactions</div>'
     rows = []
     for t in txns:
-        actions = txn_actions_html(t) if can_write else ""
+        actions = txn_actions_html(t, can_write)
         flow = flow_of(t)
         account = flow.get("destination") or ""
         label = flow.get("destination_label") or account
@@ -191,7 +212,7 @@ def mini_txn_rows(txns, can_write: bool) -> str:
                 f'{esc(label)}</span>' if account else "")
         rows.append(
             f'<div class="mini-txn'
-            f'{" has-actions" if can_write else ""}" tabindex="0" '
+            f'{" has-actions" if actions else ""}" tabindex="0" '
             f'data-index="{t["index"]}" '
             f'data-date="{esc(t["date"])}" '
             f'data-description="{esc(t["description"])}" '

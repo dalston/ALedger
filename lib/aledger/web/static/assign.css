@@ -122,3 +122,7 @@
 .ai-suggest-proposal{display:flex;flex-wrap:wrap;gap:6px;
   align-items:center;margin:4px 0;color:inherit}
 .ai-suggest-proposal button{min-height:36px}
+
+.assign-note-btn{flex:none;width:44px;height:44px;position:relative}
+.assign-note-btn.has-note{color:var(--blue)}
+.assign-note-btn.has-note::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--blue)}

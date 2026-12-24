@@ -46,6 +46,11 @@ def make_handler(acl: ACL, token: str, token_required: bool,
             from .journal_routes import handle_journal
             if handle_journal(self, parsed):
                 return
+            if parsed.path == "/accounts":
+                q = ("?" + parsed.query) if parsed.query else ""
+                self._send(303, b"", "text/plain",
+                           {"Location": "/assign" + q})
+                return
             if parsed.path == "/api/health":
                 qs = parse_qs(parsed.query)
                 organization = self._org_from(qs, self.headers)
@@ -194,6 +199,9 @@ def make_handler(acl: ACL, token: str, token_required: bool,
             from .assign_routes import handle_assign
             if handle_assign(self, parsed, self._org_from):
                 return
+            from .ai_routes import handle_ai
+            if handle_ai(self, parsed, self._org_from):
+                return
             from .edit_routes import handle_edit
             if handle_edit(self, parsed, self._org_from):
                 return
@@ -218,7 +226,7 @@ def make_handler(acl: ACL, token: str, token_required: bool,
             from .entry_routes import handle_entry
             if handle_entry(self, parsed, self._org_from):
                 return
-            self._json(501, {"error": "not implemented"})
+            self._json(404, {"error": "not found"})
 
         def _handle_delete(self):
             parsed = urlparse(self.path)
@@ -234,7 +242,7 @@ def make_handler(acl: ACL, token: str, token_required: bool,
             from .entry_routes import handle_entry
             if handle_entry(self, parsed, self._org_from):
                 return
-            self._json(501, {"error": "not implemented"})
+            self._json(404, {"error": "not found"})
 
     Handler.do_GET = lambda self: self._safe("GET", self._handle_get)
     Handler.do_POST = lambda self: self._safe(

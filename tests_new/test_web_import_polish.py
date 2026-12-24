@@ -225,6 +225,6 @@ def test_unknown_post_requires_token_first(tmp_path):
         code, _ = _post(srv, "/api/nope", {}, token=None)
         assert code == 401
         code, _ = _post(srv, "/api/nope", {})
-        assert code == 501
+        assert code == 404
     finally:
         srv.shutdown()

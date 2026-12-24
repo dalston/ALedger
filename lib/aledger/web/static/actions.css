@@ -42,21 +42,21 @@ tr:focus-within .icon-btn,.mini-txn:focus-within .icon-btn,
    so a tall multi-line row gets tall icons and a short
    row small ones, buttons sharing the height equally
    (flex rule below). Bounds: button height 28-64px, so
-   the tray never shrinks under 126px (4*28 + 3*2 gap +
+   the tray never shrinks under 156px (5*28 + 4*2 gap +
    2*4 padding) -- on a shorter row it holds that minimum
    centred over the row, over the reserved gutter only,
    obscuring no text (first/last rows anchor inward,
    below, so the scroll wrap never clips it). 44px touch
    height is preserved wherever the row allows it (row
-   >=188px); width stays 44px at every size. Past a
-   204px row buttons cap at 64px and centre in the tray,
+   >=232px); width stays 44px at every size. Past a
+   252px row buttons cap at 64px and centre in the tray,
    whose background still spans the full row. Absolute
    positioning + reserved gutter: reveal/scale shifts
    nothing. */
 #txn-table .txn-actions,.mini-txn .txn-actions{
  position:absolute;right:0;top:50%;z-index:5;
  transform:translateY(-50%);
- height:100%;min-height:126px;
+ height:100%;min-height:156px;
  display:flex;flex-direction:column;justify-content:center;
  gap:2px;
  padding:4px;border-radius:12px;border:0;
@@ -136,7 +136,7 @@ tr:focus-within .icon-btn,.mini-txn:focus-within .icon-btn,
   transition:none}}
 /* Hovertext: one fixed tooltip (txn-actions.js positions it,
    clamped to the viewport; shown on hover AND keyboard focus). */
-#action-tip{position:fixed;z-index:200;pointer-events:none;
+#action-tip{white-space:pre-line;position:fixed;z-index:200;pointer-events:none;
  max-width:min(320px,90vw);padding:.45em .7em;border-radius:8px;
  background:var(--bg-raised);color:var(--fg);
  box-shadow:0 6px 20px var(--shadow,rgba(0,0,0,.35));
@@ -209,3 +209,15 @@ tr:focus-within .icon-btn,.mini-txn:focus-within .icon-btn,
 @media print{#txn-table .txn-actions,
  .mini-txn .txn-actions{display:none}
  .mini-acct{background:transparent;color:inherit;padding:0}}
+
+.icon-btn[data-action="note"]{position:relative}
+.icon-btn.has-note{color:var(--blue)}
+.icon-btn.has-note::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--blue)}
+#note-dialog{border:0;border-radius:14px;padding:1.2em 1.4em;width:min(520px,92vw);background:var(--bg-surface);color:var(--fg);box-shadow:0 18px 50px var(--shadow,rgba(0,0,0,.45))}
+#note-dialog::backdrop{background:rgba(0,0,0,.45)}
+#note-dialog h3{margin:.1em 0 .5em}
+#note-dialog textarea{width:100%;box-sizing:border-box;min-height:9em;border:0;border-radius:10px;padding:.7em;background:var(--bg);color:var(--fg);font:inherit}
+#note-dialog .note-btns{display:flex;gap:.7em;justify-content:flex-end;flex-wrap:wrap;margin-top:.8em}
+#note-dialog button{min-height:44px;padding:.5em 1.1em;border:0;border-radius:10px;cursor:pointer;background:var(--bg-raised);color:var(--fg)}
+#note-dialog .note-hint{color:var(--fg-muted);font-size:.9em}
+@media (max-width:720px){#note-dialog{width:94vw}}

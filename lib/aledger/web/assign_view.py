@@ -1,8 +1,8 @@
-"""web.assign_view — Accounts rapid-assign view (shortcut 5).
+"""web.assign_view — Assign rapid-assign view (shortcut 5).
 
 Server render only; behaviour in static/assign.js +
 static/assign.css. Coordinator wiring (not this slice):
-route GET /accounts -> render_accounts_view(data, can_write)
+route GET /assign -> render_assign_view (/accounts redirects)(data, can_write)
 (or register render_assign_content in views._RENDERERS),
 whitelist assign.js/assign.css/agent-chat.js/ai-suggest.js
 in static_routes, and fill the data keys below from
@@ -36,7 +36,7 @@ import json
 from .html import esc
 from .shell import page_qs, render_page
 
-__all__ = ["render_assign_content", "render_accounts_view"]
+__all__ = ["render_assign_content", "render_assign_view", "render_accounts_view"]
 
 
 def _suggestion(item: dict) -> dict:
@@ -68,6 +68,7 @@ def _item(raw: dict) -> dict:
                            or raw.get("current_account")
                            or raw.get("to_account") or ""),
             "tags": [str(t) for t in raw.get("tags") or []],
+            "note": str(raw.get("note") or ""),
             "suggestion": _suggestion(raw)}
 
 
@@ -127,7 +128,7 @@ def _card(item, dis: str) -> str:
 <p class="assign-desc" id="assign-desc">{esc(item['description'])}</p>
 <p class="assign-from">From <span id="assign-from">{esc(item['from_account'] or '—')}</span>
 · now <span id="assign-current">{esc(item['account'] or '—')}</span></p>
-<label class="field assign-account-field"><span>Assign to account</span>
+<label class="field assign-account-field"><span>ASSIGN TO ACCOUNT</span>
 <input id="assign-account" type="text" list="assign-account-list"
  autocomplete="off" value="{esc(value)}"
  placeholder="expenses:…" {dis}></label>
@@ -139,7 +140,9 @@ def _card(item, dis: str) -> str:
 <button id="assign-accept" class="btn-primary" type="button" {dis}
  title="Accept account and advance (Enter)">✓ Accept</button>
 <button id="assign-ai" type="button" {dis}
- title="Ask AI — auto-assign account (I)">✦ Ask AI</button>
+ title="Ask AI — auto-assign account (Shift+I)">✦ Ask AI</button>
+<button id="assign-note" type="button"
+ title="Note (Shift+N)">✎ Note</button>
 <button id="assign-skip" type="button" {dis}
  title="Skip for now (s)">Skip</button>
 <button id="assign-undo" type="button" {dis}
@@ -168,7 +171,12 @@ def _rows(queue: list, dis: str) -> str:
             f'<span class="assign-row-date">{esc(t["date"])}</span>'
             f'<span class="assign-row-desc">{esc(t["description"])} {tags}</span>'
             f'<span class="assign-row-acct">{esc(sug or t["account"])}</span>'
-            f'<span class="num">{esc(t["amount"])}</span></li>')
+            f'<span class="num">{esc(t["amount"])}</span>'
+            f'<button type="button" class="icon-btn assign-note-btn'
+            f'{" has-note" if t.get("note") else ""}" '
+            f'data-assign-note="{esc(t["index"])}" '
+            f'data-tip="{esc(t.get("note") or "Add note (Shift+N)")}" '
+            f'aria-label="{esc("Note (Shift+N): " + t["note"] if t.get("note") else "Add note (Shift+N)")}">✎</button></li>')
     return "".join(out) or ('<li class="empty">No transactions '
                              'in this queue</li>')
 
@@ -193,11 +201,11 @@ def render_assign_content(data: dict,
             ("all", "All", {"uncategorized": "", "search": ""})):
         chips.append(
             f'<a class="assign-filter{" active" if filt == key else ""}" '
-            f'href="/accounts{esc(page_qs(data, **over))}">{label}</a>')
+            f'href="/assign{esc(page_qs(data, **over))}">{label}</a>')
     for tag, n in counts:
         chips.append(
             f'<a class="assign-filter{" active" if filt == tag else ""}" '
-            f'href="/accounts{esc(page_qs(data, uncategorized="", search=tag))}" '
+            f'href="/assign{esc(page_qs(data, uncategorized="", search=tag))}" '
             f'title="Filter to tag {esc(tag)}">{esc(tag)} ({n})</a>')
     quick_chips = "".join(
         f'<button type="button" class="assign-quick-chip" '
@@ -214,10 +222,10 @@ def render_assign_content(data: dict,
               'disabled.</p>')
     return f"""<div class="assign-view" id="assign-view"
  data-can-write="{'1' if can_write else '0'}">
-<h2>Accounts — rapid assign</h2>{notice}
+<h2>Assign — rapid assign</h2>{notice}
 <div class="assign-filters" role="group" aria-label="Queue filter">
 {''.join(chips)}
-<form class="assign-search" method="get" action="/accounts">
+<form class="assign-search" method="get" action="/assign">
 <input type="hidden" name="organization" value="{esc(data.get('organization') or '')}">
 <input type="hidden" name="period" value="{esc(data.get('period') or '')}">
 <input id="search-box" type="search" name="search"
@@ -247,12 +255,14 @@ def render_assign_content(data: dict,
  placeholder="Bulk assign account (B)" aria-label="Bulk assign account" {dis}>
 <button id="assign-bulk-apply" type="button" {dis}>Assign selected</button>
 </div>
-<p class="assign-help"><kbd>j</kbd>/<kbd>k</kbd> next/prev ·
-<kbd>Enter</kbd> accept · <kbd>E</kbd> edit account ·
-<kbd>T</kbd> quick-tag · <kbd>I</kbd> AI · <kbd>s</kbd> skip ·
-<kbd>u</kbd> undo · <kbd>B</kbd> bulk · <kbd>Space</kbd>/<kbd>v</kbd>
-select · <kbd>⇧E</kbd> Editing · <kbd>Alt</kbd>+<kbd>T</kbd> date
-range · <kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>A</kbd> clear filters</p>
+<p class="assign-help">Type to assign (starts
+<kbd>expenses:</kbd>) · <kbd>Enter</kbd> assign selected/current ·
+<kbd>Esc</kbd> revert field · <kbd>⇧I</kbd> Ask AI ·
+<kbd>⇧N</kbd> note · <kbd>j</kbd>/<kbd>k</kbd> next/prev ·
+<kbd>E</kbd> edit account · <kbd>T</kbd> quick-tag ·
+<kbd>s</kbd> skip · <kbd>u</kbd> undo · <kbd>B</kbd> bulk ·
+<kbd>Space</kbd>/<kbd>v</kbd> select · <kbd>⇧E</kbd> Editing ·
+<kbd>Alt</kbd>+<kbd>T</kbd> date range</p>
 </section>
 <section class="assign-list-wrap" aria-label="Queue list">
 <div class="assign-list-head"><input type="checkbox"
@@ -270,10 +280,12 @@ range · <kbd>Alt</kbd>+<kbd>⇧</kbd>+<kbd>A</kbd> clear filters</p>
 </div></div>"""
 
 
-def render_accounts_view(data: dict,
+def render_assign_view(data: dict,
                          can_write: bool = False) -> str:
     """Full page (coordinator route target)."""
-    return render_page(data, "accounts", "Accounts",
+    return render_page(data, "assign", "Assign",
                        render_assign_content(data, can_write),
                        can_write)
 
+
+render_accounts_view = render_assign_view  # legacy alias

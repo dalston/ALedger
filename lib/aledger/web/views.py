@@ -24,7 +24,7 @@ from .dashboard_compare import compare_widgets
 from .dashboard_summary import summary_body
 
 __all__ = ["render_view", "VIEWS"]
-VIEWS = ("dashboards", "budget", "burndown", "transactions", "accounts", "calendar", "workflows", "rules", "import")
+VIEWS = ("dashboards", "budget", "burndown", "transactions", "assign", "calendar", "workflows", "rules", "import")
 _PATHS = {v: "/" if v == "dashboards" else "/" + v for v in VIEWS}
 
 def _filters(data):
@@ -121,7 +121,7 @@ def _txn_rows(data, txns, can_write):
         tags = "".join(f'<span class="tag">{esc(x)}</span>' for x in t["tags"])
         # Icon actions (hovertext = action + shortcut);
         # viewer sees none, Read-Only disables (app.js).
-        actions = txn_actions_html(t) if can_write else ""
+        actions = txn_actions_html(t, can_write)
         rows.append(
             f'<tr tabindex="0" aria-selected="false" '
             f'data-index="{t["index"]}" '
@@ -145,7 +145,7 @@ def _txn_table(data, txns, can_write, empty_html=None):
         return f'<div class="empty">{esc(msg)}</div>'
     # Last column: unlabelled 52px action-tray gutter; first:
     # 28px checkbox column with header select-all (visible only).
-    cls = " has-txn-actions" if can_write else ""
+    cls = " has-txn-actions" if can_write or any(t.get("note") for t in txns) else ""
     head = '<th class="txn-actions-head" data-no-resize="1" data-fixed-width="52" aria-hidden="true"></th>'
     check_head = ('<th class="check-col" data-no-resize="1" data-fixed-width="28">'
                   '<input type="checkbox" class="select-all-check" aria-label="Select all visible transactions" title="Select all visible transactions"></th>')
@@ -277,10 +277,10 @@ def _burndown(data, can_write):
 
 _RENDERERS = {"dashboards": _dashboards, "budget": _budget,
               "burndown": _burndown, "transactions": lambda d, w: transactions_view(d, w, _search_bar, _txn_table, _link),
-              "accounts": render_assign_content, "calendar": lambda d, w: calendar_view(d, w, _search_bar),
+              "assign": render_assign_content, "calendar": lambda d, w: calendar_view(d, w, _search_bar),
               "workflows": lambda d, w: workflows_view(d, w, _search_bar), "rules": lambda d, w: render_rules_content(w),
               "import": render_import_content}
-_TITLES = {"dashboards": "Dashboards", "budget": "Budget", "burndown": "Burn-down", "transactions": "Transactions", "accounts": "Accounts", "calendar": "Calendar", "workflows": "Workflows", "rules": "Rules", "import": "Import"}
+_TITLES = {"dashboards": "Dashboards", "budget": "Budget", "burndown": "Burn-down", "transactions": "Transactions", "assign": "Assign", "calendar": "Calendar", "workflows": "Workflows", "rules": "Rules", "import": "Import"}
 
 
 def render_view(data: dict, view: str, can_write: bool = False) -> str:

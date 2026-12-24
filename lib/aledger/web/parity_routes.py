@@ -37,7 +37,7 @@ __all__ = ["handle_page", "handle_parity_api", "PAGE_PATHS"]
 
 PAGE_PATHS = {"/": "dashboards", "/index.html": "dashboards",
               "/budget": "budget", "/burndown": "burndown",
-              "/transactions": "transactions", "/accounts": "accounts",
+              "/transactions": "transactions", "/assign": "assign",
               "/calendar": "calendar", "/workflows": "workflows",
               "/rules": "rules", "/import": "import"}
 
@@ -53,7 +53,7 @@ def handle_page(handler, parsed, user: str,
     # account= repeats for the multi-select account filter.
     qs["account"] = raw.get("account", [])
     data = build_page_data(organization, qs)
-    if view == "accounts":
+    if view == "assign":
         from .assign_routes import fill_assign_data
         fill_assign_data(data, organization, qs)
     # Organization picker rows: orgs this user may access, with

@@ -23,7 +23,7 @@ need explicit user confirm and are undoable.
 | Standalone MCP 38 tools unsafe | Sandboxed MCP (allowlist, confirm gate, SECURITY.md) | Done earlier |
 | Expert shorthand shell commands | `ai expert` deterministic heuristics, no shell | Done, safe subset |
 | Classify cascade CSV/rules/history/LLM | Import + categorize + classify + Accounts queue; LLM proposal-only, never auto-approve | Done |
-| Classify/import review TUI | `classify` TUI upgraded (quick-tag `t`, bulk-by-tag `T`, progress) + Web Accounts view | Done |
+| Classify/import review TUI | `classify` TUI upgraded (quick-tag `t`, bulk-by-tag `T`, progress) + Web Assign view | Done |
 | History/rules learning | Learned rules on explicit confirm only | Done |
 | Embeddings similarity (sentence-transformers) | TF-IDF `ai similar --embeddings`, off by default | Done, no model download |
 | Embedding rules promotion | Not wired | Omitted: self-referential confidence |
@@ -49,7 +49,7 @@ need explicit user confirm and are undoable.
   merchants, leaf accounts, per-account balances. Card/long
   digit runs scrubbed. Amounts never summed across commodities.
 - Proposals (assign/rule) render Use/Dismiss; Use prefills the
-  Accounts view or copies a rule for review. Never applied.
+  Assign view or copies a rule for review. Never applied.
 - Errors coded: unreachable / model-missing (`ollama pull
   qwen3:8b`, fallback `qwen2.5:3b`) / disabled / other.
 
@@ -63,7 +63,7 @@ accounts only:
   inline-edit From/To, Dashboard/right-panel/Calendar rows
 - Bulk Edit From + To; Quick Entry Account + From
 - Rules single-row + bulk; Import per-row
-- Accounts rapid-assign card (`I`)
+- Assign rapid-assign card (`Shift+I`)
 - TUI classify `i`; CLI `categorize --ai`, `rules suggest`,
   `import --ai-suggest`
 - Shortcut: `I` not typing; Alt+I in field (Shift+I empty field
@@ -71,7 +71,7 @@ accounts only:
 - Not assignment fields, no AI: Rename Old/New, sidebar filter,
   chart By select, column mapping, colour override
 
-## Accounts rapid-assign view (Web, shortcut 5)
+## Assign rapid-assign view (Web, shortcut 5)
 
 Nav: Dashboards 1, Budget 2, Burn-down 3, Transactions 4,
 **Accounts 5**, Calendar 6, Workflows 7, Rules 8, Import 9,

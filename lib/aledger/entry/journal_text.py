@@ -48,8 +48,10 @@ def block_bounds(text: str) -> list[tuple[int, int]]:
     while i < len(lines):
         if _DATE_RE.match(lines[i]):
             j = i + 1
-            while j < len(lines) and lines[j][:1] in (" ", "\t") \
-                    and lines[j].strip():
+            while j < len(lines) and lines[j].strip() and (
+                    lines[j][:1] in (" ", "\t")
+                    or lines[j].startswith("# NOTE:")
+                    or lines[j] == "# NOTE"):
                 j += 1
             bounds.append((i, j))
             i = j

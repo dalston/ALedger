@@ -92,6 +92,7 @@ def build_dashboard_data(organization: str) -> dict:
     transactions = [{
         "index": i + 1, "date": str(t.date),
         "description": t.description, "tags": comment_tags(t.comment),
+        "note": getattr(t, "note", "") or "",
         "postings": [{"account": p.account,
                       "amount": str(p.money.amount) if p.money else None,
                       "commodity": p.money.commodity if p.money else None}

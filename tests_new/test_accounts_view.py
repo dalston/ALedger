@@ -1,8 +1,8 @@
-"""test_accounts_view — Accounts rapid-assign view (5),
+"""test_accounts_view — Assign rapid-assign view (5),
 Agent chat UI, shared AI-suggest sparkle.
 
 String/DOM contracts on shipped files + server render of
-web.assign_view with synthetic data. Route /accounts,
+web.assign_view with synthetic data. Route /assign (/accounts redirects),
 view-registry and static-whitelist wiring are the
 coordinator's; these tests pin what that wiring must
 serve (assign.js/css, agent-chat.js, ai-suggest.js).
@@ -48,39 +48,39 @@ def _data(**over):
 
 # ---- 1. Nav + shortcut contract ---------------------------
 
-def test_nav_order_accounts_after_transactions():
+def test_nav_order_assign_after_transactions():
     keys = [k for k, _label, _path in NAV]
     assert keys == ["dashboards", "budget", "burndown",
-                    "transactions", "accounts", "calendar",
+                    "transactions", "assign", "calendar",
                     "workflows", "rules", "import", "files"]
-    assert ("accounts", "Accounts", "/accounts") in NAV
-    assert NAV_GLYPHS["accounts"] == "\uf14a"
+    assert ("assign", "Assign", "/assign") in NAV
+    assert NAV_GLYPHS["assign"] == "\uf14a"
 
 
 def test_viewer_exclusion_by_key_not_slice():
     src = _read(WEB / "nav.py")
     assert "NAV[:-1]" not in src
-    viewer = nav_html("accounts", "", can_write=False)
+    viewer = nav_html("assign", "", can_write=False)
     assert 'data-view="files"' not in viewer
-    assert 'data-view="accounts"' in viewer
+    assert 'data-view="assign"' in viewer
     writer = nav_html("files", "", can_write=True)
     assert 'data-view="files"' in writer
 
 
 def test_digit_shortcuts_1_to_9_then_0_files():
     js = _read(STATIC / "interact.js")
-    assert '"/accounts", "/calendar", "/workflows", "/rules",' in js
+    assert '"/assign", "/calendar", "/workflows", "/rules",' in js
     assert '"/import", "/files"]' in js
     assert 'ev.key >= "0" && ev.key <= "9"' in js
     assert 'ev.key === "0" ? 9' in js
     # Rules=8, Import=9 fall out of VIEWS order (index+1).
     views = ["/", "/budget", "/burndown", "/transactions",
-             "/accounts", "/calendar", "/workflows", "/rules",
+             "/assign", "/calendar", "/workflows", "/rules",
              "/import", "/files"]
     assert views[7] == "/rules" and views[8] == "/import"
     shell = _read(WEB / "shell.py")
     assert "<kbd>0</kbd> Files" in shell
-    assert "Accounts / Calendar / Workflows / Rules" in HELP_HTML
+    assert "Assign / Calendar / Workflows / Rules" in HELP_HTML
     assert "<kbd>0</kbd> Files (owner/editor only)" in HELP_HTML
 
 
@@ -112,9 +112,9 @@ def test_assign_view_card_progress_filters_quicktag():
 
 def test_assign_view_shortcuts_help_and_thumbbar():
     html = render_assign_content(_data(), can_write=True)
-    for needle in ("<kbd>j</kbd>/<kbd>k</kbd>", "<kbd>Enter</kbd> accept",
+    for needle in ("<kbd>j</kbd>/<kbd>k</kbd>", "<kbd>Enter</kbd> assign selected/current",
                    "<kbd>E</kbd> edit account", "<kbd>T</kbd> quick-tag",
-                   "<kbd>I</kbd> AI", "<kbd>s</kbd> skip",
+                   "<kbd>⇧I</kbd> Ask AI", "<kbd>s</kbd> skip",
                    "<kbd>u</kbd> undo", "<kbd>B</kbd> bulk",
                    "<kbd>Space</kbd>/<kbd>v</kbd>",
                    'id="assign-thumb-accept"',
@@ -230,15 +230,16 @@ def test_rapid_assign_item_shape_accepted():
     assert 'data-quick-tag="work"' in html
 
 
-def test_accounts_route_wiring():
-    """Coordinator wiring: /accounts page, view registry,
+def test_assign_route_wiring():
+    """Coordinator wiring: /assign page, view registry,
     static whitelist, assign APIs in handlers."""
     from aledger.web.parity_routes import PAGE_PATHS
     from aledger.web.static_routes import STATIC_FILES
     from aledger.web.views import VIEWS, _RENDERERS, _TITLES
-    assert PAGE_PATHS["/accounts"] == "accounts"
-    assert VIEWS.index("accounts") == VIEWS.index("transactions") + 1
-    assert "accounts" in _RENDERERS and _TITLES["accounts"] == "Accounts"
+    assert PAGE_PATHS["/assign"] == "assign"
+    assert "/accounts" not in PAGE_PATHS
+    assert VIEWS.index("assign") == VIEWS.index("transactions") + 1
+    assert "assign" in _RENDERERS and _TITLES["assign"] == "Assign"
     for name in ("assign.js", "assign.css", "agent-chat.js",
                  "ai-suggest.js"):
         assert f"/static/{name}" in STATIC_FILES

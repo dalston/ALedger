@@ -68,6 +68,7 @@ class Transaction:
     postings: list[Posting] = field(default_factory=list)
     comment: str = ""
     status: str = ""  # '', '*', '!'
+    note: str = ""  # # NOTE: lines after header, prefix stripped
 
     def total_by_commodity(self) -> dict[str, Decimal]:
         totals: dict[str, Decimal] = {}
@@ -101,6 +102,20 @@ def parse_journal(text: str) -> list[Transaction]:
         line = raw.rstrip()
         if not line.strip() or line.lstrip().startswith(";"):
             continue
+        if line.startswith("# NOTE:") or line == "# NOTE":
+            # Personal note belonging to the open transaction
+            # (canonical placement: after header, before
+            # postings; after postings also accepted).
+            if current is not None:
+                text_note = line[7:].lstrip() if len(line) > 7 else ""
+                current.note = (current.note + "\n" + text_note
+                                if current.note or text_note
+                                else "")
+                if current.note.startswith("\n"):
+                    current.note = current.note[1:]
+            continue
+        if line.startswith("#"):
+            continue  # plain comment line
         if line.startswith("~") or line.startswith("P ") or \
                 _INCLUDE_RE.match(line) or line.startswith("D ") or \
                 line.startswith("Y ") or line.startswith("alias ") or \
@@ -203,6 +218,9 @@ def render_transaction(txn: Transaction) -> str:
     if txn.comment:
         head += f"  ; {txn.comment}"
     lines = [head]
+    for note_line in (txn.note or "").splitlines():
+        lines.append("# NOTE: " + note_line if note_line
+                     else "# NOTE:")
     for p in txn.postings:
         if p.money is None:
             amt = ""

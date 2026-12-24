@@ -27,7 +27,8 @@ from .history import history_state, redo_last, undo_last  # noqa: F401
 __all__ = ["add_transaction", "list_entries", "edit_transaction",
            "delete_transaction", "undo_last", "redo_last",
            "history_state", "tag_transaction",
-           "untag_transaction", "entry_dict", "DEFAULT_FROM_ACCOUNT"]
+           "untag_transaction", "set_note", "entry_dict",
+           "DEFAULT_FROM_ACCOUNT"]
 
 DEFAULT_FROM_ACCOUNT = "assets:bank:checking"
 
@@ -174,7 +175,8 @@ def edit_transaction(organization: str, index: int, *,
         # carry indented comments — rewrite only the posting lines,
         # in order, keeping each line's inline '; comment'.
         posting_lines = [i for i in range(1, len(block))
-                         if not block[i].lstrip().startswith(";")]
+                         if not block[i].lstrip().startswith(";")
+                         and not block[i].startswith("# NOTE:")]
         if len(posting_lines) != 2:
             raise AledgerError("internal",
                                "posting lines not found in block")
@@ -224,3 +226,30 @@ def tag_transaction(organization: str, index: int, tag: str) -> dict:
 
 def untag_transaction(organization: str, index: int, tag: str) -> dict:
     return _tag_op(organization, index, tag, add=False)
+
+
+def set_note(organization: str, index: int, note) -> dict:
+    """Set/clear personal note: consecutive '# NOTE: line'
+    lines immediately after the header, before postings.
+    '' clears. Multiline preserved; trailing blank lines
+    trimmed. One replace_at undo record (undo/redo cover it);
+    note text never appears in errors/logs."""
+    if not isinstance(note, str):
+        raise AledgerError("bad-input", "note must be a string")
+    if "\x00" in note or len(note) > 10000:
+        raise AledgerError("bad-input",
+                           "note is too long (max 10000 chars)")
+    clean = "\n".join(
+        line.rstrip() for line in
+        note.replace("\r\n", "\n").replace("\r", "\n")
+        .split("\n")).strip("\n")
+    _, text, txns, bounds = _load(organization, write=True)
+    _check_index(index, len(txns))
+    lines = text.splitlines()
+    start, end = bounds[index - 1]
+    block = [ln for ln in lines[start:end]
+             if not (ln.startswith("# NOTE:") or ln == "# NOTE")]
+    note_lines = [("# NOTE: " + ln if ln else "# NOTE:")
+                  for ln in clean.split("\n")] if clean else []
+    block = block[:1] + note_lines + block[1:]
+    return _replace_block(organization, index, block, "note")

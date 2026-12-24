@@ -29,7 +29,7 @@ Regex guards: <=200 chars, no backreferences/lookaround (ERE),
   searched text capped per field. Invalid regex raises
   SearchError; callers keep last valid results / show notice,
   never match-all.
-Fields: description, account names, comments, tags, ISO date,
+Fields: description, account names, comments, notes, tags,
   amount text, status.
 Depends on: journal types only (duck-typed). Depended on by:
   services.filtering, web, tui, cli.
@@ -250,7 +250,8 @@ def text_matches(query: Query, fields, amounts=None) -> bool:
 
 def txn_search_fields(txn) -> list[str]:
     fields = [txn.description, txn.date.isoformat(),
-              getattr(txn, "comment", ""), getattr(txn, "status", "")]
+              getattr(txn, "comment", ""), getattr(txn, "note", ""),
+              getattr(txn, "status", "")]
     for p in txn.postings:
         fields.append(p.account)
         fields.append(getattr(p, "comment", ""))

@@ -67,6 +67,7 @@ def entry_dict(index: int, txn) -> dict:
             "description": txn.description,
             "status": txn.status, "comment": txn.comment,
             "tags": comment_tags(txn.comment),
+            "note": getattr(txn, "note", "") or "",
             # Destination/from view (services.txn_flow sign rule);
             # note edit's account/from_account are the counter/other
             # posting pair, which is the reverse for income/refunds.

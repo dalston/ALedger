@@ -17,7 +17,7 @@ without an accessible name. Phone dropdown shows glyph+text.
 Glyph choices (Font Awesome codepoints in Nerd Fonts):
   Dashboards f0e4 tachometer · Budget f0d6 money ·
   Burn-down f201 line-chart · Transactions f0ec exchange ·
-  Accounts f14a check-square (rapid assign) ·
+  Assign f14a check-square (rapid assign) ·
   Calendar f073 calendar · Workflows f0e8 sitemap ·
   Rules f0ae tasks · Import f019 download ·
   Files f07c folder-open. Shortcuts 1-9 in NAV order,
@@ -33,7 +33,7 @@ NAV = (("dashboards", "Dashboards", "/"),
        ("budget", "Budget", "/budget"),
        ("burndown", "Burn-down", "/burndown"),
        ("transactions", "Transactions", "/transactions"),
-       ("accounts", "Accounts", "/accounts"),
+       ("assign", "Assign", "/assign"),
        ("calendar", "Calendar", "/calendar"),
        ("workflows", "Workflows", "/workflows"),
        ("rules", "Rules", "/rules"),
@@ -43,7 +43,7 @@ NAV = (("dashboards", "Dashboards", "/"),
 NAV_GLYPHS = {
     "dashboards": "\uf0e4", "budget": "\uf0d6",
     "burndown": "\uf201", "transactions": "\uf0ec",
-    "accounts": "\uf14a",
+    "assign": "\uf14a",
     "calendar": "\uf073", "workflows": "\uf0e8",
     "rules": "\uf0ae", "import": "\uf019", "files": "\uf07c",
 }

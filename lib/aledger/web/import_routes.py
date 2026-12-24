@@ -258,7 +258,7 @@ def handle_import(handler, parsed, org_from) -> bool:
     if not handler._check_token():
         return True
     if parsed.path not in IMPORT_PATHS:
-        handler._json(501, {"error": "not implemented"})
+        handler._json(404, {"error": "not found"})
         return True
     if parsed.path == "/api/import/files":
         if getattr(handler, "command", "GET") != "GET":

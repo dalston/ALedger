@@ -1,7 +1,7 @@
 """services.rapid_assign — rapid-assign queue + quick tags.
 
 Purpose: shared back-end for fast categorization screens (web
-Accounts rapid-assign, classify TUI quick-tag/bulk-assign):
+Assign rapid-assign, classify TUI quick-tag/bulk-assign):
 build the queue, count quick tags, apply one assignment, apply
 a tag to many. Deterministic suggestions only (rules -> learned
 -> keyword via categorize.Categoriser); no AI here.
@@ -100,7 +100,8 @@ def _item(index: int, txn, categoriser) -> dict:
             "to_account": flow["destination"],
             "suggestion": account, "source": source,
             "confidence": confidence,
-            "tags": comment_tags(txn.comment)}
+            "tags": comment_tags(txn.comment),
+            "note": getattr(txn, "note", "") or ""}
 
 
 def build_queue(txns, rules=None, learned=None,

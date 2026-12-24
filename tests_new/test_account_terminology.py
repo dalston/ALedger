@@ -123,7 +123,7 @@ def test_api_legacy_aliases_documented_in_code():
     # account/accounts are primary; category/categories aliases.
     pipeline = (LIB / "csv_import" / "pipeline.py").read_text()
     assert '"account": account, "category": account' in pipeline
-    assert '"accounts": account_candidates' in pipeline
+    assert '"accounts": candidates, "categories": candidates' in pipeline
     store = (LIB / "rules" / "store.py").read_text()
     assert '"accounts": sorted(account_set)' in store
     assert '"categories": sorted(account_set)' in store

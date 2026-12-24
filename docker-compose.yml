@@ -4,7 +4,15 @@
 #   docker compose up --build   # web on http://127.0.0.1:8080
 #   docker compose down
 # Ollama: the web service reaches host Ollama at
-#   http://host.docker.internal:11434 (Linux: needs extra_hosts below).
+#   http://host.docker.internal:11434 (Linux: needs extra_hosts
+#   below) when Ollama binds wider than loopback. The usual
+#   loopback-only Ollama (127.0.0.1:11434) is handled by
+#   bin/refresh.sh: it auto-starts a bridge-only proxy
+#   (bin/aledger-ollama-proxy, bridge gateway IP:11435 ->
+#   127.0.0.1:11434, never 0.0.0.0/LAN) and exports
+#   ALEDGER_OLLAMA_HOST=http://host.docker.internal:11435, which
+#   overrides the :11434 default below. Prefer bin/refresh.sh -d
+#   over a bare `docker compose up` so detection/proxy/probe run.
 #   Or uncomment the ollama service and set
 #   ALEDGER_OLLAMA_HOST=http://ollama:11434
 services:

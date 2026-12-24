@@ -69,7 +69,8 @@ def test_monthly_months_and_weeks_yoy():
                                        "compare-weeks"]
     months = secs[0]["buckets"]
     assert len(months) == 12
-    assert months[-1]["label"] == "2026-06"
+    assert months[-1]["label"] == "June"
+    assert months[-1]["numeric_label"] == "2026-06"
     assert months[-1]["current"] and months[-1]["partial"]
     assert months[-1]["totals"]["USD"]["income"] == Decimal("1200")
     # yoy vs 2025-06 income $1000
@@ -84,28 +85,32 @@ def test_quarterly_quarters_and_year_months_subtotals():
     secs = comparisons(txns(), "quarter", date(2026, 6, 10),
                        today=date(2026, 6, 10))
     assert [s["id"] for s in secs] == ["compare-quarters",
-                                       "compare-year-months"]
+                                       "compare-months"]
     assert len(secs[0]["buckets"]) == 8
-    assert secs[0]["buckets"][-1]["label"] == "2026 Q2"
+    assert secs[0]["buckets"][-1]["label"] == "Q2"
+    assert secs[0]["buckets"][-1]["numeric_label"] == "2026-Q2"
     months = secs[1]["buckets"]
     assert len(months) == 16  # 12 months + 4 subtotals
     subs = [b for b in months if b.get("subtotal")]
     assert [b["label"] for b in subs] == [
-        "2026 Q1 total", "2026 Q2 total", "2026 Q3 total",
-        "2026 Q4 total"]
+        "Q1 total", "Q2 total", "Q3 total", "Q4 total"]
 
 
 def test_yearly_years_quarters_months():
     secs = comparisons(txns(), "year", date(2026, 6, 10),
                        today=date(2026, 6, 10))
     assert [s["id"] for s in secs] == [
-        "compare-years", "compare-year-quarters",
-        "compare-year-months"]
+        "compare-years", "compare-quarters",
+        "compare-months"]
     assert [b["label"] for b in secs[0]["buckets"]] == [
         "2022", "2023", "2024", "2025", "2026"]
     assert len(secs[1]["buckets"]) == 4
     assert len(secs[2]["buckets"]) == 12
-    assert comparisons(txns(), "all", date(2026, 6, 10)) == []
+    # All: data spans 2025-06..2026-06, so every unit shows.
+    all_secs = comparisons(txns(), "all", date(2026, 6, 10),
+                           today=date(2026, 6, 10))
+    assert [s["title"] for s in all_secs] == [
+        "Years", "Quarters", "Months", "Weeks"]
 
 
 def test_dashboard_render_per_preset(tmp_path, monkeypatch):
@@ -116,11 +121,10 @@ def test_dashboard_render_per_preset(tmp_path, monkeypatch):
     from aledger.web.views import render_view
     create_organization(None, "organization-1", name="One")
     journal_file("organization-1").write_text(JOURNAL)
-    for period, title in (("week", "Days compared"),
-                          ("month", "Months compared"),
-                          ("month", "Weeks compared"),
-                          ("quarter", "Quarters compared"),
-                          ("year", "Years compared")):
+    for period, title in (("week", "Days"), ("month", "Months"),
+                          ("month", "Weeks"),
+                          ("quarter", "Quarters"),
+                          ("year", "Years"), ("all", "Years")):
         data = build_page_data(
             "organization-1", {"period": period})
         html = render_view(data, "dashboards", can_write=True)
@@ -174,8 +178,11 @@ def test_ollama_health_verdicts():
         _cfg(), client=_Fake(exc=OllamaUnreachable("refused")))
     assert down["code"] == "ollama-unreachable"
     assert "host.docker.internal:11434" in down["message"]
-    assert "OLLAMA_HOST=0.0.0.0:11434" in down["hint"]
-    assert "ss -ltnp" in down["hint"]
+    # Web hint is one line/one command; full detail is doctor's.
+    assert "bin/refresh.sh -d" in down["hint"]
+    assert "0.0.0.0" not in down["hint"]
+    assert "ss -ltnp" in down["detail"]
+    assert "OLLAMA_HOST=0.0.0.0:11434" in down["detail"]
     cfg = _cfg(); cfg["ollama"]["enabled"] = False
     assert ollama_health(cfg)["code"] == "ollama-disabled"
 
@@ -189,23 +196,35 @@ def test_compose_ollama_contract():
 
 def _run_refresh(tmp_path, ss_body, docker_body, env_extra=None):
     stub = tmp_path / "bin"; stub.mkdir(exist_ok=True)
+    ip_body = ("#!/usr/bin/env bash\n"
+               "echo '2: docker0    inet 127.0.0.1/8 brd "
+               "127.255.255.255 scope global docker0'\n")
     for name, body in (("docker", docker_body),
                        ("ss", ss_body),
+                       ("ip", ip_body),
                        ("curl", "#!/usr/bin/env bash\nexit 0\n")):
         f = stub / name; f.write_text(body)
         f.chmod(f.stat().st_mode | stat.S_IEXEC)
     env = dict(os.environ, PATH=f"{stub}:{os.environ['PATH']}",
                HOME=str(tmp_path),
-               ALEDGER_DATA=str(tmp_path / "data"))
+               ALEDGER_DATA=str(tmp_path / "data"),
+               ALEDGER_OLLAMA_PROXY_DIR=str(tmp_path / "cache"))
     for k in ("ALEDGER_OLLAMA_HOST", "OLLAMA_HOST",
-              "ALEDGER_INSTALL_EXTRAS"):
+              "ALEDGER_INSTALL_EXTRAS", "COMPOSE_FILE"):
         env.pop(k, None)
     env.update(env_extra or {})
-    return subprocess.run(
+    proc = subprocess.run(
         ["bash", "bin/refresh.sh", "--fast", "--no-ssh",
          "--no-pull", "-d", "--no-extras"],
         capture_output=True, text=True, env=env, cwd=REPO,
         timeout=120)
+    pidfile = tmp_path / "cache" / "ollama-proxy.pid"
+    if pidfile.exists():  # never leak the bridge proxy
+        try:
+            os.kill(int(pidfile.read_text().strip()), 15)
+        except (ValueError, ProcessLookupError, PermissionError):
+            pass
+    return proc
 
 
 DOCKER_OK = """#!/usr/bin/env bash
@@ -225,10 +244,13 @@ def test_refresh_detect_loopback_bind_and_probe(tmp_path):
     out = proc.stdout + proc.stderr
     assert proc.returncode == 0, out
     assert "port 11434" in out
-    assert "host.docker.internal:11434" in out
-    assert "binds host loopback only" in out
-    assert "OLLAMA_HOST=0.0.0.0:11434" in out
-    assert "AI verdict: Ollama reachable from container" in out
+    # Loopback Ollama: bridge proxy auto-started, endpoint :11435.
+    assert "loopback-only" in out
+    assert "ollama proxy: started pid" in out
+    assert "host.docker.internal:11435" in out
+    assert "OLLAMA_HOST=0.0.0.0" not in out
+    assert ("AI verdict: Ollama reachable from container "
+            "via bridge proxy") in out
 
 
 def test_refresh_detect_env_port(tmp_path):
@@ -252,4 +274,4 @@ def test_refresh_probe_unreachable_verdict(tmp_path):
     out = proc.stdout + proc.stderr
     assert proc.returncode == 0, out  # AI optional, app runs
     assert "AI verdict: Ollama UNREACHABLE" in out
-    assert "cause: Ollama binds host loopback only" in out
+    assert "next: bin/refresh.sh --diagnose" in out

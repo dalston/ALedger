@@ -75,9 +75,10 @@ applied by index in every theme.</p>
 <button type="button" id="ollama-test">Test connection</button>
 <p id="ollama-test-result" role="status" aria-live="polite"></p>
 <p>Container reaches host Ollama at
-host.docker.internal; if Ollama binds host loopback only,
-restart it with <code>OLLAMA_HOST=0.0.0.0:11434 ollama
-serve</code> (firewall the port — LAN exposure).</p>
+host.docker.internal. If Ollama binds host loopback only,
+<code>bin/refresh.sh -d</code> on the host auto-starts a
+bridge-only proxy (:11435, never LAN-exposed); detail:
+<code>bin/refresh.sh --diagnose</code>.</p>
 <p class="not-migrated">Not yet migrated: saving AI endpoint /
 model / date-format settings from the web (edit
 $ALEDGER_DATA/config/aledger.yaml).</p>

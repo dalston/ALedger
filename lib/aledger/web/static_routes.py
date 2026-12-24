@@ -67,6 +67,11 @@ STATIC_FILES = {
                            "text/css; charset=utf-8"),
     "/static/import.js": ("import.js",
                           "text/javascript; charset=utf-8"),
+    "/static/import-conflicts.js": (
+        "import-conflicts.js", "text/javascript; charset=utf-8"),
+    "/static/import-conflict-render.js": (
+        "import-conflict-render.js",
+        "text/javascript; charset=utf-8"),
     "/static/login.js": ("login.js",
                          "text/javascript; charset=utf-8"),
     "/static/chart-links.js": (

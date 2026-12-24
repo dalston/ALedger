@@ -118,12 +118,9 @@ def test_dashboard_account_payee_monthly_balance_links():
     # Accumulation range attrs carry the computed current range.
     assert 'data-begin="2026-01-01"' in html
     assert "bar-row chart-link" in html
-    # Monthly bars: own month; legend: current range.
-    monthly = [h for h in chart if _qs(h).get("begin") ==
-               ["2026-02-01"]]
-    assert {tuple(_qs(h)["account"]) for h in monthly} == {
-        ("income",), ("expenses",)}
-    assert all(_qs(h)["end"] == ["2026-02-28"] for h in monthly)
+    # Monthly Spending widget removed (Months section replaces it;
+    # grouped month-year hrefs covered in dashboard-compare tests).
+    assert "Monthly Spending" not in html
     assert 'tabindex="0"' in html  # SVG links focusable
     # Payee: search drill-down, not an account/chart link.
     payee = _hrefs(html, "drill-link")

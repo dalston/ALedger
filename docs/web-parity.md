@@ -49,7 +49,7 @@ clearly marked “Not yet migrated”, never silently omitted).
 | Original feature | Status | New location / notes |
 |---|---|---|
 | Dashboards: Overview page, widget grid | ✅ | `/` |
-| Widgets: Bank Account Balances, Summary, Latest Month, Monthly Spending, Top Accounts, Top Payees | ✅ | Same default set/order |
+| Widgets: Bank Account Balances, Summary, Period Totals, Top Accounts, Top Payees + Years/Quarters/Months/Weeks/Days comparisons | ✅ | Summary = selected-range summary (below); comparisons Chart-default |
 | Multiple dashboard pages, add/delete/rename page | ⬜ | Disabled `+ Dashboard` tab, marked |
 | Widget add/remove/move/configure, chart-type switch, group mode | ⬜ | Marked in Dashboards tab bar |
 | Widget expand/fullscreen, prev/next, export CSV/PNG | 🟡 | Expand (wide) ✅; fullscreen/export ⬜ |
@@ -141,7 +141,7 @@ data in `web/parity_data.py`, picker in `static/accounts.js` +
 | Aspect | Behaviour |
 |---|---|
 | URL state | Repeatable `?account=A&account=B`; reload, share, and new tab preserve it. Each entry is an account prefix (descendants included). No `account=` = All Transactions = no filter. Unknown accounts match nothing and show a clear empty state, never silently "all". Capped at 50 entries. |
-| Transaction set | A transaction is in when any posting matches any selected prefix (union, counted once), intersected with period and search. Summary/top/monthly/recent/statistics, calendar totals, burn-down spend, and transaction lists all derive from that set, so totals agree with the rows. Recent/detail lists are account+search filtered but not period-bound ("recent" = latest matching). |
+| Transaction set | A transaction is in when any posting matches any selected prefix (union, counted once), intersected with period and search. Summary/top/recent/statistics, calendar totals, burn-down spend, and transaction lists all derive from that set, so totals agree with the rows. Recent/detail lists are account+search filtered but not period-bound ("recent" = latest matching). |
 | Budget | Lines overlapping the selection are shown; actuals sum postings matching both line and selection (search narrows by transaction). |
 | Burn-down | Spend from the filtered set; pace is the budgeted total of the same lines the Budget view shows. |
 | Balances | State, not flow: selection narrows which asset/liability balances show, each its true all-time balance. Checking/savings cards blank when outside the selection. |
@@ -198,8 +198,9 @@ Search, sort, page, and any previous account selection are
 dropped — the link focuses account + range, so a stale search
 cannot silently narrow or empty the drill-down. Budget and
 burn-down links use their budget month as explicit begin/end;
-monthly-chart bars use their own month, the legend the current
-range. Real `<a href>` everywhere: middle-click opens a new
+comparison bucket/bar/value links use their bucket's exact
+begin/end (period=month carrier when the page range is All,
+so the right-panel scope keeps the bucket range). Real `<a href>` everywhere: middle-click opens a new
 tab natively, Enter activates, no underline except
 hover/focus, background/shadow affordance only (no layout
 shift). Covered: dashboard Top Accounts, Bank Account
@@ -210,8 +211,8 @@ default account. Top Payees are not accounts: their bars
 drill down by `search=<payee>` + range instead, with native
 modifier-click behaviour.
 
-Chart elements (Top Accounts/Payees bars, monthly
-income/expense bars + legend, budget progress bars,
+Chart elements (Top Accounts/Payees bars, comparison
+bucket bars/values, budget progress bars,
 Transactions chart bars/slices/legend) route to the
 **right panel**, never navigating the centre
 (`static/right-panel.js` shared `window.openRightPanel(tab,
@@ -243,6 +244,17 @@ widget/element + transaction count.
 Accounts picker behaviour is unchanged (plain click
 select-only, Shift+click toggle, middle-click new tab) — its
 rows are not chart links.
+
+## Dashboard Summary + comparisons (2026-12-24)
+
+| Item | Behaviour |
+|---|---|
+| Summary widget | Selected range (all/year/quarter/month/week/day/custom): range label, income/expenses/net per commodity (never summed across), transaction + uncategorized counts. Delta vs previous comparable: previous calendar day/ISO week/month/quarter/year for presets, equal-length immediately-preceding range for a custom finite range, none for All or an open-ended custom range. Widget background click scopes to every transaction counted in the range |
+| Sections | Years / Quarters / Months / Weeks / Days (never "... compared"). Chart is the default view; Table is secondary, remembered per section in localStorage (`aledger-compare-view:<section-id>`) |
+| Labels | Months = month name, Weeks/Days = weekday name (Weeks = Monday week-start), year subtle in parentheses centred below (`November` / `(2026)`, `Monday` / `(2026)`); hover carries the numerical identity + exact range (`2026-11`, `2026-W47 · 2026-11-16 – 2026-11-22`); table shows numerical + name (`2026-11 · November (2026)`) |
+| Presets | Week = 7 days + week total; Month = trailing 12 months + ISO weeks overlapping the month; Quarter = trailing 8 quarters + months of the year with quarter subtotals; Year = trailing 5 years + quarters + months; Day = Summary only |
+| All / custom | Every calendar unit spanned at least twice is shown (Years, Quarters, Months, Weeks; full-unit totals, custom units overlap the selected range). Months chart always grouped by month-of-year: adjacent net bar per successive year, no spacing within a group, gap between groups, colour = year with year legend, hover = name + numerical + income/expenses/net, click = that month-year's transactions. Quarters grouped by quarter-of-year when >4 buckets, Weeks by ISO week-of-year when >52 (axis `Monday` / `(W47)`); grouped table stays chronological |
+| Clicks | Bucket label, bar, value and axis label are real chart links to the right-panel Transactions tab for the exact bucket range, carrying account/search/uncategorized filters; income/expenses bars narrow to that flow root only when every current filter is already an income/expenses filter. Middle-click opens the scoped Transactions page |
 
 ## Future work (after parity — do not build in this pass)
 

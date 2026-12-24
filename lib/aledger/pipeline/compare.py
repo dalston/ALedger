@@ -21,6 +21,8 @@ from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING, Iterable
 
+from ..services.description import normalize_description  # noqa: F401
+
 if TYPE_CHECKING:
     from ..journal import Transaction
 
@@ -29,46 +31,12 @@ __all__ = ["Entry", "normalize_description", "fingerprint", "entry_dict",
            "dedupe_transactions", "dedupe_report", "overlap_report",
            "journal_diff_report", "summary_line", "section_lines"]
 
-# Leading bank-noise phrases stripped for identity (longest first).
-_NOISE_PREFIXES = (
-    "DEBIT CARD PURCHASE", "RECURRING PAYMENT", "ONLINE PAYMENT",
-    "POS PURCHASE", "POS DEBIT", "VISA PURCHASE", "VISA DEBIT",
-    "ACH CREDIT", "ACH DEBIT", "CHECKCARD", "BILL PAY",
-    "PURCHASE", "WITHDRAWAL", "DEPOSIT", "DEBIT", "CREDIT", "ACH",
-)
-
-
 @dataclass(frozen=True)
 class Entry:
     """One comparable transaction: date + signed amount + description."""
     date: date
     description: str
     amount: Decimal
-
-
-def normalize_description(description: str) -> str:
-    """Identity form of a description.
-
-    Uppercase, punctuation to spaces, bank-noise prefixes stripped,
-    store/reference numbers dropped (pure-digit tokens of 3+ chars,
-    mixed alphanumeric tokens with 2+ digits). 'POS DEBIT WALMART
-    SUPERCENTER #4521' and 'Walmart Supercenter' both normalise to
-    'WALMART SUPERCENTER'.
-    """
-    text = re.sub(r"[^A-Z0-9]+", " ", (description or "").upper())
-    text = " ".join(text.split())
-    for prefix in _NOISE_PREFIXES:
-        if text.startswith(prefix + " ") and len(text) > len(prefix) + 1:
-            text = text[len(prefix) + 1:]
-            break
-    kept = []
-    for token in text.split():
-        if token.isdigit() and len(token) >= 3:
-            continue  # store / reference number
-        if len(token) >= 6 and sum(c.isdigit() for c in token) >= 2:
-            continue  # reference code, e.g. AB12CD34
-        kept.append(token)
-    return " ".join(kept) or text
 
 
 def fingerprint(entry: Entry) -> tuple[date, Decimal, str]:

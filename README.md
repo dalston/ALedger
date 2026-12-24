@@ -53,17 +53,32 @@ Settings mode, Alt+,; Appearance -> Transaction Colors: 64-entry algorithmic acc
 
 Pages (nav order as in the original):
 
-- `/` Dashboards — Overview widgets: Bank Account Balances, Summary,
-  Latest Month, Monthly Spending, Top Accounts, Top Payees.
-  Period comparisons by preset (table + chart toggle, bucket
-  click → right-panel Transactions, account/search filters
-  compose, per-commodity): Weekly = 7 days vs same day last
-  week + week vs previous week; Monthly = trailing 12 months
-  (+ same-month-last-year) and ISO weeks overlapping the month;
-  Quarterly = trailing 8 quarters (+ same quarter last year)
-  and 12 months of the year with quarter subtotals; Yearly =
-  trailing 5 years, 4 quarters, 12 months. ISO Mon–Sun weeks,
-  calendar months/quarters/years, partial current bucket marked
+- `/` Dashboards — Overview widgets: Bank Account Balances,
+  Summary (selected range: income/expenses/net per commodity,
+  transaction + uncategorized counts, delta vs the previous
+  comparable range — previous calendar unit for presets,
+  equal-length preceding range for custom, none for All/open),
+  Period Totals, Top Accounts, Top Payees, plus Years /
+  Quarters / Months / Weeks / Days comparison sections
+  (Chart default, Table secondary and remembered per section
+  in localStorage; bucket/bar/value click → right-panel
+  Transactions, account/search/uncategorized filters compose,
+  per-commodity). Months use the month name and Weeks/Days
+  the weekday name, year subtle in parentheses below,
+  numerical identity (2026-11, 2026-W47) on hover and in the
+  table. Weekly = 7 days vs same day last week + week vs
+  previous week; Monthly = trailing 12 months (+ same-month-
+  last-year) and ISO weeks overlapping the month; Quarterly =
+  trailing 8 quarters (+ same quarter last year) and 12
+  months of the year with quarter subtotals; Yearly =
+  trailing 5 years, 4 quarters, 12 months. All Time (and a
+  custom range) shows every unit spanned at least twice —
+  Years, Quarters, Months, Weeks, full-unit totals — with
+  Months grouped by month-of-year (adjacent net bar per year,
+  colour = year, year legend; table chronological), Quarters
+  grouped likewise over 4 buckets, Weeks over 52. ISO Mon–Sun
+  weeks, calendar months/quarters/years, partial current
+  bucket marked
 - `/budget` Budget vs Actual · `/burndown` Burn-down
 - `/transactions` search/account filter, pagination, recategorize
 - `/calendar` grid (weekend columns only when needed; <8-day ranges as side-by-side day columns) · `/workflows` list + run (allowlisted)
@@ -249,20 +264,32 @@ bin/aledger --uninstall
 ```
 
 Ollama from Docker: `bin/refresh.sh` auto-detects the host
-Ollama port (`ALEDGER_OLLAMA_HOST` / `OLLAMA_HOST` env, config
-endpoint, `ss` listening socket, else 11434) and exports
-`ALEDGER_OLLAMA_HOST=http://host.docker.internal:<port>`
-(compose `extra_hosts: host-gateway`). Inside the container
-127.0.0.1 is the container itself. If Ollama binds host
-loopback only, the container cannot reach it — refresh warns
-with the fix: `OLLAMA_HOST=0.0.0.0:11434 ollama serve`
-(systemd override in refresh output; 0.0.0.0 exposes Ollama
-to the LAN, firewall the port or bind the docker bridge IP).
-After `up`, refresh probes Ollama from inside the container
-and prints the AI verdict + models. `bin/aledger doctor` /
-`status`, Settings → General → Test connection, and every AI
-error name the exact endpoint/reason/hint — never a bare
-"AI is not available".
+Ollama port and bind (`ALEDGER_OLLAMA_HOST` / `OLLAMA_HOST`
+env, config endpoint, `ss` listening socket, else 11434).
+Inside the container 127.0.0.1 is the container itself, and
+host Ollama usually binds loopback only — so for a
+loopback-only bind refresh automatically starts a bridge-only
+proxy (`bin/aledger-ollama-proxy`, binds ONLY the docker
+bridge gateway IP :11435, forwards to 127.0.0.1:11434, never
+0.0.0.0/LAN-exposed) and exports
+`ALEDGER_OLLAMA_HOST=http://host.docker.internal:11435`
+(compose `extra_hosts: host-gateway`). No Ollama restart or
+LAN exposure needed. Ollama bound wider (0.0.0.0/bridge) is
+reached directly on its port, no proxy. Proxy pid/state/log
+live in `~/.cache/aledger/ollama-proxy.*`: reused if healthy,
+stopped by `refresh.sh --down`, reported by
+`refresh.sh --diagnose` (which never starts/stops it). If the
+proxy cannot start, refresh prints the fallback:
+`bin/refresh.sh -d --ollama-host-network` (generated compose
+override in `$ALEDGER_DATA`, container shares host network,
+web stays on 127.0.0.1:8080). `OLLAMA_HOST=0.0.0.0:11434
+ollama serve` is a last resort only — it exposes Ollama to
+your LAN. After `up`, refresh probes `/api/tags` from inside
+the container and prints the AI verdict + models.
+`bin/aledger doctor` / `status`, Settings → General → Test
+connection, and every AI error name the exact
+endpoint/reason plus a one-line fix (full detail in
+doctor/`--diagnose`) — never a bare "AI is not available".
 
 ## `$ALEDGER_DATA` layout
 

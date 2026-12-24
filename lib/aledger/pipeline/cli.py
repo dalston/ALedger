@@ -205,37 +205,9 @@ def _cmd_preprocess(args) -> int:
 
 
 def _cmd_ofx(args) -> int:
-    if not Path(args.file).is_file():
-        raise AledgerError("not-found", f"no such file: {args.file}")
-    try:
-        ofx_txns = parse_ofx_file(args.file)
-    except OfxError as exc:
-        raise AledgerError("bad-input", str(exc),
-                           hint="check the OFX/QFX statement") from exc
-    org = _organization(args)
-    path = journal_file(org)
-    rules_path = organization_root(org) / "rules" / "prosperity.rules"
-    rules = parse_rules(rules_path.read_text(encoding="utf-8")) \
-        if rules_path.is_file() else parse_rules("")
-    new_txns, r = ofx_import_plan(
-        ofx_txns, load_journal(path, required=False), rules,
-        args.bank_account, args.account)
-    lines = [f"{r['rows']} rows: {r['to_import']} to import, "
-             f"{r['skipped_duplicates']} duplicates, "
-             f"{r['uncategorised']} uncategorised"]
-    lines += [f"  {p['date']} {p['amount']:>12}  {p['description']}  "
-              f"-> {p['account']}"
-              + ("  (duplicate)" if p["duplicate"] else "")
-              for p in r["preview"]]
-    if not args.write:
-        lines.append("(preview only; use --write --yes to import)")
-        return emit_result(args, r, lines)
-    _require_yes(args)
-    _require_writable_org(args)
-    backup = append_transactions(path, new_txns) if new_txns else None
-    lines.append(_wrote(r, path, backup,
-                        f"imported {len(new_txns)} into"))
-    return emit_result(args, r, lines)
+    from .ofx_cli import cmd_ofx
+    return cmd_ofx(args, _organization(args), _require_yes,
+                   _require_writable_org)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -270,6 +242,14 @@ def _build_parser() -> argparse.ArgumentParser:
         if name == "ofx":
             cmd.add_argument("--account", help="counter-account for all "
                              "rows (default: categorise via rules)")
+            cmd.add_argument(
+                "--on-conflict",
+                choices=("skip", "replace", "add", "ask"),
+                default="ask",
+                help="duplicate conflicts: ask 1-4 per conflict "
+                     "(default on write; headless skips+reports), "
+                     "skip/replace/add apply to all. Exact "
+                     "duplicates always auto-skip.")
     rules = sub.add_parser("rules-diff", help="compare two rules files")
     rules.add_argument("file_a"); rules.add_argument("file_b")
     add_organization_argument(rules)

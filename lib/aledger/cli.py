@@ -160,43 +160,13 @@ def _cmd_import(args) -> int:
     rules_path = organization_root(organization) / "rules" / "prosperity.rules"
     rules = parse_rules(rules_path.read_text(encoding="utf-8")) \
         if rules_path.is_file() else parse_rules("")
-    from .csv_import.cli_flags import mapping_from_args
-    try:
-        result = import_csv(
-            args.file, jpath, rules, write=args.write,
-            learn_rules=learn, mapping=mapping_from_args(args),
-            date_format=getattr(args, "date_format", None),
-            bank_account=getattr(args, "bank_account", None) or "assets:bank:checking")
-    except ValueError as exc:
-        raise AledgerError("bad-csv", redact(str(exc))) from exc
-    except FileNotFoundError as exc:
-        raise AledgerError("no-csv", redact(str(exc))) from exc
-    if getattr(args, "ai_suggest", False) and not args.write:
-        from .csv_import.cli_flags import annotate_preview_ai
-        annotate_preview_ai(organization, result["preview"])
-    for row in result["preview"]:
-        dup = ", duplicate" if row["duplicate"] else ""
-        ai = (f" [AI suggestion: {row['ai_suggestion']}]"
-              if row.get("ai_suggestion") else "")
-        print(f"{row['date']} {row['description'][:40]:40} "
-              f"{row['amount']} -> {row['account']} "
-              f"({row['source']}{dup}){ai}")
-    print(f"{result['rows']} rows: {result['imported']} to import, "
-          f"{result['skipped_duplicates']} duplicates skipped, "
-          f"{result['uncategorised']} uncategorised")
-    if args.write:
-        if result["backup"]:
-            print(f"backup: {result['backup']}")
-        print(f"archived CSV to {result['archived_to']}")
-    else:
-        print("(preview only — nothing written; use --write to import)")
-    if learn and result.get("learned_rules") \
-            and "if " in result["learned_rules"]:
-        out = organization_root(organization) / "rules" / "learned.rules"
-        atomic_write(out, result["learned_rules"])
-        print(f"learned rules written to {out} "
-              f"(edit it by hand — it is plain text)")
-    return 0
+    chooser = None
+    if getattr(args, "conflict_ui", "text") == "tui" and args.write:
+        from .tui.import_conflicts import choose_conflicts_tui
+        chooser = choose_conflicts_tui
+    from .csv_import.cli_flags import run_import
+    return run_import(args, organization, jpath, rules, learn,
+                      chooser=chooser)
 
 
 def _cmd_categorize(args) -> int:

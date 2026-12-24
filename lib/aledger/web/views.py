@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from urllib.parse import urlencode
 
-from .charts import progress_bar, svg_monthly_bars, top_bars as _bars
+from .charts import progress_bar, top_bars as _bars
 from .links import account_link, account_links_row, month_range
 from .shell import esc, page_qs, render_page
 from .import_page import render_import_content
@@ -21,6 +21,7 @@ from .views_extra import calendar_view, transactions_view, workflows_view
 from .assign_view import render_assign_content
 from .widget_scope import widget_html as _widget, widget_scopes
 from .dashboard_compare import compare_widgets
+from .dashboard_summary import summary_body
 
 __all__ = ["render_view", "VIEWS"]
 VIEWS = ("dashboards", "budget", "burndown", "transactions", "accounts", "calendar", "workflows", "rules", "import")
@@ -158,14 +159,6 @@ def _txn_table(data, txns, can_write, empty_html=None):
 
 def _dashboards(data, can_write):
     s = data["summary"]
-    cards = "".join(
-        f'<div class="card"><div class="label">{label}</div>'
-        f'<div class="amount">{esc(s.get(key) or "—")}</div></div>'
-        for key, label in (("checking", "Checking"),
-                           ("savings", "Savings"),
-                           ("income_month", "Income"),
-                           ("expenses_month", "Expenses"),
-                           ("net_month", "Net")))
     balances = "".join(
         f'<div class="bar-row"><span>{account_link(data, acct)}</span>'
         f'<span class="num">'
@@ -180,7 +173,8 @@ def _dashboards(data, can_write):
                 balances or '<div class="empty">No balances '
                 'for the selected accounts</div>',
                 scope=scopes["balances"])
-        + _widget("Summary", f'<div class="cards">{cards}</div>', True, scopes["summary"])
+        + _widget("Summary", summary_body(data), True,
+                  scopes["summary"])
         + _widget("Period Totals",
                   f'<p>Income <span class="amount-pos">'
                   f'{esc(s["income_month"])}</span> · Expenses '
@@ -188,11 +182,6 @@ def _dashboards(data, can_write):
                   f'{esc(s["expenses_month"])}</span> · Net '
                   f'{esc(s["net_month"])}</p>',
                   scope=scopes["period-totals"])
-        + _widget("Monthly Spending",
-                  svg_monthly_bars(data["monthly"], data) or
-                  '<div class="empty">No monthly data for the '
-                  'current filters</div>', True,
-                  scopes["monthly-spending"])
         + _widget("Top Accounts", _bars(
             data, data["top_accounts"],
             "No expenses match the current filters"

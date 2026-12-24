@@ -153,6 +153,8 @@ only with this ticked will ALedger save merchant rules)</span></label>
 <div class="import-actions">
 <button type="button" class="btn-primary" id="import-confirm-btn"{dis}>
 Confirm import</button>
+<button type="button" id="import-conflicts-btn" hidden{dis}>
+Resolve duplicate conflicts</button>
 <button type="button" id="import-start-over">Start over</button>
 </div></div>
 <div class="import-card" id="import-result" hidden aria-live="polite">
@@ -168,10 +170,45 @@ Confirm import</button>
 bank, add it above, and press <em>Preview import</em> — or press
 <em>Try a sample CSV</em> to see the whole flow safely. You will
 see every row with its suggested account before anything is
-saved; duplicates already in your journal are marked and
-skipped.</p>
+saved; exact duplicates already in your journal are marked
+and skipped, and near-duplicates that differ in any field
+open a chooser — keep existing, replace, modify values, or
+add as new — before anything is written.</p>
 </div>
+<dialog class="import-conflict-dialog" id="import-conflict-dialog"
+ aria-labelledby="import-conflict-title">
+<div class="import-conflict-head">
+<h2 id="import-conflict-title">Duplicate conflicts</h2>
+<p class="import-conflict-progress" id="import-conflict-progress"
+ role="status" aria-live="polite"></p>
+<p class="import-conflict-help">Exact duplicates were skipped
+automatically. These rows nearly match a transaction already
+in your journal but differ — choose for each card. Nothing is
+written until you confirm the import.</p>
+<div class="import-conflict-applyall">
+<button type="button" id="import-conflict-all-existing">
+Use existing for all remaining</button>
+<button type="button" id="import-conflict-all-replace">
+Use new (replace) for all remaining</button>
+</div></div>
+<div class="import-conflict-cards" id="import-conflict-cards"></div>
+<div class="import-conflict-foot">
+<p class="import-conflict-keys">Keys: 1–4 choose · j/k or ↑/↓
+card · h/l or Tab option · gg/G first/last · PgUp/PgDn or
+Ctrl+U/D page · Home/End · Enter apply · Esc cancel</p>
+<p class="import-conflict-summary" id="import-conflict-summary"
+ role="status" aria-live="polite"></p>
+<div class="import-actions">
+<button type="button" id="import-conflict-cancel">
+Cancel — write nothing</button>
+<button type="button" class="btn-primary"
+ id="import-conflict-confirm" disabled>
+Confirm import with these choices</button>
+</div></div>
+</dialog>
 <script type="application/json" id="import-accounts">{cats_json}</script>
+<script src="/static/import-conflict-render.js?v={STATIC_VERSION}"></script>
+<script src="/static/import-conflicts.js?v={STATIC_VERSION}"></script>
 </section>"""
 
 

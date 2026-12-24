@@ -14,11 +14,11 @@ build_page_data filtering as every centre view — no second
 aggregation. Mapping (documented for David):
   balances        all-time, displayed asset/liability
                   accounts (balances ignore date/search)
-  summary         current range, income+expenses flows
-                  (checking/savings cards are balances)
+  summary         selected range, every transaction the
+                  Summary counts (account filter as-is;
+                  unfiltered = all accounts, so transfer-
+                  only rows the count includes stay in)
   period-totals   current range, income+expenses flows
-  monthly-spending shown months (trend window),
-                  income+expenses
   top-accounts    current range, displayed top prefixes
   top-payees      current range, expenses matching the
                   displayed payee descriptions exactly
@@ -35,7 +35,6 @@ import re
 from urllib.parse import urlencode
 
 from .html import esc
-from .links import month_range
 
 __all__ = ["widget_scopes", "widget_html", "scope_href"]
 
@@ -114,14 +113,6 @@ def widget_scopes(data) -> dict:
     balance_accounts = (shown_balances
                         if 0 < len(shown_balances) <= 50
                         else ["assets", "liabilities"])
-    monthly = data.get("monthly") or []
-    if monthly:
-        first = month_range(str(monthly[0].get("label", "")))
-        last = month_range(str(monthly[-1].get("label", "")))
-        m_begin = first[0] if first else ""
-        m_end = last[1] if last else ""
-    else:
-        m_begin = m_end = "__cur__"
     top_accounts = [r.get("account") or r.get("label")
                     for r in data.get("top_accounts") or []]
     top_accounts = [a for a in top_accounts if a] or ["expenses"]
@@ -132,12 +123,9 @@ def widget_scopes(data) -> dict:
     balances["href"] = scope_href(data, balances)
     return {
         "balances": balances,
-        "summary": _scope(data, "summary", "Summary", flows),
+        "summary": _scope(data, "summary", "Summary", filters),
         "period-totals": _scope(
             data, "period-totals", "Period Totals", flows),
-        "monthly-spending": _scope(
-            data, "monthly-spending", "Monthly Spending",
-            flows, begin=m_begin, end=m_end),
         "top-accounts": _scope(
             data, "top-accounts", "Top Accounts", top_accounts),
         "top-payees": _scope(

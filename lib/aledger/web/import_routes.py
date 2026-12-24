@@ -15,6 +15,7 @@ from ..csv_import import (MAX_CSV_BYTES, CsvImportError,
                           sanitize_filename, undo_import)
 from ..org import require_writable
 from ..rules import parse_rules
+from .import_request import conflict_resolutions, overrides as _overrides
 from .import_source import handle_import_files, resolve_source
 from .util import parse_multipart
 
@@ -125,7 +126,7 @@ def _legacy(handler, parsed, org_from) -> None:
     upload.write_bytes(content)
     try:
         result = import_csv(upload, jpath, _rules(organization),
-                            write=True)
+                            write=True, on_conflict="skip")
     except ValueError as exc:
         _fail(handler, 400, redact(str(exc)),
               getattr(exc, "code", None))
@@ -133,6 +134,9 @@ def _legacy(handler, parsed, org_from) -> None:
     handler._json(200, {"organization": organization,
         "household": organization, "imported": result["imported"],
         "skipped_duplicates": result["skipped_duplicates"],
+        "exact_duplicates": result["exact_duplicates"],
+        "conflicts": result["conflict_count"],
+        "kept_existing": result["kept_existing"],
         "uncategorised": result["uncategorised"],
         "archived_to": result["archived_to"],
         "preview": result["preview"]})
@@ -158,40 +162,6 @@ def _content_or_400(handler, data) -> str | None:
               "csv-too-large")
         return None
     return content
-def _overrides(data):
-    """({index: override}, None) or (None, error). Strict types:
-    a string "false" include or a numeric account must 400,
-    never silently import or 500. bool is not an index.
-    "account" is the field; "category" is a legacy alias."""
-    rows = data.get("rows")
-    if rows is not None:
-        if not isinstance(rows, list):
-            return None, "rows must be a list"
-        out = {}
-        for r in rows:
-            if not isinstance(r, dict) \
-                    or not isinstance(r.get("index"), int) \
-                    or isinstance(r.get("index"), bool) \
-                    or r["index"] < 0:
-                return None, "each row needs a non-negative " \
-                    "integer index"
-            for key in ("account", "category"):
-                if key in r and r[key] is not None \
-                        and not isinstance(r[key], str):
-                    return None, "row account must be a string"
-            if "include" in r and not isinstance(r["include"], bool):
-                return None, "row include must be true or false"
-            out[r["index"]] = {k: r[k] for k in
-                               ("account", "category", "include")
-                               if k in r}
-        return out, None
-    cats = data.get("accounts", data.get("categories"))
-    if cats is None:
-        return {}, None
-    if not isinstance(cats, dict) or not all(
-            isinstance(v, str) for v in cats.values()):
-        return None, "accounts must map index to account string"
-    return cats, None
 def _preview_or_confirm(handler, parsed, org_from, confirm):
     data = _json_body(handler)
     if data is None:
@@ -230,6 +200,9 @@ def _preview_or_confirm(handler, parsed, org_from, confirm):
     overrides, error = _overrides(data)
     if error:
         _bad(handler, error, "csv-bad-rows"); return
+    resolutions, on_conflict, error = conflict_resolutions(data)
+    if error:
+        _bad(handler, error, "import-conflict-resolution"); return
     try:
         if confirm:
             result = confirm_import(
@@ -237,6 +210,8 @@ def _preview_or_confirm(handler, parsed, org_from, confirm):
                 org_root=org_root, filename=filename,
                 mapping=mapping, date_format=date_format,
                 overrides=overrides, source_file=source_file,
+                conflict_resolutions=resolutions,
+                on_conflict=on_conflict,
                 learn_rules=data.get("learn_rules") is True)
         else:
             result = preview_import(
@@ -245,7 +220,9 @@ def _preview_or_confirm(handler, parsed, org_from, confirm):
                 date_format=date_format,
                 config_dir=org_root / "config")
     except CsvImportError as exc:
-        _fail(handler, 400, redact(str(exc)), exc.code)
+        status = 409 if exc.code == "import-conflict-unresolved" \
+            else 400
+        _fail(handler, status, redact(str(exc)), exc.code)
         return
     except ValueError as exc:
         _fail(handler, 400, redact(str(exc)))

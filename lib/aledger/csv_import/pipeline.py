@@ -1,31 +1,37 @@
-"""csv_import.pipeline — preview / confirm / undo for imports.
-Preview writes nothing. Confirm re-parses/re-dedupes, backs up,
-validates the new journal text BEFORE appending atomically,
-remembers mapping, archives source to imported/, learns rules
-only with learn_rules=True. Undo removes exactly one confirm.
-"""
+"""csv_import.pipeline — preview / confirm for imports.
+Preview writes nothing and classifies every row exact /
+conflict / clean via services.import_conflicts (exact
+auto-skipped + counted; conflicts carry existing/new/modified
+renderings + diffs for the chooser). Confirm re-parses,
+re-classifies after account overrides, refuses unresolved
+conflicts with coded import-conflict-unresolved (nothing
+written), then applies appends+replacements through
+services.import_apply (backup, validate, atomic, re-parse,
+one undo manifest). Mapping remembered, source archived,
+rules learned only with learn_rules=True. Undo lives in
+csv_import.import_undo (re-exported here)."""
 from __future__ import annotations
 
 import hashlib
 import json
 import re
 import secrets
-import shutil
-from datetime import datetime
-from decimal import Decimal
 from pathlib import Path
 
 from ..categorize import KEYWORD_TABLE, Categoriser
-from ..core.atomic import atomic_write, backup_file
-
-def _backup(journal_path):
-    return backup_file(journal_path, style="stamp-bak")
-from ..journal import (Posting, Transaction, parse_file,
-                       parse_journal, render_transaction)
-from ..rules import DEFAULT_ACCOUNT, Rules, generate_rules_text, \
-    learn_mappings, parse_rules
+from ..core.atomic import atomic_write
+from ..journal import Posting, Transaction, render_transaction
+from ..rules import DEFAULT_ACCOUNT, Rules
+from ..services.import_apply import (load_journal_tree,
+                                     resolve_plan, write_plan)
+from ..services.import_conflicts import (ConflictError,
+                                         ConflictMatcher,
+                                         normalize_resolutions,
+                                         valid_import_account)
 from .generic import (BankRow, CsvImportError, csv_headers,
                       parse_generic, sanitize_filename)
+from .import_undo import undo_import  # noqa: F401  (re-exported)
+from .learn_rules_file import learn_rules_file as _learn
 from .mapping_memory import load_remembered_mapping, remember_mapping
 
 __all__ = ["DEFAULT_BANK_ACCOUNT", "LOW_CONFIDENCE", "preview_import",
@@ -34,16 +40,7 @@ __all__ = ["DEFAULT_BANK_ACCOUNT", "LOW_CONFIDENCE", "preview_import",
 
 DEFAULT_BANK_ACCOUNT = "assets:bank:checking"
 LOW_CONFIDENCE = 0.8
-_ACCOUNT_RE = re.compile(
-    r"^[A-Za-z][A-Za-z0-9_-]*(:[A-Za-z0-9][A-Za-z0-9_-]*)*$")
-_IMPORT_ID_RE = re.compile(r"^imp-[0-9a-f]{16}$")
-
-def valid_account(account) -> bool:
-    return isinstance(account, str) and len(account) <= 120 \
-        and bool(_ACCOUNT_RE.match(account.strip()))
-
-def _journal_txns(journal_path: Path):
-    return parse_file(journal_path) if journal_path.is_file() else []
+valid_account = valid_import_account
 
 def _learned(txns, bank_account: str) -> dict[str, str]:
     seen: dict[str, set[str]] = {}
@@ -71,8 +68,7 @@ def _categorise(cat: Categoriser, row: BankRow):
         raw = row.account.strip()
         if valid_account(raw) and ":" in raw:
             return raw, "csv", 0.8
-        slug = re.sub(r"[^a-z0-9]+", "-",
-                      raw.lower()).strip("-")
+        slug = re.sub(r"[^a-z0-9]+", "-", raw.lower()).strip("-")
         if slug and slug not in ("other", "uncategorized"):
             return f"expenses:{slug}", "csv", 0.8
     return result.account, result.source, result.confidence
@@ -98,27 +94,46 @@ def _parse(text, filename, mapping, date_format, config_dir,
     rows, used, fmt, headers = parse_generic(text, errors=errors)
     return rows, used, fmt, headers, "auto"
 
+def _incoming(row: BankRow, account: str,
+              bank_account: str) -> Transaction:
+    return Transaction(
+        date=row.date, description=row.description,
+        postings=[Posting(bank_account, row.amount),
+                  Posting(account, -row.amount)])
+
+def _classify(rows, accounts, tree, bank_account):
+    matcher = ConflictMatcher(tree.transactions, bank_account)
+    return [matcher.classify(
+        i, _incoming(row, accounts[i], bank_account),
+        check_number=row.check_number)
+        for i, row in enumerate(rows)]
+
 def preview_import(text: str, journal_path, rules: Rules, *,
                    filename: str | None = None, mapping=None,
                    date_format=None, config_dir=None,
                    bank_account: str = DEFAULT_BANK_ACCOUNT) -> dict:
-    """Categorised preview; writes nothing, remembers nothing."""
+    """Categorised preview; writes nothing, remembers nothing.
+    Exact duplicates are marked duplicate/include=False;
+    conflicts stay included pending a 1-4 choice."""
     journal_path = Path(journal_path)
     row_errors: list = []
     rows, used, fmt, headers, source = _parse(
         text, filename, mapping, date_format, config_dir,
         errors=row_errors)
-    txns = _journal_txns(journal_path)
+    tree = load_journal_tree(journal_path)
+    txns = tree.transactions
     cat = Categoriser(rules, _learned(txns, bank_account))
-    seen = {(t.date, t.description, p.money.amount)
-            for t in txns for p in t.postings
-            if p.account == bank_account and p.money is not None}
+    categorised = [_categorise(cat, row) for row in rows]
+    classes = _classify(rows, [c[0] for c in categorised], tree,
+                        bank_account)
     out, duplicates, low, uncategorised = [], 0, 0, 0
-    for index, row in enumerate(rows):
-        account, src, confidence = _categorise(cat, row)
-        key = (row.date, row.description, row.amount.amount)
-        duplicate = key in seen
-        seen.add(key)
+    conflicts = []
+    for index, (row, (account, src, confidence), cls) in enumerate(
+            zip(rows, categorised, classes)):
+        duplicate = cls["kind"] == "exact"
+        conflict = cls["conflict"]
+        if conflict:
+            conflicts.append(conflict)
         duplicates += duplicate
         low += confidence < LOW_CONFIDENCE and not duplicate
         uncategorised += src == "uncategorized" and not duplicate
@@ -132,59 +147,40 @@ def preview_import(text: str, journal_path, rules: Rules, *,
             "account": account, "category": account,
             "source": src, "confidence": confidence,
             "low_confidence": confidence < LOW_CONFIDENCE,
-            "duplicate": duplicate, "include": not duplicate})
-    return {
-        "filename": sanitize_filename(filename), "headers": headers,
-        "mapping": used, "mapping_source": source,
-        "date_format": fmt, "bank_account": bank_account,
-        "rows": out, "accounts": account_candidates(txns, rules),
-        # Legacy alias (pre-Account terminology).
-        "categories": account_candidates(txns, rules),
-        "errors": row_errors,
-        "catch_all": DEFAULT_ACCOUNT, "rules_default": rules.default_account,
-        "counts": {"rows": len(out), "duplicates": duplicates,
-                   "low_confidence": low,
-                   "uncategorised": uncategorised,
-                   "errors": len(row_errors),
-                   "to_import": len(out) - duplicates}}
-
-def _append(journal_path: Path, txns: list[Transaction]) -> str:
-    existing = journal_path.read_text(encoding="utf-8") \
-        if journal_path.is_file() else ""
-    body = "\n\n".join(render_transaction(t) for t in txns)
-    new_text = (existing.rstrip("\n") + "\n\n" + body + "\n") \
-        if existing.strip() else (body + "\n")
-    parse_journal(new_text)  # validate BEFORE write: never poison
-    atomic_write(journal_path, new_text)
-    return new_text
-
-def _learn(org_root: Path, txns, rules: Rules) -> int:
-    """Merge learned rules; caller checked explicit permission."""
-    mappings = learn_mappings(
-        txns, existing_rules=rules, min_count=1,
-        confirmed={t.description for t in txns})
-    if not mappings:
-        return 0
-    path = org_root / "rules" / "learned.rules"
-    merged: dict[str, tuple[str, int]] = {}
-    if path.is_file():
-        for rule in parse_rules(
-                path.read_text(encoding="utf-8")).rules:
-            if not rule.regex:
-                merged[rule.pattern] = (rule.account, 0)
-    merged.update(mappings)
-    atomic_write(path, generate_rules_text(
-        merged, source="web import (explicitly confirmed)"))
-    return len(mappings)
+            "duplicate": duplicate,
+            "conflict": conflict,
+            "existing_index": cls["existing_index"],
+            "include": not duplicate})
+    candidates = account_candidates(txns, rules)
+    return {"filename": sanitize_filename(filename),
+            "headers": headers, "mapping": used,
+            "mapping_source": source, "date_format": fmt,
+            "bank_account": bank_account, "rows": out,
+            "accounts": candidates, "categories": candidates,
+            "errors": row_errors, "conflicts": conflicts,
+            "conflict_count": len(conflicts),
+            "exact_duplicates": duplicates,
+            "skipped_includes": tree.skipped_includes,
+            "catch_all": DEFAULT_ACCOUNT,
+            "rules_default": rules.default_account,
+            "counts": {"rows": len(out), "duplicates": duplicates,
+                       "low_confidence": low,
+                       "uncategorised": uncategorised,
+                       "errors": len(row_errors),
+                       "to_import": len(out) - duplicates}}
 
 def confirm_import(text: str, journal_path, rules: Rules, *,
                    org_root, filename=None, mapping=None,
                    date_format=None, overrides=None,
                    learn_rules: bool = False, source_file=None,
-                   bank_account: str = DEFAULT_BANK_ACCOUNT) -> dict:
+                   bank_account: str = DEFAULT_BANK_ACCOUNT,
+                   conflict_resolutions=None,
+                   on_conflict: str | None = None) -> dict:
     """Write the confirmed import. overrides {index:{account,
-    include}}; learn_rules explicit, off by default; source_file
-    archives to imported/ on success, undo restores it."""
+    include}}; conflict_resolutions {index:{choice 1-4,
+    modified}} or on_conflict skip|replace|add as a default.
+    Unresolved conflicts raise import-conflict-unresolved and
+    write nothing (cancel/chooser path)."""
     journal_path, org_root = Path(journal_path), Path(org_root)
     config_dir = org_root / "config"
     row_errors: list = []
@@ -198,36 +194,57 @@ def confirm_import(text: str, journal_path, rules: Rules, *,
             f"{first['message']} (+{len(row_errors) - 1} more "
             f"row errors; fix and re-import)"
             if len(row_errors) > 1 else first["message"])
+    if on_conflict not in (None, "skip", "replace", "add", "ask"):
+        raise CsvImportError("import-conflict-resolution",
+                             "on_conflict must be skip, replace, "
+                             "add or ask")
+    try:
+        resolutions = normalize_resolutions(conflict_resolutions)
+    except ConflictError as exc:
+        raise CsvImportError(exc.code, str(exc)) from exc
     preview = preview_import(text, journal_path, rules,
                              filename=filename, mapping=used,
-                             date_format=fmt, bank_account=bank_account)
+                             date_format=fmt,
+                             bank_account=bank_account)
     overrides = overrides or {}
-    txns: list[Transaction] = []
-    excluded = 0
-    for row, info in zip(rows, preview["rows"]):
+    accounts, included = [], {}
+    for info in preview["rows"]:
         over = overrides.get(info["index"],
                              overrides.get(str(info["index"]), {}))
         if isinstance(over, str):
             over = {"account": over}
-        if info["duplicate"]:
-            continue
-        if over.get("include") is False:
-            excluded += 1
-            continue
         account = (over.get("account") or over.get("category")
                    or info["account"]).strip()
-        if not valid_account(account) or account == bank_account:
+        included[info["index"]] = over.get("include") is not False
+        if included[info["index"]] and (
+                not valid_account(account)
+                or account == bank_account):
             raise CsvImportError(
                 "csv-bad-category",
                 f"row {info['index'] + 1}: invalid account")
-        txns.append(Transaction(
-            date=row.date, description=row.description,
-            postings=[Posting(bank_account, row.amount),
-                      Posting(account, -row.amount)]))
-    backup = _backup(journal_path) if txns else None
-    new_text = _append(journal_path, txns) if txns else (
-        journal_path.read_text(encoding="utf-8")
-        if journal_path.is_file() else "")
+        accounts.append(account)
+    tree = load_journal_tree(journal_path)
+    incoming = {i: _incoming(row, accounts[i], bank_account)
+                for i, row in enumerate(rows)}
+    classes = _classify(rows, accounts, tree, bank_account)
+    try:
+        plan = resolve_plan(classes, incoming, tree.transactions,
+                            bank_account, resolutions=resolutions,
+                            on_conflict=on_conflict,
+                            included=included)
+    except ConflictError as exc:
+        raise CsvImportError(exc.code, str(exc)) from exc
+    if plan["unresolved"]:
+        raise CsvImportError(
+            "import-conflict-unresolved",
+            f"{len(plan['unresolved'])} duplicate conflict(s) "
+            "need a choice: 1 keep existing, 2 new replaces, "
+            "3 modify values, 4 not a duplicate; nothing written")
+    try:
+        applied = write_plan(tree, plan["appends"],
+                             plan["replacements"])
+    except ConflictError as exc:
+        raise CsvImportError(exc.code, str(exc)) from exc
     archived_to = None
     if source_file:
         from ..services.import_files import archive_import_file
@@ -235,66 +252,41 @@ def confirm_import(text: str, journal_path, rules: Rules, *,
     import_id = "imp-" + secrets.token_hex(8)
     manifest_dir = config_dir / "imports"
     manifest_dir.mkdir(parents=True, exist_ok=True)
+    main_text = journal_path.read_text(encoding="utf-8") \
+        if journal_path.is_file() else ""
+    appended_blocks = [b for f in applied["files"]
+                       for b in f["appended"]]
+    main_backup = applied["backups"].get(
+        str(journal_path.resolve()))
     atomic_write(manifest_dir / f"{import_id}.json", json.dumps({
         "import_id": import_id, "filename":
-        sanitize_filename(filename), "count": len(txns),
-        "blocks": [render_transaction(t) for t in txns],
+        sanitize_filename(filename),
+        "count": plan["summary"]["imported"],
+        "blocks": appended_blocks, "files": applied["files"],
+        "summary": plan["summary"],
         "journal_sha256": hashlib.sha256(
-            new_text.encode()).hexdigest(),
-        "backup": backup.name if backup else None,
+            main_text.encode()).hexdigest(),
+        "backup": Path(main_backup).name if main_backup else None,
+        "backups": applied["backups"],
         "source_file": source_file, "archived_to": archived_to,
         "undone": False}, indent=2))
     remember_mapping(config_dir, headers, filename, used, fmt)
-    learned = _learn(org_root, txns, rules) if learn_rules else 0
-    counts = preview["counts"]
-    return {"import_id": import_id, "imported": len(txns),
-            "skipped_duplicates": counts["duplicates"],
-            "excluded": excluded,
-            "uncategorised": counts["uncategorised"],
+    imported_txns = plan["appends"] + list(
+        plan["replacements"].values())
+    learned = _learn(org_root, imported_txns, rules) \
+        if learn_rules else 0
+    summary = plan["summary"]
+    return {"import_id": import_id, **{
+                k: summary[k] for k in
+                ("imported", "appended", "replaced", "modified",
+                 "kept_existing", "added_not_duplicate",
+                 "conflicts", "excluded")},
+            "exact_duplicates": summary["exact_skipped"],
+            "conflict_summary": summary,
+            "skipped_duplicates": summary["exact_skipped"]
+            + summary["kept_existing"],
+            "uncategorised": preview["counts"]["uncategorised"],
             "learned_rules": learned, "mapping_remembered": True,
-            "source_file": source_file,
-            "archived_to": archived_to,
+            "source_file": source_file, "archived_to": archived_to,
             "mapping": used, "date_format": fmt,
-            "undo_available": bool(txns)}
-
-def undo_import(org_root, journal_path, import_id: str) -> dict:
-    """Remove exactly one confirmed import's transactions."""
-    if not _IMPORT_ID_RE.match(import_id or ""):
-        raise CsvImportError("import-bad-id", "invalid import id")
-    org_root, journal_path = Path(org_root), Path(journal_path)
-    path = org_root / "config" / "imports" / f"{import_id}.json"
-    if not path.is_file():
-        raise CsvImportError("import-not-found",
-                             "no such import to undo")
-    manifest = json.loads(path.read_text(encoding="utf-8"))
-    if manifest.get("undone"):
-        raise CsvImportError("import-already-undone",
-                             "this import was already undone")
-    blocks = manifest.get("blocks") or []
-    if not blocks:
-        raise CsvImportError("import-nothing-to-undo",
-                             "that import added no transactions")
-    text = journal_path.read_text(encoding="utf-8") \
-        if journal_path.is_file() else ""
-    new_text = text
-    for block in blocks:  # last occurrence; all-or-nothing
-        pos = new_text.rfind(block)
-        if pos < 0:
-            raise CsvImportError(
-                "import-undo-conflict",
-                "journal changed since import; undo refused, "
-                "nothing removed")
-        new_text = new_text[:pos] + new_text[pos + len(block):]
-    new_text = re.sub(r"\n{3,}", "\n\n", new_text).strip("\n")
-    new_text = new_text + "\n" if new_text else ""
-    _backup(journal_path)
-    atomic_write(journal_path, new_text)
-    manifest["undone"] = True
-    atomic_write(path, json.dumps(manifest, indent=2))
-    restored = None
-    if manifest.get("archived_to"):
-        from ..services.import_files import restore_import_file
-        restored = restore_import_file(
-            org_root, manifest["archived_to"])
-    return {"import_id": import_id, "removed": len(blocks),
-            "restored_file": restored}
+            "undo_available": applied["changed"]}

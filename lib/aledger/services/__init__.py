@@ -16,6 +16,13 @@ Public API (lazy, import submodules directly in new code):
   txn_chart      chart aggregation over a filtered txn set
   filtered_totals filter-scoped account/title totals
   bulk_edit      bulk edit selected txns (never amount/description)
+  import_conflicts exact/conflict/clean duplicate matcher + chooser
+                   renderings/diffs/merge (import_conflict_values)
+  import_apply   include-aware journal load, append/replace plan,
+                   backup/atomic/re-parse write, one-undo manifest
+  import_resolution classifications+resolutions -> plan/summary
+  import_chooser terminal 1-4 conflict chooser (CLI/OFX)
+  description    bank description normalisation (identity form)
 Depends on: core, journal, rules, categorize, entry (tags only).
 Depended on by: cli, tui, web, mcp. Never imports an interface.
 Invariants: module target 120-250 lines, hard cap 300; Decimal
@@ -26,7 +33,10 @@ from __future__ import annotations
 __all__ = ["journal_store", "accounts", "filtering",
            "filtered_views", "classify", "recategorize",
            "import_files", "files", "lint", "txn_flow",
-           "txn_chart", "filtered_totals", "bulk_edit"]
+           "txn_chart", "filtered_totals", "bulk_edit",
+           "import_conflicts", "import_conflict_values",
+           "import_apply", "import_resolution",
+           "import_chooser", "description"]
 
 
 def __getattr__(name: str):

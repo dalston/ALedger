@@ -135,6 +135,36 @@ See [Categorizing Transactions](categorizing.md).
 
 ---
 
+## Duplicate conflicts (new `aledger import` / web Import / OFX)
+
+Exact duplicates — same date, description, status, comment/tags
+and postings as a journal transaction (multiset-aware) — are
+auto-skipped and counted. A near match that differs in any
+field (date within 3 days + same signed amount/commodity +
+similar description; amount changed + very similar
+description; or same FITID/check number) is a **conflict** and
+is never auto-merged or silently skipped. The chooser card
+shows existing / new / modified transactions plus option 4:
+
+1. Keep existing — skip the new row
+2. New replaces existing
+3. Modify values (merged: new bank values, existing
+   comment/tags and cleared status preserved, pending
+   cleared), then replace existing
+4. Not a duplicate — add new, keep existing
+
+Web: confirming with unresolved conflicts opens the popup
+chooser (apply-all existing/replace with confirmation, final
+summary, cancel writes nothing). CLI:
+`aledger import FILE --write --on-conflict skip|replace|add|ask`
+(default `ask`: text chooser, or `--conflict-ui tui` for the
+curses card chooser; headless `ask` skips conflicts and
+reports them). OFX: `aledger ofx FILE --write --yes
+--on-conflict ...` (text chooser). Replacements land in the
+journal file owning the existing block (includes followed);
+every touched file is backed up, written atomically and
+re-parsed, and one undo restores appends + replacements.
+
 ## See Also
 
 - [reference/hl-import.md](reference/hl-import.md) — full command reference

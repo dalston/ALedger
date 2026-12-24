@@ -27,21 +27,34 @@
 #   bin/refresh.sh --build-network-host
 #                                  # try --network=host FIRST for apt
 #                                  # (host DNS/wifi path), then bridge
+#   bin/refresh.sh --ollama-host-network
+#                                  # fallback if the Ollama bridge
+#                                  # proxy cannot start: container
+#                                  # shares host network (web stays
+#                                  # 127.0.0.1:8080, Ollama loopback)
 # Default build: try extras on bridge network, retry extras with
 # --network=host, then fall back to network-free with a warning.
 # (openSUSE default Docker: host works, build-container bridge DNS/
 # IPv6 often does not — host network is the usual fix. apt timeouts
 # are capped in the Dockerfile, so attempts fail in seconds.)
-# Ollama: port auto-detected (ALEDGER_OLLAMA_HOST / OLLAMA_HOST
-#   env, config endpoint, ss listening socket, else 11434);
-#   container endpoint http://host.docker.internal:<port> via
-#   compose extra_hosts host-gateway; loopback-only host bind
-#   warned with exact OLLAMA_HOST=0.0.0.0 fix; after up, an
-#   in-container probe prints the AI verdict + models.
+# Ollama: port/bind auto-detected (ALEDGER_OLLAMA_HOST /
+#   OLLAMA_HOST env, config endpoint, ss listening socket, else
+#   11434). Loopback-only host bind (the usual case) is fixed
+#   automatically: a bridge-only proxy (bin/aledger-ollama-proxy)
+#   binds ONLY the docker bridge gateway IP :11435 and forwards
+#   to 127.0.0.1:<port> — never 0.0.0.0, never LAN-exposed;
+#   container endpoint http://host.docker.internal:11435 via
+#   compose extra_hosts host-gateway. Ollama bound wider ->
+#   direct :<port>, no proxy. Proxy state/log:
+#   ~/.cache/aledger/ollama-proxy.* (reused if healthy, stopped
+#   on --down, reported by --diagnose). After up, an
+#   in-container /api/tags probe prints the AI verdict + models.
 # Env: PYTHON (default python3), ALEDGER_DATA (default $HOME/.aledger),
 #   SSH_KEY_FINGERPRINT (key that must be loaded in the agent),
 #   ALEDGER_INSTALL_EXTRAS=1 (force extras, =0 network-free,
-#   unset = auto-escalate as above).
+#   unset = auto-escalate as above), ALEDGER_OLLAMA_PROXY=0
+#   (disable proxy), ALEDGER_OLLAMA_PROXY_PORT (default 11435),
+#   ALEDGER_OLLAMA_PROXY_DIR (default ~/.cache/aledger).
 # systemd unit is installed, NOT enabled on boot. Data is never touched.
 set -euo pipefail
 echo "refresh.sh: starting (args: $*)"
@@ -55,7 +68,7 @@ trap 'echo "refresh.sh: FAILED at line $LINENO while running: $BASH_COMMAND" >&2
 
 RUN_TESTS=1 RUN_INSTALL=1 RUN_DOCKER=1 DETACH=0 DOWN=0 NO_CACHE=0 LOGS=0
 DIAGNOSE=0 SINGLE_USER=0 RUN_SSH=1 RUN_PULL=1
-BUILD_NETWORK_HOST=0 EXTRAS_FLAG=""
+BUILD_NETWORK_HOST=0 EXTRAS_FLAG="" OLLAMA_HOST_NETWORK=0
 case "${ALEDGER_INSTALL_EXTRAS:-}" in
   1) EXTRAS_MODE=force ;;
   0) EXTRAS_MODE=off ;;
@@ -86,8 +99,9 @@ for arg in "$@"; do case "$arg" in
       echo "refresh.sh: --no-extras conflicts with --with-hledger" >&2; exit 2; }
     EXTRAS_FLAG=off; EXTRAS_MODE=off ;;
   --build-network-host) BUILD_NETWORK_HOST=1 ;;
+  --ollama-host-network) OLLAMA_HOST_NETWORK=1 ;;
   --diagnose) DIAGNOSE=1 ;;
-  -h|--help) sed -n '2,39p' "$0"; exit 0 ;;
+  -h|--help) sed -n '2,58p' "$0"; exit 0 ;;
   *) echo "refresh.sh: unknown option '$arg' (try --help)" >&2; exit 2 ;;
 esac; done
 
@@ -159,6 +173,12 @@ take_container_down() {
     docker compose down
   else
     echo "refresh.sh: aledger container is not running; nothing to take down"
+  fi
+  # --down also stops the Ollama bridge proxy (a following up in
+  # this same refresh re-ensures it; a plain auto-down of a
+  # running container keeps/reuses it).
+  if [ "$DOWN" = 1 ]; then
+    stop_ollama_proxy "--down"
   fi
 }
 
@@ -271,21 +291,284 @@ ollama_port_from() {
   case "$v" in ''|*[!0-9]*) echo "" ;; *) echo "$v" ;; esac
 }
 
+# --- Ollama bridge proxy lifecycle ---------------------------------
+# Host Ollama usually binds loopback only (127.0.0.1:11434); the
+# container reaches the host via the docker bridge gateway IP, so
+# loopback Ollama is unreachable from the container directly.
+# Fix (automatic, no LAN exposure): bin/aledger-ollama-proxy
+# binds ONLY the bridge gateway IP (docker0 addr, else docker
+# network inspect bridge, else 172.17.0.1) on :11435 and forwards
+# TCP to 127.0.0.1:<ollama-port>. The proxy itself refuses any
+# bind outside loopback + 172.16.0.0/12, so it can never bind
+# 0.0.0.0/LAN. State: ${XDG_CACHE_HOME:-~/.cache}/aledger/
+# ollama-proxy.{pid,state,log} (override dir:
+# ALEDGER_OLLAMA_PROXY_DIR, port: ALEDGER_OLLAMA_PROXY_PORT).
+# Ollama bound 0.0.0.0/bridge directly -> no proxy needed.
+# --ollama-host-network is the documented fallback if the proxy
+# cannot start (container shares host net; web stays loopback).
+
+proxy_dir() {
+  echo "${ALEDGER_OLLAMA_PROXY_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/aledger}"
+}
+
+proxy_pid() {
+  local pid=""
+  [ -f "$(proxy_dir)/ollama-proxy.pid" ] \
+    && pid="$(cat "$(proxy_dir)/ollama-proxy.pid" 2>/dev/null || true)"
+  case "$pid" in ''|*[!0-9]*) echo "" ;; *) echo "$pid" ;; esac
+}
+
+proxy_pid_is_ours() {
+  # $1 pid: alive AND (where /proc exists) really our proxy, so a
+  # recycled pid is never killed or trusted.
+  local pid="$1"
+  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || return 1
+  if [ -r "/proc/$pid/cmdline" ]; then
+    tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null \
+      | grep -q 'aledger-ollama-proxy' || return 1
+  fi
+  return 0
+}
+
+proxy_listening() {
+  # $1 bind, $2 port: TCP accept probe (proxy up, regardless of
+  # whether Ollama itself answers behind it).
+  "${PYTHON:-python3}" bin/aledger-ollama-proxy \
+    --probe "$1:$2" >/dev/null 2>&1
+}
+
+stop_ollama_proxy() {
+  # $1 reason. Stops only a verified-ours pid; clears stale files.
+  local dir pid; dir="$(proxy_dir)"; pid="$(proxy_pid)"
+  if [ -z "$pid" ]; then
+    rm -f "$dir/ollama-proxy.pid" "$dir/ollama-proxy.state"
+    return 0
+  fi
+  if proxy_pid_is_ours "$pid"; then
+    kill "$pid" 2>/dev/null || true
+    local i
+    for i in $(seq 1 30); do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 0.1
+    done
+    kill -9 "$pid" 2>/dev/null || true
+    echo "refresh.sh: ollama proxy: stopped pid $pid ($1)"
+  else
+    echo "refresh.sh: ollama proxy: pid $pid is stale/not ours;" \
+      "not killing it, clearing state ($1)"
+  fi
+  rm -f "$dir/ollama-proxy.pid" "$dir/ollama-proxy.state"
+}
+
+bridge_gateway_ip() {
+  # docker0 address first (the host-gateway the container dials),
+  # then the default bridge network gateway, else the docker
+  # default. Prints exactly one IPv4 address.
+  local ip=""
+  if command -v ip >/dev/null 2>&1; then
+    ip="$(ip -4 -o addr show docker0 2>/dev/null \
+      | awk '{print $4}' | head -1 | cut -d/ -f1 || true)"
+  fi
+  if [ -z "$ip" ] && command -v docker >/dev/null 2>&1; then
+    ip="$(docker network inspect bridge \
+      --format '{{(index .IPAM.Config 0).Gateway}}' \
+      2>/dev/null | head -1 || true)"
+  fi
+  case "$ip" in
+    ''|*[!0-9.]*) ip="172.17.0.1" ;;
+  esac
+  echo "$ip"
+}
+
+proxy_fallback_guidance() {
+  echo "refresh.sh: ollama: fallback options (no LAN exposure):" >&2
+  echo "    bin/refresh.sh -d --ollama-host-network" >&2
+  echo "      # container shares host network; web stays" >&2
+  echo "      # on 127.0.0.1:8080, Ollama via 127.0.0.1:$OLLAMA_PORT" >&2
+  echo "    bin/refresh.sh --diagnose   # full proxy/bridge detail" >&2
+  echo "  Last resort only: OLLAMA_HOST=0.0.0.0:$OLLAMA_PORT" \
+    "ollama serve (exposes Ollama to your LAN; firewall it)." >&2
+}
+
+ensure_ollama_proxy() {
+  # Start or reuse the bridge proxy for loopback Ollama.
+  # Sets OLLAMA_PROXY_BIND/PORT/PID; returns nonzero on failure
+  # (caller falls back to direct endpoint + guidance).
+  local dir; dir="$(proxy_dir)"
+  OLLAMA_PROXY_BIND="$(bridge_gateway_ip)"
+  OLLAMA_PROXY_PORT="${ALEDGER_OLLAMA_PROXY_PORT:-11435}"
+  case "$OLLAMA_PROXY_PORT" in ''|*[!0-9]*)
+    echo "refresh.sh: ollama proxy: bad" \
+      "ALEDGER_OLLAMA_PROXY_PORT='$OLLAMA_PROXY_PORT'" >&2
+    return 1 ;;
+  esac
+  if [ "$OLLAMA_PROXY_PORT" = "$OLLAMA_PORT" ]; then
+    echo "refresh.sh: ollama proxy: listen port $OLLAMA_PROXY_PORT" \
+      "equals Ollama port; set ALEDGER_OLLAMA_PROXY_PORT" >&2
+    return 1
+  fi
+  if ! "${PYTHON:-python3}" bin/aledger-ollama-proxy \
+      --validate-bind "$OLLAMA_PROXY_BIND" >/dev/null 2>&1; then
+    echo "refresh.sh: ollama proxy: refusing bind" \
+      "$OLLAMA_PROXY_BIND (not a docker bridge address in" \
+      "172.16.0.0/12; never binding 0.0.0.0/LAN)" >&2
+    return 1
+  fi
+  local pid; pid="$(proxy_pid)"
+  if proxy_pid_is_ours "$pid" \
+      && grep -qx "bind=$OLLAMA_PROXY_BIND" \
+           "$dir/ollama-proxy.state" 2>/dev/null \
+      && grep -qx "listen_port=$OLLAMA_PROXY_PORT" \
+           "$dir/ollama-proxy.state" 2>/dev/null \
+      && grep -qx "target_port=$OLLAMA_PORT" \
+           "$dir/ollama-proxy.state" 2>/dev/null \
+      && proxy_listening "$OLLAMA_PROXY_BIND" "$OLLAMA_PROXY_PORT"; then
+    OLLAMA_PROXY_PID="$pid"
+    echo "refresh.sh: ollama proxy: reusing pid $pid on" \
+      "$OLLAMA_PROXY_BIND:$OLLAMA_PROXY_PORT ->" \
+      "127.0.0.1:$OLLAMA_PORT (bridge only, no LAN)"
+    return 0
+  fi
+  [ -n "$pid" ] && stop_ollama_proxy "stale or config changed"
+  mkdir -p "$dir"
+  echo "--- $(date '+%Y-%m-%d %H:%M:%S') refresh.sh starting" \
+    "proxy $OLLAMA_PROXY_BIND:$OLLAMA_PROXY_PORT ->" \
+    "127.0.0.1:$OLLAMA_PORT ---" >> "$dir/ollama-proxy.log"
+  if command -v setsid >/dev/null 2>&1; then
+    nohup setsid "${PYTHON:-python3}" bin/aledger-ollama-proxy \
+      --bind "$OLLAMA_PROXY_BIND" \
+      --listen-port "$OLLAMA_PROXY_PORT" \
+      --target-host 127.0.0.1 --target-port "$OLLAMA_PORT" \
+      --pidfile "$dir/ollama-proxy.pid" \
+      --state-file "$dir/ollama-proxy.state" \
+      >> "$dir/ollama-proxy.log" 2>&1 < /dev/null &
+  else
+    nohup "${PYTHON:-python3}" bin/aledger-ollama-proxy \
+      --bind "$OLLAMA_PROXY_BIND" \
+      --listen-port "$OLLAMA_PROXY_PORT" \
+      --target-host 127.0.0.1 --target-port "$OLLAMA_PORT" \
+      --pidfile "$dir/ollama-proxy.pid" \
+      --state-file "$dir/ollama-proxy.state" \
+      >> "$dir/ollama-proxy.log" 2>&1 < /dev/null &
+  fi
+  local i
+  for i in $(seq 1 30); do
+    if proxy_listening "$OLLAMA_PROXY_BIND" "$OLLAMA_PROXY_PORT"; then
+      OLLAMA_PROXY_PID="$(proxy_pid)"
+      echo "refresh.sh: ollama proxy: started pid" \
+        "${OLLAMA_PROXY_PID:-?} on" \
+        "$OLLAMA_PROXY_BIND:$OLLAMA_PROXY_PORT ->" \
+        "127.0.0.1:$OLLAMA_PORT (bridge only, no LAN;" \
+        "log $dir/ollama-proxy.log)"
+      return 0
+    fi
+    sleep 0.1
+  done
+  echo "refresh.sh: ollama proxy: FAILED to listen on" \
+    "$OLLAMA_PROXY_BIND:$OLLAMA_PROXY_PORT; last log lines:" >&2
+  tail -5 "$dir/ollama-proxy.log" >&2 2>/dev/null || true
+  stop_ollama_proxy "failed start"
+  return 1
+}
+
+proxy_status() {
+  # Diagnose only: report, never start/stop.
+  local dir pid; dir="$(proxy_dir)"; pid="$(proxy_pid)"
+  echo "--- ollama bridge proxy ($dir) ---"
+  if [ -f "$dir/ollama-proxy.state" ]; then
+    sed 's/^/  /' "$dir/ollama-proxy.state"
+  else
+    echo "  no state file (proxy not started by refresh yet)"
+  fi
+  if proxy_pid_is_ours "$pid"; then
+    echo "  pid $pid: running (ours)"
+    local bind port
+    bind="$(sed -n 's/^bind=//p' "$dir/ollama-proxy.state" 2>/dev/null | head -1)"
+    port="$(sed -n 's/^listen_port=//p' "$dir/ollama-proxy.state" 2>/dev/null | head -1)"
+    if [ -n "$bind" ] && [ -n "$port" ] \
+        && proxy_listening "$bind" "$port"; then
+      echo "  listening: $bind:$port accepts TCP"
+      if "${PYTHON:-python3}" bin/aledger-ollama-proxy \
+          --probe-http "$bind:$port" >/dev/null 2>&1; then
+        echo "  end-to-end: GET /api/tags via proxy -> 200" \
+          "(Ollama answering behind proxy)"
+      else
+        echo "  end-to-end: /api/tags via proxy NOT answering" \
+          "(Ollama down behind proxy?)"
+      fi
+    else
+      echo "  listening: NO (pid alive but not accepting)"
+    fi
+  elif [ -n "$pid" ]; then
+    echo "  pid $pid: stale/not ours (next refresh clears it)"
+  else
+    echo "  pid: none (loopback Ollama gets a proxy on refresh)"
+  fi
+  [ -f "$dir/ollama-proxy.log" ] && {
+    echo "  log tail ($dir/ollama-proxy.log):"
+    tail -5 "$dir/ollama-proxy.log" | sed 's/^/    /'
+  }
+  return 0
+}
+
+write_host_network_override() {
+  # --ollama-host-network fallback: generated compose override
+  # (in $ALEDGER_DATA, never committed) + COMPOSE_FILE so every
+  # existing `docker compose ...` call picks it up. Host network
+  # means no port mapping, so the web MUST bind host loopback.
+  local override="${ALEDGER_DATA:-$HOME/.aledger}/docker-compose.host-network.yml"
+  mkdir -p "$(dirname "$override")"
+  cat > "$override" <<EOF
+# Generated by bin/refresh.sh --ollama-host-network. Do not edit;
+# regenerated each run. Container shares the host network so it
+# can reach loopback Ollama at 127.0.0.1:$OLLAMA_PORT directly.
+# No ports mapping exists in host mode, so ALEDGER_WEB_HOST is
+# pinned to 127.0.0.1: the web UI stays loopback-only.
+services:
+  aledger:
+    network_mode: host
+    ports: !override []
+    extra_hosts: !override []
+    environment:
+      ALEDGER_OLLAMA_HOST: http://127.0.0.1:$OLLAMA_PORT
+      ALEDGER_WEB_HOST: 127.0.0.1
+EOF
+  if [ -n "${COMPOSE_FILE:-}" ]; then
+    case ":$COMPOSE_FILE:" in
+      *":$override:"*) ;;
+      *) export COMPOSE_FILE="$COMPOSE_FILE:$override" ;;
+    esac
+  else
+    export COMPOSE_FILE="docker-compose.yml:$override"
+  fi
+  echo "refresh.sh: ollama: host-network override $override" \
+    "(COMPOSE_FILE=$COMPOSE_FILE)"
+}
+
 detect_ollama() {
   # Auto-detect host Ollama port + bind so the container can
-  # reach it: ALEDGER_OLLAMA_HOST env, OLLAMA_HOST env, config
-  # file endpoint, listening socket (ss), else 11434. Exports
-  # ALEDGER_OLLAMA_HOST=http://host.docker.internal:<port>
-  # (compose extra_hosts maps that to host-gateway). Inside
-  # the container 127.0.0.1 is the container itself, never
-  # the host — that mismatch is why "AI is not available".
-  OLLAMA_PORT=""; OLLAMA_BIND=""; OLLAMA_SOURCE=""
+  # reach it: ALEDGER_OLLAMA_HOST env (explicit, respected),
+  # OLLAMA_HOST env, config endpoint, ss listening socket, else
+  # 11434. Loopback-only bind -> bridge proxy on :11435 (see
+  # above); 0.0.0.0/bridge bind -> direct :<port>;
+  # --ollama-host-network -> 127.0.0.1:<port> + override.
+  # $1: manage (default; start/stop proxy) | report (diagnose;
+  # never start/stop). Inside the container 127.0.0.1 is the
+  # container itself, never the host.
+  local manage="${1:-manage}"
+  OLLAMA_PORT=""; OLLAMA_BIND=""; OLLAMA_BINDS=""; OLLAMA_SOURCE=""
+  OLLAMA_MODE="unknown"; OLLAMA_PROXY_BIND=""; OLLAMA_PROXY_PID=""
+  OLLAMA_PROXY_PORT="${ALEDGER_OLLAMA_PROXY_PORT:-11435}"
+  local explicit=0 bind_hint=""
   if [ -n "${ALEDGER_OLLAMA_HOST:-}" ]; then
+    explicit=1
     OLLAMA_PORT="$(ollama_port_from "$ALEDGER_OLLAMA_HOST")"
     OLLAMA_SOURCE="ALEDGER_OLLAMA_HOST env (respected as-is)"
   elif [ -n "${OLLAMA_HOST:-}" ]; then
     OLLAMA_PORT="$(ollama_port_from "$OLLAMA_HOST")"
     OLLAMA_SOURCE="OLLAMA_HOST env"
+    bind_hint="${OLLAMA_HOST#*://}"; bind_hint="${bind_hint%%/*}"
+    bind_hint="${bind_hint%:*}"
   fi
   local cfg="${ALEDGER_DATA:-$HOME/.aledger}/config/aledger.yaml"
   if [ -z "$OLLAMA_PORT" ] && [ -f "$cfg" ]; then
@@ -294,59 +577,119 @@ detect_ollama() {
     OLLAMA_PORT="$(ollama_port_from "$ep")"
     [ -n "$OLLAMA_PORT" ] && OLLAMA_SOURCE="config $cfg"
   fi
-  local ss_out=""
+  local ss_all="" ss_lines=""
   if command -v ss >/dev/null 2>&1; then
-    ss_out="$(ss -ltnp 2>/dev/null | grep -E 'ollama|:11434([[:space:]]|$)' || true)"
+    ss_all="$(ss -ltnp 2>/dev/null || true)"
   fi
-  if [ -n "$ss_out" ]; then
-    local local_addr
-    local_addr="$(echo "$ss_out" | head -1 | awk '{print $4}')"
-    OLLAMA_BIND="${local_addr%:*}"
-    if [ -z "$OLLAMA_PORT" ]; then
-      OLLAMA_PORT="$(ollama_port_from "$local_addr")"
-      OLLAMA_SOURCE="listening socket (ss)"
+  if [ -n "$ss_all" ]; then
+    ss_lines="$(echo "$ss_all" | grep -i 'ollama' || true)"
+    if [ -z "$OLLAMA_PORT" ] && [ -n "$ss_lines" ]; then
+      OLLAMA_PORT="$(ollama_port_from \
+        "$(echo "$ss_lines" | head -1 | awk '{print $4}')")"
+      [ -n "$OLLAMA_PORT" ] && OLLAMA_SOURCE="listening socket (ss)"
+    fi
+    if [ -n "$OLLAMA_PORT" ]; then
+      local port_lines
+      port_lines="$(echo "$ss_all" \
+        | grep -E ":$OLLAMA_PORT([[:space:]]|$)" || true)"
+      [ -n "$port_lines" ] && ss_lines="$port_lines"
     fi
   fi
   [ -z "$OLLAMA_PORT" ] && { OLLAMA_PORT=11434; OLLAMA_SOURCE="default"; }
+  if [ -n "$ss_lines" ]; then
+    OLLAMA_BINDS="$(echo "$ss_lines" | awk '{print $4}' \
+      | sed 's/:[0-9]*$//' | sort -u | tr '\n' ' ')"
+    OLLAMA_BIND="$(echo "$OLLAMA_BINDS" | awk '{print $1}')"
+  elif [ -n "$bind_hint" ]; then
+    OLLAMA_BINDS="$bind_hint "; OLLAMA_BIND="$bind_hint"
+  fi
   OLLAMA_MODEL="${ALEDGER_OLLAMA_MODEL:-}"
   if [ -z "$OLLAMA_MODEL" ] && [ -f "$cfg" ]; then
     OLLAMA_MODEL="$(grep -E '^[[:space:]]*model:' "$cfg" 2>/dev/null | head -1 | sed 's/.*model:[[:space:]]*//; s/["'\'']//g' || true)"
   fi
   [ -z "$OLLAMA_MODEL" ] && OLLAMA_MODEL="qwen3:8b"
-  export OLLAMA_PORT OLLAMA_BIND OLLAMA_MODEL
-  if [ -z "${ALEDGER_OLLAMA_HOST:-}" ]; then
-    export ALEDGER_OLLAMA_HOST="http://host.docker.internal:$OLLAMA_PORT"
-  fi
+  export OLLAMA_PORT OLLAMA_BIND OLLAMA_BINDS OLLAMA_MODEL
   echo "refresh.sh: ollama: port $OLLAMA_PORT ($OLLAMA_SOURCE), model $OLLAMA_MODEL"
-  echo "refresh.sh: ollama: container endpoint $ALEDGER_OLLAMA_HOST"
-  if [ -n "$OLLAMA_BIND" ]; then
-    echo "refresh.sh: ollama: host bind $OLLAMA_BIND:$OLLAMA_PORT"
-    case "$OLLAMA_BIND" in
-      127.0.0.1|"[::1]"|::1)
-        echo "refresh.sh: WARNING: Ollama binds host loopback only;" >&2
-        echo "  the container reaches the host via host-gateway IP," >&2
-        echo "  so AI will be unreachable until Ollama binds wider:" >&2
-        echo "    OLLAMA_HOST=0.0.0.0:$OLLAMA_PORT ollama serve" >&2
-        echo "  systemd: sudo systemctl edit ollama  # add:" >&2
-        echo "    [Service]" >&2
-        echo "    Environment=OLLAMA_HOST=0.0.0.0:$OLLAMA_PORT" >&2
-        echo "  then: sudo systemctl daemon-reload && sudo systemctl restart ollama" >&2
-        echo "  Note: 0.0.0.0 exposes Ollama to your LAN; firewall" >&2
-        echo "  port $OLLAMA_PORT or bind the docker bridge IP instead" >&2
-        echo "  (ip -4 addr show docker0). refresh.sh never changes" >&2
-        echo "  your Ollama service for you." >&2
-        ;;
-    esac
-  elif [ -z "$ss_out" ]; then
+  [ -n "$OLLAMA_BINDS" ] \
+    && echo "refresh.sh: ollama: host bind(s) ${OLLAMA_BINDS% }:$OLLAMA_PORT"
+  if [ "$explicit" = 1 ]; then
+    OLLAMA_MODE="explicit"
+    echo "refresh.sh: ollama: container endpoint" \
+      "$ALEDGER_OLLAMA_HOST (explicit; proxy not managed)"
+    export OLLAMA_MODE
+    return 0
+  fi
+  # Classify binds: loopback-only needs the proxy; any wider
+  # bind (0.0.0.0, [::], *, bridge/LAN-specific) is direct.
+  local loopback_only=0 direct_bind=0 b
+  if [ -n "$OLLAMA_BINDS" ]; then
+    loopback_only=1
+    for b in $OLLAMA_BINDS; do
+      case "$b" in
+        127.*|"[::1]"|::1|localhost) ;;
+        *) loopback_only=0; direct_bind=1 ;;
+      esac
+    done
+  fi
+  if [ "$OLLAMA_HOST_NETWORK" = 1 ]; then
+    OLLAMA_MODE="host-network"
+    export ALEDGER_OLLAMA_HOST="http://127.0.0.1:$OLLAMA_PORT"
+    echo "refresh.sh: ollama: --ollama-host-network: container" \
+      "shares host network, endpoint $ALEDGER_OLLAMA_HOST"
+    if [ "$manage" = manage ]; then
+      stop_ollama_proxy "host-network mode needs no proxy"
+      write_host_network_override
+    fi
+  elif [ "$loopback_only" = 1 ]; then
+    echo "refresh.sh: ollama: loopback-only host bind;" \
+      "container cannot reach it via host-gateway directly"
+    if [ "${ALEDGER_OLLAMA_PROXY:-1}" = 0 ]; then
+      OLLAMA_MODE="proxy-failed"
+      export ALEDGER_OLLAMA_HOST="http://host.docker.internal:$OLLAMA_PORT"
+      echo "refresh.sh: ollama proxy: disabled via" \
+        "ALEDGER_OLLAMA_PROXY=0; AI will be unreachable" >&2
+      proxy_fallback_guidance
+    elif [ "$manage" = report ]; then
+      OLLAMA_MODE="proxy"
+      OLLAMA_PROXY_BIND="$(bridge_gateway_ip)"
+      export ALEDGER_OLLAMA_HOST="http://host.docker.internal:$OLLAMA_PROXY_PORT"
+      echo "refresh.sh: ollama proxy: diagnose only, not" \
+        "starting; a refresh would bind" \
+        "$OLLAMA_PROXY_BIND:$OLLAMA_PROXY_PORT ->" \
+        "127.0.0.1:$OLLAMA_PORT, endpoint $ALEDGER_OLLAMA_HOST"
+    elif ensure_ollama_proxy; then
+      OLLAMA_MODE="proxy"
+      export ALEDGER_OLLAMA_HOST="http://host.docker.internal:$OLLAMA_PROXY_PORT"
+    else
+      OLLAMA_MODE="proxy-failed"
+      export ALEDGER_OLLAMA_HOST="http://host.docker.internal:$OLLAMA_PORT"
+      echo "refresh.sh: ollama proxy: could not start; AI" \
+        "will be unreachable until a fallback is used" >&2
+      proxy_fallback_guidance
+    fi
+  elif [ "$direct_bind" = 1 ]; then
+    OLLAMA_MODE="direct"
+    export ALEDGER_OLLAMA_HOST="http://host.docker.internal:$OLLAMA_PORT"
+    echo "refresh.sh: ollama: reachable bind, direct endpoint" \
+      "$ALEDGER_OLLAMA_HOST (no proxy needed)"
+    [ "$manage" = manage ] \
+      && stop_ollama_proxy "Ollama now binds wider; direct"
+  else
+    OLLAMA_MODE="unknown"
+    export ALEDGER_OLLAMA_HOST="http://host.docker.internal:$OLLAMA_PORT"
     echo "refresh.sh: ollama: no listening socket seen on host" \
       "(is Ollama running? ss -ltnp | grep $OLLAMA_PORT;" \
-      "curl http://127.0.0.1:$OLLAMA_PORT/api/tags)"
+      "curl http://127.0.0.1:$OLLAMA_PORT/api/tags);" \
+      "endpoint $ALEDGER_OLLAMA_HOST"
   fi
+  export OLLAMA_MODE OLLAMA_PROXY_BIND OLLAMA_PROXY_PORT
+  echo "refresh.sh: ollama: container endpoint $ALEDGER_OLLAMA_HOST (mode: $OLLAMA_MODE)"
 }
 
 probe_ollama_container() {
-  # After up: probe Ollama FROM INSIDE the container and print
-  # a plain verdict. Never fails the refresh (AI is optional).
+  # After up: probe Ollama FROM INSIDE the container (/api/tags
+  # + model) and print a plain verdict. Never fails the refresh
+  # (AI is optional).
   step "ollama probe: from inside container ($ALEDGER_OLLAMA_HOST)"
   local out rc=0
   out="$(docker exec aledger python3 -c '
@@ -362,20 +705,34 @@ except Exception as e:
   echo "refresh.sh: ollama probe: $out"
   case "$out" in
     MODELS:*"$OLLAMA_MODEL"*)
-      echo "refresh.sh: AI verdict: Ollama reachable from container; model $OLLAMA_MODEL present" ;;
+      if [ "${OLLAMA_MODE:-}" = proxy ]; then
+        echo "refresh.sh: AI verdict: Ollama reachable from" \
+          "container via bridge proxy" \
+          ":$OLLAMA_PROXY_PORT -> 127.0.0.1:$OLLAMA_PORT" \
+          "(loopback Ollama, no LAN exposure); model" \
+          "$OLLAMA_MODEL present"
+      else
+        echo "refresh.sh: AI verdict: Ollama reachable from container; model $OLLAMA_MODEL present"
+      fi ;;
     MODELS:*)
       echo "refresh.sh: AI verdict: Ollama reachable from container but model $OLLAMA_MODEL missing" >&2
       echo "  fix: ollama pull $OLLAMA_MODEL  (fallback: ollama pull qwen2.5:3b)" >&2 ;;
     *)
       echo "refresh.sh: AI verdict: Ollama UNREACHABLE from container at $ALEDGER_OLLAMA_HOST" >&2
-      case "${OLLAMA_BIND:-}" in
-        127.0.0.1|"[::1]"|::1)
-          echo "  cause: Ollama binds host loopback only (see WARNING above);" >&2
-          echo "  fix: OLLAMA_HOST=0.0.0.0:$OLLAMA_PORT ollama serve" >&2 ;;
+      case "${OLLAMA_MODE:-}" in
+        proxy)
+          echo "  next: bin/refresh.sh --diagnose  # proxy" \
+            "status/log; check Ollama: curl" \
+            "http://127.0.0.1:$OLLAMA_PORT/api/tags" >&2 ;;
+        proxy-failed)
+          echo "  next: bin/refresh.sh -d --ollama-host-network" >&2 ;;
+        host-network)
+          echo "  next: start Ollama (ollama serve); check" \
+            "curl http://127.0.0.1:$OLLAMA_PORT/api/tags" >&2 ;;
         *)
-          echo "  check on host: ss -ltnp | grep $OLLAMA_PORT;" >&2
-          echo "    curl http://127.0.0.1:$OLLAMA_PORT/api/tags" >&2
-          echo "  check in container: docker exec aledger python3 -c \"import urllib.request; print(urllib.request.urlopen('http://host.docker.internal:$OLLAMA_PORT/api/tags', timeout=3).read())\"" >&2 ;;
+          echo "  next: start Ollama (ollama serve), then" \
+            "bin/refresh.sh -d; detail:" \
+            "bin/refresh.sh --diagnose" >&2 ;;
       esac
       ;;
   esac
@@ -450,8 +807,9 @@ diagnose() {
   else
     echo "refresh.sh: no token found (ALEDGER_WEB_TOKEN unset and no .web-token file); skipping token curl"
   fi
-  step "diagnose: ollama detect + container probe"
-  detect_ollama
+  step "diagnose: ollama detect + proxy status + container probe"
+  detect_ollama report
+  proxy_status
   if [ "$have_container" = 1 ]; then
     probe_ollama_container
   else
@@ -501,6 +859,19 @@ if [ "$RUN_DOCKER" = 1 ]; then
   [ -f .env ] || echo "refresh.sh: no .env — using defaults (see .env.example)"
   detect_ollama
   take_container_down
+  # --down stopped the proxy above; this refresh brings the
+  # container back up, so re-ensure it (fresh pid) before build.
+  if [ "$DOWN" = 1 ] && [ "${OLLAMA_MODE:-}" = proxy ]; then
+    if ensure_ollama_proxy; then
+      export ALEDGER_OLLAMA_HOST="http://host.docker.internal:$OLLAMA_PROXY_PORT"
+    else
+      OLLAMA_MODE="proxy-failed"
+      export ALEDGER_OLLAMA_HOST="http://host.docker.internal:$OLLAMA_PORT"
+      echo "refresh.sh: ollama proxy: restart after --down" \
+        "failed; AI will be unreachable" >&2
+      proxy_fallback_guidance
+    fi
+  fi
   # build_image escalates bridge -> host -> network-free (auto)
   # and exports the chosen ALEDGER_INSTALL_EXTRAS /
   # ALEDGER_BUILD_NETWORK so compose matches. Compose `up` below

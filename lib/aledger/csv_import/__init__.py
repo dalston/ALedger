@@ -18,11 +18,14 @@ from decimal import Decimal
 from pathlib import Path
 
 from ..categorize import Categoriser
-from ..core.atomic import atomic_write, backup_file
 from ..core.money import Money
-from ..journal import (Posting, Transaction, clean_description,
-                       parse_file, parse_journal,
-                       render_transaction)
+from ..journal import Posting, Transaction, clean_description
+from ..services.import_apply import (load_journal_tree,
+                                     resolve_plan, write_plan)
+from ..services.import_conflicts import (ConflictError,
+                                         ConflictMatcher,
+                                         normalize_resolutions,
+                                         valid_import_account)
 from ..rules import Rules, generate_rules_text, learn_mappings
 from .generic import (MAX_CSV_BYTES, BankRow, CsvImportError,
                       detect_mapping, parse_amount, parse_generic,
@@ -105,16 +108,6 @@ def _rows_for(text: str, mapping=None, date_format=None):
     return rows
 
 
-def _dedupe_keys(journal_path: Path, bank_account: str):
-    """(date, description, amount) of existing bank postings."""
-    if not journal_path.is_file():
-        return set()
-    return {(txn.date, txn.description, p.money.amount)
-            for txn in parse_file(journal_path)
-            for p in txn.postings
-            if p.account == bank_account and p.money is not None}
-
-
 def _archive_csv(csv_path: Path, archive_dir: Path) -> Path:
     """Move the CSV into the archive dir (never copy); a name
     clash gets a -1, -2, ... suffix."""
@@ -134,72 +127,134 @@ def import_csv(path: str | Path, journal_path: str | Path,
                bank_account: str = DEFAULT_BANK_ACCOUNT,
                archive_dir: str | Path | None = None,
                min_learn_count: int = 2, mapping=None,
-               date_format: str | None = None) -> dict:
+               date_format: str | None = None,
+               on_conflict: str = "skip",
+               conflict_resolutions=None, chooser=None) -> dict:
     """Import a bank CSV (Prosperity or generic) into the journal.
 
-    Preview (write=False, default) categorises every row —
-    rules -> learned (journal history) -> keyword, with source
-    and confidence — and writes nothing. Write backs up the
-    journal, appends balanced transactions atomically, dedupes
-    on (date, description, amount), and archives the CSV.
-    learn_rules=True returns generated .rules text in the result;
-    it never writes a rules file (explicit permission upstream).
+    Preview (write=False) categorises + classifies every row
+    exact/conflict/clean and writes nothing. Exact duplicates
+    auto-skip (counted); conflicts follow on_conflict:
+    skip (keep existing, default — legacy/headless safe),
+    replace (new replaces), add (not a duplicate), or ask
+    (chooser callable, else terminal chooser on a TTY, else
+    skip + report). Cancel from the chooser writes/archives
+    nothing. Write backs up touched journal files, applies
+    appends+replacements atomically with re-parse, archives
+    the CSV. learn_rules returns .rules text, never writes it.
     """
+    if on_conflict not in ("skip", "replace", "add", "ask"):
+        raise CsvImportError("import-conflict-resolution",
+                             "on_conflict must be skip, replace, "
+                             "add or ask")
     csv_path, journal_path = Path(path), Path(journal_path)
     rows = _rows_for(csv_path.read_text(encoding="utf-8-sig"),
                      mapping, date_format)
-    txns = parse_file(journal_path) if journal_path.is_file() else []
-    cat = Categoriser(rules, _learned(txns, bank_account))
-    seen = _dedupe_keys(journal_path, bank_account)
-    preview, new_txns, skipped, uncategorised = [], [], 0, 0
-    for row in rows:
-        c = cat.categorise(row.description)
-        key = (row.date, row.description, row.amount.amount)
-        duplicate = key in seen
-        seen.add(key)
-        preview.append({"date": row.date.isoformat(),
+    tree = load_journal_tree(journal_path)
+    cat = Categoriser(rules, _learned(tree.transactions,
+                                      bank_account))
+    categorised = [cat.categorise(row.description) for row in rows]
+    incoming = {i: Transaction(
+        date=row.date, description=row.description,
+        postings=[Posting(bank_account, row.amount),
+                  Posting(categorised[i].account, -row.amount)])
+        for i, row in enumerate(rows)}
+    matcher = ConflictMatcher(tree.transactions, bank_account)
+    classes = [matcher.classify(i, incoming[i],
+                                check_number=rows[i].check_number)
+               for i in range(len(rows))]
+    conflicts = [c["conflict"] for c in classes if c["conflict"]]
+    preview, uncategorised = [], 0
+    for i, (row, c, cls) in enumerate(
+            zip(rows, categorised, classes)):
+        duplicate = cls["kind"] == "exact"
+        uncategorised += c.source == "uncategorized" \
+            and not duplicate
+        preview.append({"index": i, "date": row.date.isoformat(),
                         "description": row.description,
                         "amount": str(row.amount),
                         "account": c.account, "category": c.account,
                         "source": c.source,
                         "confidence": c.confidence,
-                        "duplicate": duplicate})
-        if duplicate:
-            skipped += 1
-            continue
-        uncategorised += c.source == "uncategorized"
-        from .pipeline import valid_account
-        if not valid_account(c.account):
-            raise CsvImportError(
-                "csv-bad-category",
-                f"row {len(preview)}: invalid account from rules")
-        new_txns.append(Transaction(
-            date=row.date, description=row.description,
-            postings=[Posting(bank_account, row.amount),
-                      Posting(c.account, -row.amount)]))
-    result: dict = {"rows": len(rows), "imported": len(new_txns),
-                    "skipped_duplicates": skipped,
-                    "uncategorised": uncategorised,
-                    "preview": preview, "backup": None,
-                    "archived_to": None, "learned_rules": None}
-    if learn_rules:
+                        "duplicate": duplicate,
+                        "conflict": cls["conflict"],
+                        "include": not duplicate})
+    try:
+        resolutions = normalize_resolutions(conflict_resolutions)
+    except ConflictError as exc:
+        raise CsvImportError(exc.code, str(exc)) from exc
+    cancelled = headless_skipped = 0
+    effective = on_conflict
+    if write and conflicts and on_conflict == "ask" \
+            and not resolutions:
+        if chooser is None:
+            import sys
+            if sys.stdin.isatty() and sys.stdout.isatty():
+                from ..services.import_chooser import \
+                    choose_conflicts
+                chooser = choose_conflicts
+            else:  # headless ask: skip + report, never hang
+                effective = "skip"
+                headless_skipped = len(conflicts)
+        if chooser is not None:
+            chosen = chooser(conflicts)
+            if chosen is None:
+                cancelled = 1
+            else:
+                resolutions = normalize_resolutions(chosen)
+    plan = resolve_plan(classes, incoming, tree.transactions,
+                        bank_account, resolutions=resolutions,
+                        on_conflict=effective
+                        if effective != "ask" else None)
+    if write and plan["unresolved"] and not cancelled:
+        raise CsvImportError(
+            "import-conflict-unresolved",
+            f"{len(plan['unresolved'])} duplicate conflict(s) "
+            "need a choice; nothing written")
+    summary = plan["summary"]
+    imported_txns = plan["appends"] + list(
+        plan["replacements"].values())
+    for txn in imported_txns:
+        for posting in txn.postings:
+            if posting.account != bank_account and not \
+                    valid_import_account(posting.account):
+                raise CsvImportError(
+                    "csv-bad-category",
+                    "invalid account from rules")
+    result: dict = {
+        "rows": len(rows),
+        "imported": 0 if cancelled else summary["imported"],
+        "appended": summary["appended"],
+        "replaced": summary["replaced"],
+        "modified": summary["modified"],
+        "kept_existing": summary["kept_existing"],
+        "added_not_duplicate": summary["added_not_duplicate"],
+        "exact_duplicates": summary["exact_skipped"],
+        "conflicts": conflicts, "conflict_count": len(conflicts),
+        "conflict_summary": summary,
+        "unresolved_conflicts": len(plan["unresolved"]),
+        "headless_conflicts_skipped": headless_skipped,
+        "cancelled": bool(cancelled),
+        "skipped_duplicates": summary["exact_skipped"]
+        + summary["kept_existing"],
+        "uncategorised": uncategorised, "preview": preview,
+        "backup": None, "backups": {}, "archived_to": None,
+        "learned_rules": None}
+    if learn_rules and not cancelled:
         result["learned_rules"] = generate_rules_text(
-            learn_mappings(new_txns, existing_rules=rules,
+            learn_mappings(imported_txns, existing_rules=rules,
                            min_count=min_learn_count),
             source=f"import {csv_path.name}")
-    if not write:
+    if not write or cancelled:
         return result
-    if new_txns:
-        if journal_path.is_file():
-            backup = backup_file(journal_path, style="stamp-bak")
-            result["backup"] = str(backup)
-        existing = journal_path.read_text(encoding="utf-8") \
-            if journal_path.is_file() else ""
-        body = "\n\n".join(render_transaction(t) for t in new_txns)
-        new_text = (existing.rstrip("\n") + "\n\n" + body + "\n") \
-            if existing.strip() else (body + "\n")
-        parse_journal(new_text)  # validate BEFORE write
-        atomic_write(journal_path, new_text)
+    try:
+        applied = write_plan(tree, plan["appends"],
+                             plan["replacements"])
+    except ConflictError as exc:
+        raise CsvImportError(exc.code, str(exc)) from exc
+    result["backups"] = applied["backups"]
+    result["backup"] = applied["backups"].get(
+        str(journal_path.resolve()))
     target_dir = Path(archive_dir) if archive_dir is not None \
         else journal_path.parent.parent / "imported"
     result["archived_to"] = str(_archive_csv(csv_path, target_dir))

@@ -170,17 +170,9 @@ def build_page_data(organization: str, qs: dict) -> dict:
                       or txn_is_uncategorized(t))]
     title_total, acct_all_total = apply_totals(
         account_rows, base_txns, period_txns)
-    # Monthly trend: account + search, months up to the anchor
-    # month (explicit end/begin wins over the shifted anchor).
-    trend_anchor = end or begin or shifted
-    trend = [t for t in txns
-             if (t.date.year, t.date.month)
-             <= (trend_anchor.year, trend_anchor.month)
-             and txn_matches(t, filters)
-             and search_matches(t, search)
-             and (not uncat_only or txn_is_uncategorized(t))]
+    # No monthly-trend widget: trend set is empty by design.
     data.update(dashboard_filtered(
-        txns, period_txns, trend, filters))
+        txns, period_txns, [], filters))
     sort = qs.get("sort", "date")
     visible.sort(key=lambda it: (
         it[1].description.lower() if sort == "description"
@@ -250,12 +242,19 @@ def build_page_data(organization: str, qs: dict) -> dict:
     chart_pairs = [(i + 1, t) for i, t in visible]
     data["chart_pairs"] = chart_pairs
     data["txn_chart"] = aggregate(period_txns, default_categorize(period_txns))
-    # Period comparisons: account/search/uncat filtered, not period-bound.
+    # Comparisons + Summary: account/search/uncat filtered,
+    # not range-bound (previous comparable reaches outside).
     from ..services.period_compare import comparisons as _cmp
+    from ..services.period_summary import range_summary
     _cmp_txns = [t for _i, t in indexed if txn_matches(t, filters)
                  and search_matches(t, search)
                  and (not uncat_only or txn_is_uncategorized(t))]
-    data["comparisons"] = _cmp(_cmp_txns, period, begin or shifted)
+    _custom = bool(resolved["range_custom"])
+    data["comparisons"] = _cmp(
+        _cmp_txns, period, shifted, begin=begin, end=end,
+        custom=_custom)
+    data["range_summary"] = range_summary(
+        _cmp_txns, period, begin, end, custom=_custom)
     data.update({
         "period": period, "offset": offset,
         "begin": begin.isoformat() if begin else "",

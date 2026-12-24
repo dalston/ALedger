@@ -11,7 +11,6 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from ..categorize import Categoriser
 from ..core.atomic import atomic_write
 from ..core.atomic import backup_file as _core_backup_file
 
@@ -20,7 +19,6 @@ def backup_file(path: Path) -> Path | None:
     """Timestamped copy beside the original (None if absent)."""
     return _core_backup_file(path, style="stamp-bak")
 from ..core.errors import AledgerError
-from ..core.money import Money
 from ..csv_import import (DEFAULT_BANK_ACCOUNT, PROSPERITY_FIELDS,
                           parse_csv, parse_prosperity)
 from ..journal import (JournalError, Posting, Transaction, parse_file,
@@ -28,8 +26,8 @@ from ..journal import (JournalError, Posting, Transaction, parse_file,
 from ..rules import Rules
 from .compare import (Entry, dedupe_transactions, entry_dict,
                       entries_from_transactions, fingerprint, multiset_diff)
-from .ofx import OfxError, OfxTransaction, is_ofx_text, parse_ofx, \
-    parse_ofx_file
+from .ofx import OfxError, is_ofx_text, parse_ofx, parse_ofx_file
+from .ofx_import import ofx_import_plan  # noqa: F401  (re-exported)
 
 __all__ = ["load_journal", "load_statement", "load_statement_entries",
            "reconcile_report", "merge_journals", "latest_report",
@@ -199,55 +197,6 @@ def rules_diff_report(a: Rules, b: Rules) -> dict:
             "changed_count": len(changed),
             "added": added, "removed": removed, "changed": changed,
             "header_changes": header, "default_change": default}
-
-
-def ofx_import_plan(ofx_txns: list[OfxTransaction],
-                    journal: list[Transaction], rules: Rules,
-                    bank_account: str = DEFAULT_BANK_ACCOUNT,
-                    account: str | None = None
-                    ) -> tuple[list[Transaction], dict]:
-    """Plan an OFX import: (new balanced transactions, report).
-    Duplicates: fingerprint matches vs journal bank postings
-    (multiset-aware) or a FITID in a journal comment. Counter-
-    account: `account` for every row, else the categoriser."""
-    seen = Counter(fingerprint(e) for e in
-                   entries_from_transactions(journal, bank_account))
-    seen_fitids = {m.group(1) for t in journal
-                   for m in [re.search(r"fitid:(\S+)", t.comment)] if m}
-    categoriser = Categoriser(rules)
-    new_txns: list[Transaction] = []
-    preview: list[dict] = []
-    duplicates = uncategorised = 0
-    for txn in ofx_txns:
-        entry = Entry(txn.date, txn.description, txn.amount)
-        key = fingerprint(entry)
-        duplicate = seen[key] > 0 or (txn.fitid
-                                      and txn.fitid in seen_fitids)
-        if seen[key] > 0:
-            seen[key] -= 1
-        if account:
-            counter, source = account, "flag"
-        else:
-            result = categoriser.categorise(txn.description)
-            counter, source = result.account, result.source
-        preview.append({**entry_dict(entry), "fitid": txn.fitid,
-                        "account": counter, "source": source,
-                        "duplicate": bool(duplicate)})
-        if duplicate:
-            duplicates += 1
-            continue
-        if source == "uncategorized":
-            uncategorised += 1
-        money = Money(txn.amount, txn.currency)
-        comment = f"fitid:{txn.fitid}" if txn.fitid else ""
-        new_txns.append(Transaction(
-            date=txn.date, description=txn.description,
-            postings=[Posting(bank_account, money),
-                      Posting(counter, -money)], comment=comment))
-    report = {"rows": len(ofx_txns), "to_import": len(new_txns),
-              "skipped_duplicates": duplicates,
-              "uncategorised": uncategorised, "preview": preview}
-    return new_txns, report
 
 
 _DIRECTIVE_RE = re.compile(

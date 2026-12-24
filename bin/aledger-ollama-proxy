@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""aledger-ollama-proxy — bridge-only TCP forwarder to host Ollama.
+
+Why: Ollama commonly binds host loopback only (127.0.0.1:11434).
+The aledger container reaches the host via host-gateway (the
+docker bridge gateway IP), so it can never talk to a loopback-only
+Ollama directly. This proxy binds ONLY the docker bridge gateway
+address (e.g. 172.17.0.1:11435) and forwards to 127.0.0.1:<port>,
+so containers on the docker bridge can reach Ollama while the LAN
+cannot: the bind address is not on any LAN interface, and this
+program refuses to bind anything except loopback (tests/dev) or
+the docker-default private pool 172.16.0.0/12. It never binds
+0.0.0.0. The forward target must be loopback.
+
+Managed by bin/refresh.sh (pidfile/state/log under
+~/.cache/aledger/); not meant to be run by hand, but safe to:
+  bin/aledger-ollama-proxy --bind 172.17.0.1 --listen-port 11435 \
+      --target-port 11434
+  bin/aledger-ollama-proxy --validate-bind 172.17.0.1
+  bin/aledger-ollama-proxy --probe 172.17.0.1:11435   # listening?
+  bin/aledger-ollama-proxy --probe-http 172.17.0.1:11435  # /api/tags
+
+Stdlib only. Logs connection/byte counts only, never payloads.
+"""
+from __future__ import annotations
+
+import argparse
+import ipaddress
+import os
+import signal
+import socket
+import sys
+import threading
+import time
+
+DOCKER_POOL = ipaddress.ip_network("172.16.0.0/12")
+CONNECT_TIMEOUT = 5.0
+IDLE_TIMEOUT = 600.0  # long generations stream; idle cap only
+BUF = 65536
+
+
+def validate_bind(addr: str) -> str:
+    """Return addr if it is a safe proxy bind, else raise ValueError.
+
+    Safe = loopback (tests/dev; unreachable from anywhere else) or
+    the docker-default bridge pool 172.16.0.0/12 (docker0 / compose
+    bridge gateways live there; not a LAN interface address).
+    Everything else — 0.0.0.0, ::, LAN 192.168/10 addresses, public
+    addresses — is refused so the proxy can never expose Ollama
+    to the LAN by accident or misconfiguration.
+    """
+    try:
+        ip = ipaddress.ip_address(addr.strip().strip("[]"))
+    except ValueError as exc:
+        raise ValueError(f"not an IP address: {addr!r}") from exc
+    if ip.is_loopback:
+        return str(ip)
+    if isinstance(ip, ipaddress.IPv4Address) and ip in DOCKER_POOL:
+        return str(ip)
+    raise ValueError(
+        f"refusing to bind {addr}: only loopback or a docker "
+        f"bridge address in {DOCKER_POOL} is allowed "
+        "(never 0.0.0.0 / LAN)")
+
+
+def validate_target(host: str) -> str:
+    """Forward target must be loopback — that is the whole point."""
+    try:
+        ip = ipaddress.ip_address(host.strip().strip("[]"))
+    except ValueError as exc:
+        raise ValueError(f"not an IP address: {host!r}") from exc
+    if not ip.is_loopback:
+        raise ValueError(
+            f"refusing non-loopback target {host}: this proxy "
+            "only forwards to host-loopback Ollama")
+    return str(ip)
+
+
+def _log(msg: str) -> None:
+    print(f"ollama-proxy: {msg}", flush=True)
+
+
+def _pump(src: socket.socket, dst: socket.socket,
+          counter: list[int]) -> None:
+    """Copy src->dst until EOF/error, then half-close dst's write
+    side so the peer sees EOF but can still send its reply."""
+    try:
+        while True:
+            data = src.recv(BUF)
+            if not data:
+                break
+            counter[0] += len(data)
+            dst.sendall(data)
+    except OSError:
+        pass
+    finally:
+        try:
+            dst.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+
+def handle_conn(client: socket.socket, target_host: str,
+                target_port: int) -> None:
+    started = time.monotonic()
+    up, down = [0], [0]
+    try:
+        upstream = socket.create_connection(
+            (target_host, target_port), timeout=CONNECT_TIMEOUT)
+    except OSError as exc:
+        _log(f"connect to {target_host}:{target_port} failed: "
+             f"{type(exc).__name__} (is Ollama running?)")
+        client.close()
+        return
+    for sock in (client, upstream):
+        sock.settimeout(IDLE_TIMEOUT)
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP,
+                            socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
+    threads = [
+        threading.Thread(target=_pump, args=(client, upstream, up),
+                         daemon=True),
+        threading.Thread(target=_pump, args=(upstream, client, down),
+                         daemon=True),
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    for sock in (client, upstream):
+        try:
+            sock.close()
+        except OSError:
+            pass
+    _log(f"conn done: {up[0]}B up, {down[0]}B down, "
+         f"{time.monotonic() - started:.1f}s")
+
+
+def serve(bind: str, listen_port: int, target_host: str,
+          target_port: int, pidfile: str = "",
+          state_file: str = "") -> int:
+    bind = validate_bind(bind)
+    target_host = validate_target(target_host)
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    server.bind((bind, listen_port))
+    server.listen(64)
+    server.settimeout(1.0)  # so signal flag is polled
+    stopping = threading.Event()
+
+    def _stop(signum, _frame):
+        stopping.set()
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+    if pidfile:
+        os.makedirs(os.path.dirname(pidfile) or ".", exist_ok=True)
+        tmp = f"{pidfile}.tmp{os.getpid()}"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(f"{os.getpid()}\n")
+        os.replace(tmp, pidfile)
+    if state_file:
+        os.makedirs(os.path.dirname(state_file) or ".",
+                    exist_ok=True)
+        tmp = f"{state_file}.tmp{os.getpid()}"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(f"bind={bind}\nlisten_port={listen_port}\n"
+                     f"target_host={target_host}\n"
+                     f"target_port={target_port}\n"
+                     f"pid={os.getpid()}\n")
+        os.replace(tmp, state_file)
+    _log(f"listening on {bind}:{listen_port} -> "
+         f"{target_host}:{target_port} (pid {os.getpid()})")
+    conns = 0
+    try:
+        while not stopping.is_set():
+            try:
+                client, _addr = server.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                if stopping.is_set():
+                    break
+                raise
+            conns += 1
+            threading.Thread(
+                target=handle_conn,
+                args=(client, target_host, target_port),
+                daemon=True).start()
+    finally:
+        server.close()
+        for path in (pidfile, state_file):
+            if path:
+                try:
+                    with open(path, encoding="utf-8") as fh:
+                        if str(os.getpid()) in fh.read():
+                            os.unlink(path)
+                except OSError:
+                    pass
+        _log(f"stopped after {conns} connection(s)")
+    return 0
+
+
+def probe(addr_port: str, http: bool = False,
+          timeout: float = 3.0) -> int:
+    """0 if something accepts TCP at addr:port (and, with http,
+    answers GET /api/tags with 200 — i.e. Ollama end-to-end)."""
+    host, _, port = addr_port.rpartition(":")
+    try:
+        with socket.create_connection(
+                (host.strip("[]"), int(port)), timeout=timeout) as s:
+            if not http:
+                return 0
+            s.settimeout(timeout)
+            s.sendall(b"GET /api/tags HTTP/1.0\r\n"
+                      b"Host: localhost\r\n\r\n")
+            head = s.recv(1024)
+            return 0 if b" 200" in head.split(b"\r\n", 1)[0] else 1
+    except (OSError, ValueError):
+        return 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(
+        description="Bridge-only TCP proxy to loopback Ollama.")
+    p.add_argument("--bind", default="172.17.0.1",
+                   help="bridge gateway IP to bind (never 0.0.0.0)")
+    p.add_argument("--listen-port", type=int, default=11435)
+    p.add_argument("--target-host", default="127.0.0.1")
+    p.add_argument("--target-port", type=int, default=11434)
+    p.add_argument("--pidfile", default="")
+    p.add_argument("--state-file", default="")
+    p.add_argument("--validate-bind", metavar="IP", default="",
+                   help="exit 0 iff IP is a safe proxy bind")
+    p.add_argument("--probe", metavar="IP:PORT", default="",
+                   help="exit 0 iff a listener accepts there")
+    p.add_argument("--probe-http", metavar="IP:PORT", default="",
+                   help="exit 0 iff GET /api/tags answers 200 there")
+    args = p.parse_args(argv)
+    if args.validate_bind:
+        try:
+            print(validate_bind(args.validate_bind))
+            return 0
+        except ValueError as exc:
+            print(f"ollama-proxy: {exc}", file=sys.stderr)
+            return 1
+    if args.probe:
+        return probe(args.probe)
+    if args.probe_http:
+        return probe(args.probe_http, http=True)
+    try:
+        return serve(args.bind, args.listen_port, args.target_host,
+                     args.target_port, args.pidfile,
+                     args.state_file)
+    except (ValueError, OSError) as exc:
+        print(f"ollama-proxy: FAILED: {exc}", file=sys.stderr,
+              flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -52,10 +52,6 @@ DATA = {
     "balances": {"assets:bank:checking": {"USD": "1.00"},
                  "liabilities:card": {"USD": "-2.00"},
                  "expenses:food": {"USD": "5.00"}},
-    "monthly": [{"label": "2026-01", "income": Decimal(10),
-                 "expenses": Decimal(5)},
-                {"label": "2026-02", "income": Decimal(10),
-                 "expenses": Decimal(0)}],
     "top_accounts": [{"label": "expenses:food",
                       "account": "expenses:food",
                       "commodity": "USD", "amount": "$5.00",
@@ -95,20 +91,21 @@ _JOURNAL = (
 def test_widget_scope_mapping_table():
     scopes = widget_scopes(dict(DATA))
     assert set(scopes) == {"balances", "summary",
-                           "period-totals", "monthly-spending",
-                           "top-accounts", "top-payees"}
+                           "period-totals", "top-accounts",
+                           "top-payees"}
     bal = scopes["balances"]
     assert bal["period"] == "all" and not bal["begin"]
     assert bal["accounts"] == ["assets:bank:checking",
                                "liabilities:card"]
     assert not bal["search"] and not bal["uncategorized"]
+    # Summary counts every transaction in range (unfiltered =
+    # all accounts); Period Totals is income/expenses flows.
+    assert scopes["summary"]["accounts"] == []
+    assert scopes["period-totals"]["accounts"] == [
+        "income", "expenses"]
     for key in ("summary", "period-totals"):
-        assert scopes[key]["accounts"] == ["income", "expenses"]
         assert scopes[key]["begin"] == "2026-01-01"
         assert scopes[key]["end"] == "2026-03-31"
-    monthly = scopes["monthly-spending"]
-    assert (monthly["begin"], monthly["end"]) == (
-        "2026-01-01", "2026-02-28")
     assert scopes["top-accounts"]["accounts"] == ["expenses:food"]
     payees = scopes["top-payees"]
     assert payees["accounts"] == ["expenses"]
@@ -116,7 +113,7 @@ def test_widget_scope_mapping_table():
     for scope in scopes.values():
         q = parse_qs(urlparse(scope["href"]).query)
         assert q["organization"] == [ORG]
-        assert q.get("account") == scope["accounts"]
+        assert q.get("account", []) == scope["accounts"]
         assert scope["source"] == "widget" and scope["label"]
 
 
@@ -131,24 +128,23 @@ def test_widget_scope_respects_current_filters():
     assert scopes["top-payees"]["search"].startswith("rent /")
     # Balances ignore date/search/uncategorized by design.
     assert scopes["balances"]["search"] == ""
-    empty = widget_scopes(dict(DATA, balances={}, monthly=[],
+    empty = widget_scopes(dict(DATA, balances={},
                                top_accounts=[], top_payees=[]))
     assert empty["balances"]["accounts"] == ["assets",
                                              "liabilities"]
     assert empty["top-accounts"]["accounts"] == ["expenses"]
-    assert empty["monthly-spending"]["begin"] == "2026-01-01"
 
 
 def test_dashboard_widgets_carry_scope_and_focus():
     page = render_view(dict(DATA), "dashboards")
     raw = re.findall(r'data-widget-scope="([^"]*)"', page)
-    assert len(raw) == 6
+    assert len(raw) == 5
     scopes = [json.loads(html_mod.unescape(r)) for r in raw]
     assert {s["widget"] for s in scopes} == {
         "balances", "summary", "period-totals",
-        "monthly-spending", "top-accounts", "top-payees"}
-    assert page.count('data-widget-scope=') == 6
-    assert page.count('aria-pressed="false"') >= 6
+        "top-accounts", "top-payees"}
+    assert page.count('data-widget-scope=') == 5
+    assert page.count('aria-pressed="false"') >= 5
     assert 'tabindex="0"' in page
     assert 'id="panel-txns-scope"' in page
     for asset in ("right-panel.js", "chart-links.js",

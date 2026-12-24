@@ -28,3 +28,15 @@
   .compare-table-el { font-size: .92em; }
   .compare-view-btn { flex: 1; }
 }
+/* Two-line axis labels: name, then subtle centred year;
+   grouped bars carry a year legend (colour = year). */
+.compare-axis-sublabel { fill: var(--muted); }
+.compare-chart .compare-value { font-variant-numeric: tabular-nums; }
+.compare-chart a:focus-visible .bar,
+.compare-chart a:hover .bar { stroke: var(--fg); stroke-width: 2; }
+.compare-legend text { fill: var(--fg); }
+/* Summary widget: range label first, numbers, then delta. */
+.summary-range { font-weight: 700; margin: .2rem 0 .6rem; }
+.summary-delta, .summary-note {
+  color: var(--muted); font-variant-numeric: tabular-nums;
+}

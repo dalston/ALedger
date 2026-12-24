@@ -268,3 +268,22 @@ Manual transactions tagged `manual:true` for safe reconciliation against future 
 | Web panel       | `Ctrl+Shift+Enter` | Save and continue |
 | Web panel       | `Esc` | Close panel |
 | Web toast       | `[Undo]` link | Reverse most-recent entry (30s window) |
+
+## Import Duplicate-Conflict Chooser (web popup / TUI)
+
+| Key | Action |
+|---|---|
+| `1`–`4` | Choose existing / replace / modify / add, advance to next unresolved card |
+| `j`/`k`, `↑`/`↓` | Previous/next card |
+| `h`/`l`, `←`/`→`, `Tab` | Move between options on the card |
+| `gg` / `G` | First / last card |
+| `PgUp`/`PgDn`, `Ctrl+U`/`Ctrl+D` | Page through cards |
+| `Home` / `End` | First / last card |
+| `Enter` | Apply focused option (in a modified field: use modified values) |
+| `Esc` / `q` (TUI/text) | Cancel — write nothing |
+| `a1` / `a2` (TUI/text) | Apply existing / replace to all remaining (TUI confirms) |
+
+Choosing scrolls the next unresolved card into view, plus the
+card after it when both fit. Touch targets are at least 48px;
+on a phone the dialog is full-screen, single-column, with
+sticky header/footer.

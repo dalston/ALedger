@@ -73,7 +73,7 @@ DIAGNOSE=0 SINGLE_USER=0 RUN_SSH=1 RUN_PULL=1
 BUILD_NETWORK_HOST=0 EXTRAS_FLAG="" OLLAMA_HOST_NETWORK=0
 # Diagnose verdict state (filled by the diagnose probes).
 DIAG_CONTAINER="unknown" DIAG_JOURNAL="unknown" DIAG_AI="unknown"
-DIAG_BUILD="unknown" DIAG_NEXT="" BUILD_PROBE_BRIDGE="" BUILD_PROBE_HOST=""
+DIAG_BUILD="unknown" DIAG_NEXT="" DIAG_PROXY_MISMATCH=0 CONTAINER_GATEWAY_IP="" BUILD_PROBE_BRIDGE="" BUILD_PROBE_HOST=""
 AI_VERDICT="" OLLAMA_SS_LINE="" OLLAMA_DETECT_DETAIL="" OLLAMA_TARGET_HOST="127.0.0.1"
 case "${ALEDGER_INSTALL_EXTRAS:-}" in
   1) EXTRAS_MODE=force ;;
@@ -447,24 +447,48 @@ stop_ollama_proxy() {
   rm -f "$dir/ollama-proxy.pid" "$dir/ollama-proxy.state"
 }
 
+container_host_gateway_ip() {
+  # What host.docker.internal resolves to INSIDE the running
+  # aledger container: the gateway of the network it is on.
+  # Compose creates its own bridge network, so this is usually
+  # NOT docker0 (172.17.0.1) — e.g. 172.18.0.1. Binding the
+  # proxy only to docker0 therefore refuses container traffic.
+  command -v docker >/dev/null 2>&1 || return 0
+  docker exec aledger python3 -c \
+    'import socket; print(socket.gethostbyname("host.docker.internal"))' \
+    2>/dev/null | grep -E '^[0-9]+(\.[0-9]+){3}$' | head -1 || true
+}
+
+bridge_gateway_ips() {
+  # Every docker bridge gateway the container might dial:
+  # docker0 + compose br-* interfaces, bridge-network gateways
+  # from docker inspect, and the running container's own
+  # host.docker.internal resolution. Space-separated, deduped.
+  {
+    if command -v ip >/dev/null 2>&1; then
+      ip -4 -o addr show 2>/dev/null | awk \
+        '$2 == "docker0" || $2 ~ /^br-/ \
+         {split($4, a, "/"); print a[1]}'
+    fi
+    if command -v docker >/dev/null 2>&1; then
+      local net
+      for net in $(docker network ls -q 2>/dev/null); do
+        docker network inspect "$net" --format \
+          '{{.Driver}} {{range .IPAM.Config}}{{.Gateway}} {{end}}' \
+          2>/dev/null | awk '$1 == "bridge" \
+            {for (i=2;i<=NF;i++) print $i}'
+      done
+    fi
+    container_host_gateway_ip
+  } | grep -E '^[0-9]+(\.[0-9]+){3}$' | sort -u | tr '\n' ' '
+  echo
+}
+
 bridge_gateway_ip() {
-  # docker0 address first (the host-gateway the container dials),
-  # then the default bridge network gateway, else the docker
-  # default. Prints exactly one IPv4 address.
-  local ip=""
-  if command -v ip >/dev/null 2>&1; then
-    ip="$(ip -4 -o addr show docker0 2>/dev/null \
-      | awk '{print $4}' | head -1 | cut -d/ -f1 || true)"
-  fi
-  if [ -z "$ip" ] && command -v docker >/dev/null 2>&1; then
-    ip="$(docker network inspect bridge \
-      --format '{{(index .IPAM.Config 0).Gateway}}' \
-      2>/dev/null | head -1 || true)"
-  fi
-  case "$ip" in
-    ''|*[!0-9.]*) ip="172.17.0.1" ;;
-  esac
-  echo "$ip"
+  # First bridge gateway (compat / messages).
+  local ips; ips="$(bridge_gateway_ips)"
+  set -- $ips
+  echo "${1:-172.17.0.1}"
 }
 
 proxy_fallback_guidance() {
@@ -478,11 +502,12 @@ proxy_fallback_guidance() {
 }
 
 ensure_ollama_proxy() {
-  # Start or reuse the bridge proxy for loopback Ollama.
-  # Sets OLLAMA_PROXY_BIND/PORT/PID; returns nonzero on failure
-  # (caller falls back to direct endpoint + guidance).
+  # Start or reuse the bridge proxy for loopback Ollama, bound
+  # to EVERY docker bridge gateway (docker0 + compose network
+  # gateway + any extra binds passed as arguments, e.g. the
+  # container's host.docker.internal IP learned after up).
+  # Sets OLLAMA_PROXY_BINDS (comma list)/BIND/PORT/PID.
   local dir; dir="$(proxy_dir)"
-  OLLAMA_PROXY_BIND="$(bridge_gateway_ip)"
   OLLAMA_PROXY_PORT="${ALEDGER_OLLAMA_PROXY_PORT:-11435}"
   case "$OLLAMA_PROXY_PORT" in ''|*[!0-9]*)
     echo "refresh.sh: ollama proxy: bad" \
@@ -494,38 +519,65 @@ ensure_ollama_proxy() {
       "equals Ollama port; set ALEDGER_OLLAMA_PROXY_PORT" >&2
     return 1
   fi
-  if ! "${PYTHON:-python3}" bin/aledger-ollama-proxy \
-      --validate-bind "$OLLAMA_PROXY_BIND" >/dev/null 2>&1; then
+  local candidates="" b valid=""
+  candidates="$(bridge_gateway_ips) $* ${OLLAMA_PROXY_EXTRA_BINDS:-}"
+  candidates="$(printf '%s' "$candidates" | tr ', ' '\n\n' \
+    | grep -v '^$' | sort -u | tr '\n' ' ')"
+  for b in $candidates; do
+    if "${PYTHON:-python3}" bin/aledger-ollama-proxy \
+        --validate-bind "$b" >/dev/null 2>&1; then
+      valid="$valid$b "
+    else
+      echo "refresh.sh: ollama proxy: skipping bind $b" \
+        "(not a docker bridge address in 172.16.0.0/12;" \
+        "never binding 0.0.0.0/LAN)" >&2
+    fi
+  done
+  if [ -z "$valid" ]; then
     echo "refresh.sh: ollama proxy: refusing bind" \
-      "$OLLAMA_PROXY_BIND (not a docker bridge address in" \
+      "${candidates% } (no docker bridge address in" \
       "172.16.0.0/12; never binding 0.0.0.0/LAN)" >&2
     return 1
   fi
+  OLLAMA_PROXY_BINDS="$(printf '%s' "${valid% }" | tr ' ' ',')"
+  OLLAMA_PROXY_BIND="${valid%% *}"
   local pid; pid="$(proxy_pid)"
+  local state_binds=""
+  [ -f "$dir/ollama-proxy.state" ] && state_binds="$(sed -n \
+    's/^binds=//p' "$dir/ollama-proxy.state" | head -1)"
+  [ -z "$state_binds" ] && [ -f "$dir/ollama-proxy.state" ] \
+    && state_binds="$(sed -n 's/^bind=//p' \
+         "$dir/ollama-proxy.state" | head -1)"
+  local listening_all=1
+  for b in $valid; do
+    proxy_listening "$b" "$OLLAMA_PROXY_PORT" || listening_all=0
+  done
   if proxy_pid_is_ours "$pid" \
-      && grep -qx "bind=$OLLAMA_PROXY_BIND" \
-           "$dir/ollama-proxy.state" 2>/dev/null \
+      && [ "$state_binds" = "$OLLAMA_PROXY_BINDS" ] \
       && grep -qx "listen_port=$OLLAMA_PROXY_PORT" \
            "$dir/ollama-proxy.state" 2>/dev/null \
       && grep -qx "target_port=$OLLAMA_PORT" \
            "$dir/ollama-proxy.state" 2>/dev/null \
       && grep -qx "target_host=${OLLAMA_TARGET_HOST:-127.0.0.1}" \
            "$dir/ollama-proxy.state" 2>/dev/null \
-      && proxy_listening "$OLLAMA_PROXY_BIND" "$OLLAMA_PROXY_PORT"; then
+      && [ "$listening_all" = 1 ]; then
     OLLAMA_PROXY_PID="$pid"
     echo "refresh.sh: ollama proxy: reusing pid $pid on" \
-      "$OLLAMA_PROXY_BIND:$OLLAMA_PROXY_PORT ->" \
+      "$OLLAMA_PROXY_BINDS:$OLLAMA_PROXY_PORT ->" \
       "${OLLAMA_TARGET_HOST:-127.0.0.1}:$OLLAMA_PORT (bridge only, no LAN)"
     return 0
   fi
   [ -n "$pid" ] && stop_ollama_proxy "stale or config changed"
   mkdir -p "$dir"
   echo "--- $(date '+%Y-%m-%d %H:%M:%S') refresh.sh starting" \
-    "proxy $OLLAMA_PROXY_BIND:$OLLAMA_PROXY_PORT ->" \
+    "proxy $OLLAMA_PROXY_BINDS:$OLLAMA_PROXY_PORT ->" \
     "${OLLAMA_TARGET_HOST:-127.0.0.1}:$OLLAMA_PORT ---" >> "$dir/ollama-proxy.log"
+  local bind_args=""
+  for b in $valid; do bind_args="$bind_args --bind $b"; done
+  # bind_args is validated IPs only; word-splitting intended.
   if command -v setsid >/dev/null 2>&1; then
     nohup setsid "${PYTHON:-python3}" bin/aledger-ollama-proxy \
-      --bind "$OLLAMA_PROXY_BIND" \
+      $bind_args \
       --listen-port "$OLLAMA_PROXY_PORT" \
       --target-host "${OLLAMA_TARGET_HOST:-127.0.0.1}" --target-port "$OLLAMA_PORT" \
       --pidfile "$dir/ollama-proxy.pid" \
@@ -533,7 +585,7 @@ ensure_ollama_proxy() {
       >> "$dir/ollama-proxy.log" 2>&1 < /dev/null &
   else
     nohup "${PYTHON:-python3}" bin/aledger-ollama-proxy \
-      --bind "$OLLAMA_PROXY_BIND" \
+      $bind_args \
       --listen-port "$OLLAMA_PROXY_PORT" \
       --target-host "${OLLAMA_TARGET_HOST:-127.0.0.1}" --target-port "$OLLAMA_PORT" \
       --pidfile "$dir/ollama-proxy.pid" \
@@ -542,11 +594,16 @@ ensure_ollama_proxy() {
   fi
   local i
   for i in $(seq 1 30); do
-    if proxy_listening "$OLLAMA_PROXY_BIND" "$OLLAMA_PROXY_PORT"; then
+    listening_all=1
+    for b in $valid; do
+      proxy_listening "$b" "$OLLAMA_PROXY_PORT" \
+        || listening_all=0
+    done
+    if [ "$listening_all" = 1 ]; then
       OLLAMA_PROXY_PID="$(proxy_pid)"
       echo "refresh.sh: ollama proxy: started pid" \
         "${OLLAMA_PROXY_PID:-?} on" \
-        "$OLLAMA_PROXY_BIND:$OLLAMA_PROXY_PORT ->" \
+        "$OLLAMA_PROXY_BINDS:$OLLAMA_PROXY_PORT ->" \
         "${OLLAMA_TARGET_HOST:-127.0.0.1}:$OLLAMA_PORT (bridge only, no LAN;" \
         "log $dir/ollama-proxy.log)"
       return 0
@@ -554,10 +611,43 @@ ensure_ollama_proxy() {
     sleep 0.1
   done
   echo "refresh.sh: ollama proxy: FAILED to listen on" \
-    "$OLLAMA_PROXY_BIND:$OLLAMA_PROXY_PORT; last log lines:" >&2
+    "$OLLAMA_PROXY_BINDS:$OLLAMA_PROXY_PORT; last log lines:" >&2
   tail -5 "$dir/ollama-proxy.log" >&2 2>/dev/null || true
   stop_ollama_proxy "failed start"
   return 1
+}
+
+reconcile_ollama_proxy_gateway() {
+  # After compose up: learn the gateway the container actually
+  # dials (host.docker.internal inside it). If the proxy is not
+  # bound there (compose network gateway != docker0), restart
+  # it bound to every bridge gateway including that one, BEFORE
+  # probing. This is the Dec 25 failure: proxy healthy on
+  # 172.17.0.1, container dialing its compose gateway, refused.
+  [ "${OLLAMA_MODE:-}" = proxy ] || return 0
+  CONTAINER_GATEWAY_IP="$(container_host_gateway_ip)"
+  if [ -z "$CONTAINER_GATEWAY_IP" ]; then
+    echo "refresh.sh: ollama: container host.docker.internal" \
+      "resolution unknown (proxy binds ${OLLAMA_PROXY_BINDS:-?})"
+    return 0
+  fi
+  echo "refresh.sh: ollama: container host.docker.internal ->" \
+    "$CONTAINER_GATEWAY_IP (proxy binds ${OLLAMA_PROXY_BINDS:-?})"
+  case ",${OLLAMA_PROXY_BINDS:-}," in
+    *",$CONTAINER_GATEWAY_IP,"*) return 0 ;;
+  esac
+  echo "refresh.sh: ollama: gateway mismatch: container dials" \
+    "$CONTAINER_GATEWAY_IP but proxy binds" \
+    "${OLLAMA_PROXY_BINDS:-none}; rebinding proxy to all" \
+    "bridge gateways including $CONTAINER_GATEWAY_IP"
+  if ensure_ollama_proxy "$CONTAINER_GATEWAY_IP"; then
+    export ALEDGER_OLLAMA_HOST="http://host.docker.internal:$OLLAMA_PROXY_PORT"
+  else
+    OLLAMA_MODE="proxy-failed"
+    echo "refresh.sh: ollama proxy: gateway rebind failed;" \
+      "AI will be unreachable until a fallback is used" >&2
+    proxy_fallback_guidance
+  fi
 }
 
 proxy_status() {
@@ -571,12 +661,15 @@ proxy_status() {
   fi
   if proxy_pid_is_ours "$pid"; then
     echo "  pid $pid: running (ours)"
-    local bind port
-    bind="$(sed -n 's/^bind=//p' "$dir/ollama-proxy.state" 2>/dev/null | head -1)"
+    local bind binds port
+    binds="$(sed -n 's/^binds=//p' "$dir/ollama-proxy.state" 2>/dev/null | head -1)"
+    [ -z "$binds" ] && binds="$(sed -n 's/^bind=//p' "$dir/ollama-proxy.state" 2>/dev/null | head -1)"
+    bind="${binds%%,*}"
     port="$(sed -n 's/^listen_port=//p' "$dir/ollama-proxy.state" 2>/dev/null | head -1)"
+    echo "  proxy binds: ${binds:-unknown}"
     if [ -n "$bind" ] && [ -n "$port" ] \
         && proxy_listening "$bind" "$port"; then
-      echo "  listening: $bind:$port accepts TCP"
+      echo "  listening: $binds:$port accepts TCP"
       if "${PYTHON:-python3}" bin/aledger-ollama-proxy \
           --probe-http "$bind:$port" >/dev/null 2>&1; then
         echo "  end-to-end: GET /api/tags via proxy -> 200" \
@@ -598,6 +691,37 @@ proxy_status() {
     tail -5 "$dir/ollama-proxy.log" | sed 's/^/    /'
   }
   return 0
+}
+
+proxy_gateway_status() {
+  # Diagnose: container's host.docker.internal IP vs proxy
+  # binds, mismatch named plainly (Dec 25: proxy on docker0
+  # 172.17.0.1, container dialing compose gateway, refused).
+  local dir; dir="$(proxy_dir)"
+  CONTAINER_GATEWAY_IP="$(container_host_gateway_ip)"
+  local state_binds=""
+  [ -f "$dir/ollama-proxy.state" ] && state_binds="$(sed -n \
+    's/^binds=//p' "$dir/ollama-proxy.state" | head -1)"
+  [ -z "$state_binds" ] && [ -f "$dir/ollama-proxy.state" ] \
+    && state_binds="$(sed -n 's/^bind=//p' \
+         "$dir/ollama-proxy.state" | head -1)"
+  echo "--- ollama gateway check ---"
+  echo "  container host.docker.internal -> ${CONTAINER_GATEWAY_IP:-unknown}"
+  echo "  proxy binds: ${state_binds:-none (not started)}"
+  DIAG_PROXY_MISMATCH=0
+  if [ -n "$CONTAINER_GATEWAY_IP" ] && [ -n "$state_binds" ]; then
+    case ",$state_binds," in
+      *",$CONTAINER_GATEWAY_IP,"*)
+        echo "  gateway: match (container dials a bound address)" ;;
+      *)
+        DIAG_PROXY_MISMATCH=1
+        echo "  gateway: MISMATCH — container dials" \
+          "$CONTAINER_GATEWAY_IP, proxy binds $state_binds;" \
+          "container traffic is refused there. A refresh" \
+          "rebinds the proxy to every bridge gateway" \
+          "including $CONTAINER_GATEWAY_IP." ;;
+    esac
+  fi
 }
 
 write_host_network_override() {
@@ -646,7 +770,7 @@ detect_ollama() {
   # container itself, never the host.
   local manage="${1:-manage}"
   OLLAMA_PORT=""; OLLAMA_BIND=""; OLLAMA_BINDS=""; OLLAMA_SOURCE=""
-  OLLAMA_MODE="unknown"; OLLAMA_PROXY_BIND=""; OLLAMA_PROXY_PID=""
+  OLLAMA_MODE="unknown"; OLLAMA_PROXY_BIND=""; OLLAMA_PROXY_BINDS=""; OLLAMA_PROXY_PID=""
   OLLAMA_PROXY_PORT="${ALEDGER_OLLAMA_PROXY_PORT:-11435}"
   local explicit=0 bind_hint=""
   if [ -n "${ALEDGER_OLLAMA_HOST:-}" ]; then
@@ -788,11 +912,12 @@ EOF_SS
       proxy_fallback_guidance
     elif [ "$manage" = report ]; then
       OLLAMA_MODE="proxy"
-      OLLAMA_PROXY_BIND="$(bridge_gateway_ip)"
+      OLLAMA_PROXY_BINDS="$(bridge_gateway_ips | tr ' ' ',' | sed 's/,$//')"
+      OLLAMA_PROXY_BIND="${OLLAMA_PROXY_BINDS%%,*}"
       export ALEDGER_OLLAMA_HOST="http://host.docker.internal:$OLLAMA_PROXY_PORT"
       echo "refresh.sh: ollama proxy: diagnose only, not" \
         "starting; a refresh would bind" \
-        "$OLLAMA_PROXY_BIND:$OLLAMA_PROXY_PORT ->" \
+        "$OLLAMA_PROXY_BINDS:$OLLAMA_PROXY_PORT ->" \
         "127.0.0.1:$OLLAMA_PORT, endpoint $ALEDGER_OLLAMA_HOST"
     elif ensure_ollama_proxy; then
       OLLAMA_MODE="proxy"
@@ -820,7 +945,7 @@ EOF_SS
       "ollama; then bin/refresh.sh -d); endpoint" \
       "$ALEDGER_OLLAMA_HOST"
   fi
-  export OLLAMA_MODE OLLAMA_PROXY_BIND OLLAMA_PROXY_PORT
+  export OLLAMA_MODE OLLAMA_PROXY_BIND OLLAMA_PROXY_BINDS OLLAMA_PROXY_PORT
   echo "refresh.sh: ollama: container endpoint $ALEDGER_OLLAMA_HOST (mode: $OLLAMA_MODE)"
 }
 
@@ -862,9 +987,10 @@ except Exception as e:
       echo "refresh.sh: AI verdict: Ollama UNREACHABLE from container at $ALEDGER_OLLAMA_HOST" >&2
       case "${OLLAMA_MODE:-}" in
         proxy)
-          echo "  next: bin/refresh.sh --diagnose  # proxy" \
-            "status/log; check Ollama: curl" \
-            "http://127.0.0.1:$OLLAMA_PORT/api/tags" >&2 ;;
+          echo "  next: bin/refresh.sh -d  # rebinds proxy" \
+            "to the container gateway (host.docker.internal)" \
+            "plus every bridge gateway, then re-probes;" \
+            "detail: bin/refresh.sh --diagnose" >&2 ;;
         proxy-failed)
           echo "  next: bin/refresh.sh -d --ollama-host-network" >&2 ;;
         host-network)
@@ -996,6 +1122,7 @@ EOF_H
   step "diagnose: ollama detect + proxy status + container probe"
   detect_ollama report
   proxy_status
+  [ "$have_container" = 1 ] && proxy_gateway_status
   if [ "$have_container" = 1 ]; then
     probe_ollama_container
   else
@@ -1019,11 +1146,14 @@ EOF_H
     next_cmd="bin/refresh.sh -d"
   elif [ "$DIAG_CONTAINER" != running ]; then
     next_cmd="bin/refresh.sh -d"
+  elif [ "$DIAG_PROXY_MISMATCH" = 1 ]; then
+    next_cmd="bin/refresh.sh -d  # rebinds the Ollama proxy to the container gateway $CONTAINER_GATEWAY_IP (already engaged on the wrong bridge)"
   elif [ -z "$next_cmd" ]; then
     case "$DIAG_AI" in
       reachable*) next_cmd="none — container, journal, and AI are healthy" ;;
       *"not detected"*)
         next_cmd="ollama serve  # or: systemctl --user start ollama; then bin/refresh.sh -d" ;;
+      *"mode proxy"*) next_cmd="bin/refresh.sh -d  # proxy engaged but container refused; rebinds to container gateway + re-probes" ;;
       *) next_cmd="bin/refresh.sh -d  # engages the Ollama bridge proxy if Ollama is running" ;;
     esac
   else
@@ -1119,6 +1249,7 @@ if [ "$RUN_DOCKER" = 1 ]; then
     else
       echo "refresh.sh: WARNING: /api/health did not answer within 15s — run: bin/refresh.sh --diagnose" >&2
     fi
+    reconcile_ollama_proxy_gateway
     probe_ollama_container
     [ "$LOGS" = 1 ] && docker compose logs -f
   else

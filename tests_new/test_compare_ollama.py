@@ -274,4 +274,5 @@ def test_refresh_probe_unreachable_verdict(tmp_path):
     out = proc.stdout + proc.stderr
     assert proc.returncode == 0, out  # AI optional, app runs
     assert "AI verdict: Ollama UNREACHABLE" in out
-    assert "next: bin/refresh.sh --diagnose" in out
+    assert "next: bin/refresh.sh -d" in out
+    assert "rebinds proxy" in out

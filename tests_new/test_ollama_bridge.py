@@ -173,7 +173,8 @@ def _stub(path, body):
 def _run_refresh(tmp_path, ss_line=None, ip_addr="127.0.0.1",
                  args=("--fast", "--no-ssh", "--no-pull", "-d",
                        "--no-extras"),
-                 env_extra=None, proxy_port=None):
+                 env_extra=None, proxy_port=None,
+                 gateway_ip=None, probe_error=False):
     stub = tmp_path / "bin"; stub.mkdir(exist_ok=True)
     ss_body = ("#!/usr/bin/env bash\n"
                + (f"echo '{ss_line}'\n" if ss_line else "exit 0\n"))
@@ -182,11 +183,19 @@ def _run_refresh(tmp_path, ss_line=None, ip_addr="127.0.0.1",
           "#!/usr/bin/env bash\n"
           f"echo '2: docker0    inet {ip_addr}/16 brd "
           "172.17.255.255 scope global docker0'\n")
+    gw = gateway_ip or ""
+    probe = ("ERROR:<urlopen error [Errno 111] Connection refused>"
+             if probe_error else "MODELS:qwen3:8b,qwen2.5:3b")
     _stub(stub / "docker",
           "#!/usr/bin/env bash\n"
           'echo "$@" >> "$DOCKER_LOG"\n'
-          'case "$1" in\n'
-          '  exec) echo "MODELS:qwen3:8b,qwen2.5:3b" ;;\n'
+          'case "$*" in\n'
+          '  *gethostbyname*)\n'
+          f'    if [ -n "{gw}" ] && [ -f "$DOCKER_UP" ]; then\n'
+          f'      echo "{gw}"; exit 0; fi; exit 1 ;;\n'
+          '  *"compose up"*) touch "$DOCKER_UP"; exit 0 ;;\n'
+          '  *"State.Status"*) echo running; exit 0 ;;\n'
+          f'  exec*) echo "{probe}"; exit 0 ;;\n'
           "  *) exit 0 ;;\n"
           "esac\n")
     _stub(stub / "curl", "#!/usr/bin/env bash\nexit 0\n")
@@ -197,7 +206,8 @@ def _run_refresh(tmp_path, ss_line=None, ip_addr="127.0.0.1",
                ALEDGER_OLLAMA_PROXY_DIR=str(tmp_path / "cache"),
                ALEDGER_OLLAMA_PROXY_PORT=str(
                    proxy_port or _free_port()),
-               DOCKER_LOG=str(tmp_path / "docker.log"))
+               DOCKER_LOG=str(tmp_path / "docker.log"),
+               DOCKER_UP=str(tmp_path / "docker-up"))
     for k in ("ALEDGER_OLLAMA_HOST", "OLLAMA_HOST",
               "ALEDGER_INSTALL_EXTRAS", "COMPOSE_FILE",
               "XDG_CACHE_HOME", "ALEDGER_OLLAMA_PROXY"):
@@ -361,3 +371,94 @@ def test_compose_and_refresh_contract():
     assert "--ollama-host-network" in refresh
     assert "11435" in refresh
     assert os.access(PROXY, os.X_OK)
+
+
+def test_proxy_multi_bind_two_loopbacks_and_lan_refused(tmp_path):
+    fake = _FakeOllama(); fake.start()
+    listen = _free_port()
+    state = tmp_path / "ollama-proxy.state"
+    proc = subprocess.Popen(
+        [sys.executable, str(PROXY),
+         "--bind", "127.0.0.1", "--bind", "127.0.0.2",
+         "--listen-port", str(listen),
+         "--target-port", str(fake.port),
+         "--state-file", str(state)],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True)
+    try:
+        for addr in ("127.0.0.1", "127.0.0.2"):
+            for _ in range(50):
+                if subprocess.run(
+                        [sys.executable, str(PROXY), "--probe-http",
+                         f"{addr}:{listen}"]).returncode == 0:
+                    break
+                time.sleep(0.1)
+            else:
+                raise AssertionError(f"proxy never listened {addr}")
+        assert "binds=127.0.0.1,127.0.0.2" in state.read_text()
+    finally:
+        proc.send_signal(signal.SIGTERM)
+        out, _ = proc.communicate(timeout=10)
+        fake.sock.close()
+    assert proc.returncode == 0, out
+    assert "127.0.0.1,127.0.0.2" in out
+    # One LAN bind in the list refuses the whole start.
+    bad = subprocess.run(
+        [sys.executable, str(PROXY), "--bind", "127.0.0.1",
+         "--bind", "192.168.1.5", "--listen-port", str(listen),
+         "--target-port", str(fake.port)],
+        capture_output=True, text=True, timeout=10)
+    assert bad.returncode == 1
+    assert "refusing to bind 192.168.1.5" in bad.stderr
+
+
+def test_refresh_compose_gateway_mismatch_rebinds(tmp_path):
+    # David Dec 25: proxy healthy on docker0 (stubbed 127.0.0.1),
+    # container host.docker.internal = compose gateway
+    # (stubbed 127.0.0.2, != docker0) -> refused. Refresh must
+    # learn it after compose up, rebind including it, probe OK.
+    port = _free_port()
+    try:
+        proc, _ = _run_refresh(tmp_path, LOOPBACK_SS,
+                               proxy_port=port,
+                               gateway_ip="127.0.0.2")
+        out = proc.stdout + proc.stderr
+        assert proc.returncode == 0, out
+        assert ("container host.docker.internal -> 127.0.0.2"
+                in out)
+        assert "gateway mismatch" in out
+        state = (tmp_path / "cache"
+                 / "ollama-proxy.state").read_text()
+        assert "binds=127.0.0.1,127.0.0.2" in state
+        with socket.create_connection(("127.0.0.2", port),
+                                      timeout=3):
+            pass  # really listening on compose gateway too
+        assert ("AI verdict: Ollama reachable from container "
+                "via bridge proxy") in out
+    finally:
+        _kill_proxy(tmp_path)
+
+
+def test_refresh_diagnose_gateway_mismatch_verdict(tmp_path):
+    # Proxy already engaged on docker0 only; container dials a
+    # different gateway and is refused. Diagnose must name the
+    # mismatch and next command must be the rebind refresh, not
+    # "engages the proxy".
+    cache = tmp_path / "cache"; cache.mkdir()
+    (cache / "ollama-proxy.state").write_text(
+        "bind=127.0.0.1\nbinds=127.0.0.1\n"
+        "listen_port=11435\ntarget_host=127.0.0.1\n"
+        "target_port=11434\npid=999999\n")
+    (tmp_path / "docker-up").touch()  # container running
+    proc, _ = _run_refresh(tmp_path, LOOPBACK_SS,
+                           args=("--diagnose",),
+                           gateway_ip="127.0.0.2",
+                           probe_error=True)
+    out = proc.stdout + proc.stderr
+    assert proc.returncode == 0, out
+    assert "container host.docker.internal -> 127.0.0.2" in out
+    assert "proxy binds: 127.0.0.1" in out
+    assert "gateway: MISMATCH" in out
+    assert "UNREACHABLE" in out
+    assert "rebinds the Ollama proxy to the container gateway" in out
+    assert "engages the Ollama bridge proxy" not in out

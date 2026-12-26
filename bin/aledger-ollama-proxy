@@ -5,7 +5,10 @@ Why: Ollama commonly binds host loopback only (127.0.0.1:11434).
 The aledger container reaches the host via host-gateway (the
 docker bridge gateway IP), so it can never talk to a loopback-only
 Ollama directly. This proxy binds ONLY the docker bridge gateway
-address (e.g. 172.17.0.1:11435) and forwards to 127.0.0.1:<port>,
+addresses (e.g. 172.17.0.1:11435 and the compose-network gateway
+172.18.0.1:11435 — host-gateway resolves to the gateway of the
+network the container is actually on, which for compose is NOT
+docker0) and forwards to 127.0.0.1:<port>,
 so containers on the docker bridge can reach Ollama while the LAN
 cannot: the bind address is not on any LAN interface, and this
 program refuses to bind anything except loopback (tests/dev) or
@@ -14,8 +17,8 @@ the docker-default private pool 172.16.0.0/12. It never binds
 
 Managed by bin/refresh.sh (pidfile/state/log under
 ~/.cache/aledger/); not meant to be run by hand, but safe to:
-  bin/aledger-ollama-proxy --bind 172.17.0.1 --listen-port 11435 \
-      --target-port 11434
+  bin/aledger-ollama-proxy --bind 172.17.0.1 --bind 172.18.0.1 \
+      --listen-port 11435 --target-port 11434
   bin/aledger-ollama-proxy --validate-bind 172.17.0.1
   bin/aledger-ollama-proxy --probe 172.17.0.1:11435   # listening?
   bin/aledger-ollama-proxy --probe-http 172.17.0.1:11435  # /api/tags
@@ -138,17 +141,34 @@ def handle_conn(client: socket.socket, target_host: str,
          f"{time.monotonic() - started:.1f}s")
 
 
-def serve(bind: str, listen_port: int, target_host: str,
+def serve(binds, listen_port: int, target_host: str,
           target_port: int, pidfile: str = "",
           state_file: str = "") -> int:
-    bind = validate_bind(bind)
+    if isinstance(binds, str):
+        binds = [binds]
+    # Dedupe, validate every bind (any LAN/0.0.0.0 refuses all).
+    binds = list(dict.fromkeys(validate_bind(b) for b in binds))
+    if not binds:
+        raise ValueError("no bind addresses given")
     target_host = validate_target(target_host)
-    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server.bind((bind, listen_port))
-    server.listen(64)
-    server.settimeout(1.0)  # so signal flag is polled
+    servers = []
     stopping = threading.Event()
+    conns = [0]
+    try:
+        for bind in binds:
+            family = (socket.AF_INET6 if ":" in bind
+                      else socket.AF_INET)
+            server = socket.socket(family, socket.SOCK_STREAM)
+            server.setsockopt(socket.SOL_SOCKET,
+                              socket.SO_REUSEADDR, 1)
+            server.bind((bind, listen_port))
+            server.listen(64)
+            server.settimeout(1.0)
+            servers.append(server)
+    except BaseException:
+        for server in servers:
+            server.close()
+        raise
 
     def _stop(signum, _frame):
         stopping.set()
@@ -166,15 +186,17 @@ def serve(bind: str, listen_port: int, target_host: str,
                     exist_ok=True)
         tmp = f"{state_file}.tmp{os.getpid()}"
         with open(tmp, "w", encoding="utf-8") as fh:
-            fh.write(f"bind={bind}\nlisten_port={listen_port}\n"
+            fh.write(f"bind={binds[0]}\n"
+                     f"binds={','.join(binds)}\n"
+                     f"listen_port={listen_port}\n"
                      f"target_host={target_host}\n"
                      f"target_port={target_port}\n"
                      f"pid={os.getpid()}\n")
         os.replace(tmp, state_file)
-    _log(f"listening on {bind}:{listen_port} -> "
+    _log(f"listening on {','.join(binds)}:{listen_port} -> "
          f"{target_host}:{target_port} (pid {os.getpid()})")
-    conns = 0
-    try:
+
+    def _accept(server):
         while not stopping.is_set():
             try:
                 client, _addr = server.accept()
@@ -184,13 +206,23 @@ def serve(bind: str, listen_port: int, target_host: str,
                 if stopping.is_set():
                     break
                 raise
-            conns += 1
+            conns[0] += 1
             threading.Thread(
                 target=handle_conn,
                 args=(client, target_host, target_port),
                 daemon=True).start()
+
+    threads = [threading.Thread(target=_accept, args=(srv,),
+                                 daemon=True)
+               for srv in servers]
+    for t in threads:
+        t.start()
+    try:
+        while not stopping.is_set():
+            stopping.wait(0.5)
     finally:
-        server.close()
+        for server in servers:
+            server.close()
         for path in (pidfile, state_file):
             if path:
                 try:
@@ -199,7 +231,7 @@ def serve(bind: str, listen_port: int, target_host: str,
                             os.unlink(path)
                 except OSError:
                     pass
-        _log(f"stopped after {conns} connection(s)")
+        _log(f"stopped after {conns[0]} connection(s)")
     return 0
 
 
@@ -225,8 +257,9 @@ def probe(addr_port: str, http: bool = False,
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         description="Bridge-only TCP proxy to loopback Ollama.")
-    p.add_argument("--bind", default="172.17.0.1",
-                   help="bridge gateway IP to bind (never 0.0.0.0)")
+    p.add_argument("--bind", action="append", default=[],
+                   help="bridge gateway IP to bind; repeatable "
+                        "(never 0.0.0.0/LAN)")
     p.add_argument("--listen-port", type=int, default=11435)
     p.add_argument("--target-host", default="127.0.0.1")
     p.add_argument("--target-port", type=int, default=11434)
@@ -241,7 +274,8 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     if args.validate_bind:
         try:
-            print(validate_bind(args.validate_bind))
+            print(",".join(validate_bind(b) for b in
+                           args.validate_bind.split(",")))
             return 0
         except ValueError as exc:
             print(f"ollama-proxy: {exc}", file=sys.stderr)
@@ -251,7 +285,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.probe_http:
         return probe(args.probe_http, http=True)
     try:
-        return serve(args.bind, args.listen_port, args.target_host,
+        binds = [b for item in args.bind
+                 for b in item.split(",") if b] or ["172.17.0.1"]
+        return serve(binds, args.listen_port, args.target_host,
                      args.target_port, args.pidfile,
                      args.state_file)
     except (ValueError, OSError) as exc:

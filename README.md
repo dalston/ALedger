@@ -272,8 +272,11 @@ curl `/api/tags` loopback fallback when `ss` misses it;
 Inside the container 127.0.0.1 is the container itself, and
 host Ollama usually binds loopback only — so for a
 loopback-only bind refresh automatically starts a bridge-only
-proxy (`bin/aledger-ollama-proxy`, binds ONLY the docker
-bridge gateway IP :11435, forwards to 127.0.0.1:11434, never
+proxy (`bin/aledger-ollama-proxy`, binds ONLY docker
+bridge gateway IPs (docker0 + compose-network gateway;
+host-gateway is the gateway of the network the container
+is on, not docker0 — refresh learns it after compose up
+and rebinds if needed) :11435, forwards to 127.0.0.1:11434, never
 0.0.0.0/LAN-exposed) and exports
 `ALEDGER_OLLAMA_HOST=http://host.docker.internal:11435`
 (compose `extra_hosts: host-gateway`). No Ollama restart or

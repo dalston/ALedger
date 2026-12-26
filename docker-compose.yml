@@ -8,7 +8,8 @@
 #   below) when Ollama binds wider than loopback. The usual
 #   loopback-only Ollama (127.0.0.1:11434) is handled by
 #   bin/refresh.sh: it auto-starts a bridge-only proxy
-#   (bin/aledger-ollama-proxy, bridge gateway IP:11435 ->
+#   (bin/aledger-ollama-proxy, every bridge gateway IP:11435
+#   incl. this compose network's gateway ->
 #   127.0.0.1:11434, never 0.0.0.0/LAN) and exports
 #   ALEDGER_OLLAMA_HOST=http://host.docker.internal:11435, which
 #   overrides the :11434 default below. Prefer bin/refresh.sh -d

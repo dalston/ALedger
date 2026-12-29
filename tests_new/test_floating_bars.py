@@ -97,11 +97,11 @@ def _assign_html():
 def test_assign_one_top_bar_no_duplicates():
     html = _assign_html()
     # Search row first, assignment bar directly under it,
-    # both inside the one floating stack, before the layout.
+    # both inside the one floating stack, before the list.
     assert (html.index('class="floating-stack assign-stack"')
             < html.index('id="search-box"')
             < html.index('class="assign-bar"')
-            < html.index('class="assign-layout"'))
+            < html.index('class="assign-list-wrap"'))
     for single in ('id="assign-account"', 'id="assign-accept"',
                    'id="assign-ai"', 'id="assign-skip"',
                    'id="assign-undo"', 'id="assign-note"',
@@ -115,10 +115,11 @@ def test_assign_one_top_bar_no_duplicates():
                  "assign-bulk-apply", "assign-quicktag",
                  'class="assign-bulk"'):
         assert gone not in html, gone
-    # Card is transaction content only: no controls inside.
-    card = html[html.index('id="assign-card"'):
-                html.index("assign-help")]
-    assert "<button" not in card and "<input" not in card
+    # Duplicate selected-transaction card is gone entirely;
+    # the list is the only transaction section.
+    for gone in ('id="assign-card"', "assign-layout",
+                 "assign-queue", 'id="assign-mode"'):
+        assert gone not in html, gone
     assert "ASSIGN TO ACCOUNT" in html  # Account, not Category
     assert "CATEGORY" not in html.upper().replace(
         "UNCATEGORIZED", "")

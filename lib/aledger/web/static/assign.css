@@ -4,7 +4,8 @@
    Dec 29 streamline: search row + ONE assignment bar
    (account / quick tag / actions) float together in
    .floating-stack (components.css) across the top;
-   card + list below are transaction content only. */
+   below it the transaction list alone spans the full
+   center panel (duplicate selected card removed). */
 .assign-view{max-width:100%;overflow-x:hidden}
 .assign-view button,.assign-view input,.assign-view .assign-filter{
   min-height:48px}
@@ -26,17 +27,12 @@
   white-space:nowrap;font-variant-numeric:tabular-nums}
 .assign-readonly{background:var(--bg-raised);border-radius:var(--radius);
   padding:10px 14px}
-.assign-layout{display:grid;grid-template-columns:minmax(320px,5fr) 7fr;
-  gap:16px;align-items:start}
-.assign-view.list-only .assign-queue{display:none}
-.assign-view.list-only .assign-layout{grid-template-columns:1fr}
-.assign-card{background:var(--bg-surface);border-radius:var(--radius-lg);
-  box-shadow:var(--shadow);padding:18px}
-.assign-meta{display:flex;justify-content:space-between;
-  color:var(--fg-muted)}
-.assign-desc{font-size:1.6rem;font-weight:700;line-height:1.25;
-  margin:10px 0;overflow-wrap:anywhere}
-.assign-from{color:var(--fg-muted);overflow-wrap:anywhere}
+/* List spans the entire center panel; columns share the
+   width (date | description | from | to | amount | note). */
+.assign-list-wrap{width:100%;max-width:100%;min-width:0}
+.assign-empty{background:var(--bg-surface);
+  border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:18px;font-size:1.1rem}
 .assign-bar{margin-top:6px;background:var(--bg-raised);
   border-radius:var(--radius);padding:6px 8px}
 .assign-bar-row{display:flex;flex-wrap:wrap;gap:6px;
@@ -76,7 +72,10 @@
   font-size:.9rem}
 .assign-list-head .assign-select-all{width:24px;height:24px;
   min-height:24px;flex:0 0 24px;margin:0}
-.assign-row{display:flex;gap:10px;align-items:center;min-height:48px;
+.assign-row{display:grid;gap:10px;align-items:center;
+  grid-template-columns:24px 7.5rem minmax(180px,2fr)
+    minmax(140px,1fr) minmax(140px,1fr) minmax(90px,auto) 44px;
+  min-height:48px;width:100%;box-sizing:border-box;
   background:var(--bg-surface);border-radius:var(--radius);
   padding:6px 10px;cursor:pointer;min-width:0}
 .assign-row.cursor{background:var(--highlighted-bg);
@@ -84,18 +83,26 @@
 .assign-row[aria-selected="true"]{box-shadow:var(--selected-ring)}
 .assign-row .assign-select{width:24px;height:24px;min-height:24px;
   flex:0 0 24px;margin:0}
-.assign-row-date{color:var(--fg-muted);flex:none}
-.assign-row.cursor .assign-row-date{color:inherit}
-.assign-row-desc{flex:1;min-width:0;overflow-wrap:anywhere}
-.assign-row-acct{color:inherit;overflow-wrap:anywhere}
+.assign-row-date{color:var(--fg-muted);white-space:nowrap;
+  font-variant-numeric:tabular-nums}
+.assign-row.cursor .assign-row-date,
+.assign-row.cursor .assign-row-from{color:inherit}
+.assign-row-desc{min-width:0;overflow-wrap:anywhere}
+.assign-row-from{color:var(--fg-muted);min-width:0;
+  overflow-wrap:anywhere}
+.assign-row-acct{color:inherit;min-width:0;
+  overflow-wrap:anywhere}
+.assign-row .num{text-align:right;white-space:nowrap;
+  font-variant-numeric:tabular-nums}
 .assign-tag-chip{min-height:32px;font-size:.85rem;margin-left:6px}
 @keyframes assign-flash{from{background:var(--green)}to{background:transparent}}
-.assign-flash .assign-card{animation:assign-flash .6s ease}
+.assign-flash .assign-row.cursor{animation:assign-flash .6s ease}
 /* Phone / narrow: single column; the floating top bar
    carries every action (44-48px targets), no thumb bar. */
 @media (max-width:720px){
-  .assign-layout{grid-template-columns:1fr}
-  .assign-desc{font-size:1.35rem}
+  .assign-row{grid-template-columns:24px minmax(0,2fr)
+    minmax(0,1fr) auto 44px;gap:8px}
+  .assign-row-date,.assign-row-from{display:none}
   .assign-account-field{flex-basis:100%}
   .assign-filters .assign-filter,.assign-filters button,
   .assign-search input,.assign-search button{min-height:44px}
@@ -107,8 +114,6 @@
 /* Short landscape phones: height is scarce — bar rows go
    single-line scrollable, help hides, targets stay 44px. */
 @media (max-height:480px) and (orientation:landscape){
-  .assign-desc{font-size:1.15rem;margin:4px 0}
-  .assign-card{padding:10px}
   .assign-help,.assign-title{display:none}
   .assign-bar-row{flex-wrap:nowrap;overflow-x:auto;
     scrollbar-width:none;padding-bottom:2px}

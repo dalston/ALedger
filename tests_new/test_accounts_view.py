@@ -86,9 +86,10 @@ def test_digit_shortcuts_1_to_9_then_0_files():
 
 # ---- 2. Assign view markup --------------------------------
 
-def test_assign_view_card_progress_filters_quicktag():
+def test_assign_view_list_progress_filters_quicktag():
     html = render_assign_content(_data(), can_write=True)
-    for needle in ('id="assign-card"', "CAFE &lt;b&gt;ONE&lt;/b&gt;",
+    for needle in ('class="assign-list-wrap"',
+                   "CAFE &lt;b&gt;ONE&lt;/b&gt;",
                    "$5.00", "assets:bank:checking",
                    "Suggested: expenses:food:cafe", "82%",
                    "seen before", 'id="assign-account"',
@@ -148,7 +149,7 @@ def test_assign_css_contract():
     css = _read(STATIC / "assign.css")
     assert "min-height:48px" in css
     assert "@media (max-width:720px)" in css
-    assert "grid-template-columns:1fr" in css
+    assert ".assign-list-wrap{width:100%" in css  # full-width list
     # Dec 29: no thumb bar; actions float in the top bar
     assert "thumbbar" not in css
     assert ".assign-bar{" in css

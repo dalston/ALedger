@@ -5,7 +5,9 @@ static/assign.css. Route GET /assign -> render_assign_view
 (/accounts redirects); data from services.rapid_assign.
 Layout (Dec 29): search row + ONE assignment bar (account/
 quick-tag/actions) float together in .floating-stack at
-the top; card/list below carry transaction content only.
+the top; below it the transaction list alone spans the
+full center panel (the duplicate selected-transaction
+card on the left was removed at David's direction).
 
 Signature follows views.py: renderers take (data: dict,
 can_write: bool) -> content str; render_page wraps it.
@@ -104,24 +106,6 @@ def _conf(sug: dict) -> str:
         bits.append("new account")
     return " · ".join(bits)
 
-def _card(item, dis: str) -> str:
-    """Queue card: transaction content ONLY. Every control
-    (account/tags/actions) lives in the floating top bar
-    (_top_bar) so nothing is duplicated or scattered."""
-    if item is None:
-        return ('<div class="assign-card assign-empty" '
-                'id="assign-card"><p class="assign-desc">'
-                'Queue clear 🎉</p><p>Nothing left to assign '
-                'for this filter.</p></div>')
-    return f"""<div class="assign-card" id="assign-card"
- data-index="{esc(item['index'])}">
-<div class="assign-meta"><span id="assign-date">{esc(item['date'])}</span>
-<span id="assign-amount" class="num">{esc(item['amount'])}</span></div>
-<p class="assign-desc" id="assign-desc">{esc(item['description'])}</p>
-<p class="assign-from">From <span id="assign-from">{esc(item['from_account'] or '—')}</span>
-· now <span id="assign-current">{esc(item['account'] or '—')}</span></p>
-</div>"""
-
 def _top_bar(item, dis: str, quick_chips: str,
              progress: str = "") -> str:
     """ONE streamlined assignment bar (David Dec 29): account,
@@ -195,15 +179,21 @@ def _rows(queue: list, dis: str) -> str:
             f'aria-label="Select transaction">'
             f'<span class="assign-row-date">{esc(t["date"])}</span>'
             f'<span class="assign-row-desc">{esc(t["description"])} {tags}</span>'
-            f'<span class="assign-row-acct">{esc(sug or t["account"])}</span>'
+            f'<span class="assign-row-from" '
+            f'title="From {esc(t["from_account"] or "—")}">'
+            f'{esc(t["from_account"] or "—")}</span>'
+            f'<span class="assign-row-acct" '
+            f'title="To {esc(sug or t["account"] or "—")}">'
+            f'{esc(sug or t["account"])}</span>'
             f'<span class="num">{esc(t["amount"])}</span>'
             f'<button type="button" class="icon-btn assign-note-btn'
             f'{" has-note" if t.get("note") else ""}" '
             f'data-assign-note="{esc(t["index"])}" '
             f'data-tip="{esc(t.get("note") or "Add note (Shift+N)")}" '
             f'aria-label="{esc("Note (Shift+N): " + t["note"] if t.get("note") else "Add note (Shift+N)")}">✎</button></li>')
-    return "".join(out) or ('<li class="empty">No transactions '
-                             'in this queue</li>')
+    return "".join(out) or (
+        '<li class="empty assign-empty">Queue clear 🎉 — '
+        'nothing left to assign for this filter.</li>')
 
 def render_assign_content(data: dict,
                           can_write: bool = False) -> str:
@@ -258,14 +248,17 @@ def render_assign_content(data: dict,
  aria-label="Search queue (unified search language)"
  title="Fuzzy · &quot;exact phrase&quot; · /regex/ · -exclude · $amount">
 <button type="submit">Search</button></form>
-<button id="assign-mode" type="button" aria-pressed="false"
- title="Toggle list-only mode">☰ List</button></div>
+</div>
 {_top_bar(queue[0] if queue else None, dis, quick_chips,
  f"{1 if queue else 0} of {total} · {len(queue)} remaining")}
 </div>
-<div class="assign-layout">
-<section class="assign-queue" aria-label="Assign queue">
-{_card(queue[0] if queue else None, dis)}
+<section class="assign-list-wrap" aria-label="Queue list">
+<div class="assign-list-head"><input type="checkbox"
+ class="select-all-check assign-select-all" id="assign-select-all"
+ aria-label="Select all visible transactions"
+ title="Select all visible transactions" {dis}><span>Select all visible</span>
+</div>
+<ul class="assign-list" id="assign-list">{_rows(queue, dis)}</ul>
 <p class="assign-help">Type to assign (starts
 <kbd>expenses:</kbd>) · <kbd>Enter</kbd> assign selected/current ·
 <kbd>Esc</kbd> revert field · <kbd>⇧I</kbd> Ask AI ·
@@ -275,13 +268,6 @@ def render_assign_content(data: dict,
 <kbd>Space</kbd>/<kbd>v</kbd> select · <kbd>⇧E</kbd> Editing ·
 <kbd>Alt</kbd>+<kbd>T</kbd> date range</p>
 </section>
-<section class="assign-list-wrap" aria-label="Queue list">
-<div class="assign-list-head"><input type="checkbox"
- class="select-all-check assign-select-all" id="assign-select-all"
- aria-label="Select all visible transactions"
- title="Select all visible transactions" {dis}><span>Select all visible</span></div>
-<ul class="assign-list" id="assign-list">{_rows(queue, dis)}</ul>
-</section></div>
 <datalist id="assign-account-list">{accounts}</datalist>
 <script type="application/json" id="assign-data">{payload}</script>
 </div>"""

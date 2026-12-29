@@ -1,12 +1,11 @@
 """web.assign_view — Assign rapid-assign view (shortcut 5).
 
 Server render only; behaviour in static/assign.js +
-static/assign.css. Coordinator wiring (not this slice):
-route GET /assign -> render_assign_view (/accounts redirects)(data, can_write)
-(or register render_assign_content in views._RENDERERS),
-whitelist assign.js/assign.css/agent-chat.js/ai-suggest.js
-in static_routes, and fill the data keys below from
-services.rapid_assign.build_queue / quick_tags.
+static/assign.css. Route GET /assign -> render_assign_view
+(/accounts redirects); data from services.rapid_assign.
+Layout (Dec 29): search row + ONE assignment bar (account/
+quick-tag/actions) float together in .floating-stack at
+the top; card/list below carry transaction content only.
 
 Signature follows views.py: renderers take (data: dict,
 can_write: bool) -> content str; render_page wraps it.
@@ -38,7 +37,6 @@ from .shell import page_qs, render_page
 
 __all__ = ["render_assign_content", "render_assign_view", "render_accounts_view"]
 
-
 def _suggestion(item: dict) -> dict:
     raw = item.get("suggestion") or item.get("suggested") or {}
     if isinstance(raw, str):
@@ -52,7 +50,6 @@ def _suggestion(item: dict) -> dict:
             "source": str(raw.get("source") or ""),
             "rationale": str(raw.get("rationale") or ""),
             "is_new": bool(raw.get("is_new"))}
-
 
 def _item(raw: dict) -> dict:
     return {"index": raw.get("index"),
@@ -71,7 +68,6 @@ def _item(raw: dict) -> dict:
             "note": str(raw.get("note") or ""),
             "suggestion": _suggestion(raw)}
 
-
 def _tag_counts(data: dict) -> list:
     raw = data.get("assign_tag_counts") or {}
     if isinstance(raw, dict):
@@ -84,7 +80,6 @@ def _tag_counts(data: dict) -> list:
         elif isinstance(r, dict) and r.get("tag"):
             out.append((str(r["tag"]), int(r.get("count") or 0)))
     return out
-
 
 def _quick_tags(data: dict) -> list:
     out = []
@@ -99,7 +94,6 @@ def _quick_tags(data: dict) -> list:
             out.append(tag)
     return out
 
-
 def _conf(sug: dict) -> str:
     bits = []
     if sug["source"]:
@@ -110,17 +104,15 @@ def _conf(sug: dict) -> str:
         bits.append("new account")
     return " · ".join(bits)
 
-
 def _card(item, dis: str) -> str:
+    """Queue card: transaction content ONLY. Every control
+    (account/tags/actions) lives in the floating top bar
+    (_top_bar) so nothing is duplicated or scattered."""
     if item is None:
         return ('<div class="assign-card assign-empty" '
                 'id="assign-card"><p class="assign-desc">'
                 'Queue clear 🎉</p><p>Nothing left to assign '
                 'for this filter.</p></div>')
-    sug = item["suggestion"]
-    value = sug["account"] or item["account"]
-    meta = " · ".join(x for x in (
-        _conf(sug), sug["rationale"]) if x)
     return f"""<div class="assign-card" id="assign-card"
  data-index="{esc(item['index'])}">
 <div class="assign-meta"><span id="assign-date">{esc(item['date'])}</span>
@@ -128,17 +120,33 @@ def _card(item, dis: str) -> str:
 <p class="assign-desc" id="assign-desc">{esc(item['description'])}</p>
 <p class="assign-from">From <span id="assign-from">{esc(item['from_account'] or '—')}</span>
 · now <span id="assign-current">{esc(item['account'] or '—')}</span></p>
+</div>"""
+
+def _top_bar(item, dis: str, quick_chips: str,
+             progress: str = "") -> str:
+    """ONE streamlined assignment bar (David Dec 29): account,
+    quick tag, and every assignment action in a single bar
+    across the top, directly under the search row, inside
+    the floating stack. One account field serves current +
+    selected rows (Accept assigns the selection when any)."""
+    sug = item["suggestion"] if item else {
+        "account": "", "confidence": None, "source": "",
+        "rationale": "", "is_new": False}
+    value = sug["account"] or (item["account"] if item else "")
+    meta = " · ".join(x for x in (_conf(sug), sug["rationale"]) if x)
+    sugg = (("Suggested: " + sug["account"] +
+             ((" — " + meta) if meta else ""))
+            if sug["account"] else "")
+    return f"""<div class="assign-bar" role="toolbar"
+ aria-label="Assign account, quick tag, and actions">
+<div class="assign-bar-row assign-bar-main">
 <label class="field assign-account-field"><span>ASSIGN TO ACCOUNT</span>
 <input id="assign-account" type="text" list="assign-account-list"
  autocomplete="off" value="{esc(value)}"
  placeholder="expenses:…" {dis}></label>
-<p class="assign-suggestion" id="assign-suggestion">{esc(('Suggested: ' + sug['account']) if sug['account'] else '')}{esc((' — ' + meta) if meta and sug['account'] else '')}</p>
-<span id="assign-ai-proposal" class="assign-proposal"></span>
-<label class="assign-learn"><input type="checkbox"
- id="assign-learn" {dis}> Learn rule for this description</label>
 <div class="assign-actions">
 <button id="assign-accept" class="btn-primary" type="button" {dis}
- title="Accept account and advance (Enter)">✓ Accept</button>
+ title="Accept account and advance (Enter); assigns every selected row when a selection exists">✓ Accept</button>
 <button id="assign-ai" type="button" {dis}
  title="Ask AI — auto-assign account (Shift+I)">✦ Ask AI</button>
 <button id="assign-note" type="button"
@@ -147,8 +155,25 @@ def _card(item, dis: str) -> str:
  title="Skip for now (s)">Skip</button>
 <button id="assign-undo" type="button" {dis}
  title="Undo last entry (u)">Undo</button>
+</div></div>
+<div class="assign-bar-row assign-bar-sub">
+<p class="assign-suggestion" id="assign-suggestion">{esc(sugg)}</p>
+<span id="assign-ai-proposal" class="assign-proposal"></span>
+<label class="assign-learn"><input type="checkbox"
+ id="assign-learn" {dis}> Learn rule</label>
+<span class="assign-progress" id="assign-progress" role="status">{esc(progress)}</span>
+</div>
+<div class="assign-bar-row assign-bar-tag" aria-label="Quick tag">
+<span class="assign-bar-label">Quick tag</span>
+<span id="assign-quick-chips">{quick_chips}</span>
+<input id="assign-tag-input" type="text" autocomplete="off"
+ placeholder="new tag (T)" aria-label="Quick tag name" {dis}>
+<button id="assign-tag-apply" type="button" {dis}
+ title="Tag current / selected rows">Tag</button>
+<span id="assign-selected-count" role="status">0 selected</span>
+<button id="assign-select-tagged" type="button" {dis}
+ title="Select every row carrying the quick-tag">Select all tagged</button>
 </div></div>"""
-
 
 def _rows(queue: list, dis: str) -> str:
     out = []
@@ -179,7 +204,6 @@ def _rows(queue: list, dis: str) -> str:
             f'aria-label="{esc("Note (Shift+N): " + t["note"] if t.get("note") else "Add note (Shift+N)")}">✎</button></li>')
     return "".join(out) or ('<li class="empty">No transactions '
                              'in this queue</li>')
-
 
 def render_assign_content(data: dict,
                           can_write: bool = False) -> str:
@@ -222,7 +246,8 @@ def render_assign_content(data: dict,
               'disabled.</p>')
     return f"""<div class="assign-view" id="assign-view"
  data-can-write="{'1' if can_write else '0'}">
-<h2>Assign — rapid assign</h2>{notice}
+<h2 class="assign-title">Assign — rapid assign</h2>{notice}
+<div class="floating-stack assign-stack">
 <div class="assign-filters" role="group" aria-label="Queue filter">
 {''.join(chips)}
 <form class="assign-search" method="get" action="/assign">
@@ -235,32 +260,18 @@ def render_assign_content(data: dict,
 <button type="submit">Search</button></form>
 <button id="assign-mode" type="button" aria-pressed="false"
  title="Toggle list-only mode">☰ List</button></div>
-<p class="assign-progress" id="assign-progress" role="status">
-{1 if queue else 0} of {total} · {len(queue)} remaining</p>
+{_top_bar(queue[0] if queue else None, dis, quick_chips,
+ f"{1 if queue else 0} of {total} · {len(queue)} remaining")}
+</div>
 <div class="assign-layout">
 <section class="assign-queue" aria-label="Assign queue">
 {_card(queue[0] if queue else None, dis)}
-<div class="assign-quicktag" aria-label="Quick tag">
-<span>Quick tag:</span><span id="assign-quick-chips">{quick_chips}</span>
-<input id="assign-tag-input" type="text" autocomplete="off"
- placeholder="new tag (T)" aria-label="Quick tag name" {dis}>
-<button id="assign-tag-apply" type="button" {dis}
- title="Tag current / selected rows">Tag</button></div>
-<div class="assign-bulk" aria-label="Bulk assign">
-<span id="assign-selected-count" role="status">0 selected</span>
-<button id="assign-select-tagged" type="button" {dis}
- title="Select every row carrying the quick-tag above">Select all tagged</button>
-<input id="assign-bulk-account" type="text"
- list="assign-account-list" autocomplete="off"
- placeholder="Bulk assign account (B)" aria-label="Bulk assign account" {dis}>
-<button id="assign-bulk-apply" type="button" {dis}>Assign selected</button>
-</div>
 <p class="assign-help">Type to assign (starts
 <kbd>expenses:</kbd>) · <kbd>Enter</kbd> assign selected/current ·
 <kbd>Esc</kbd> revert field · <kbd>⇧I</kbd> Ask AI ·
 <kbd>⇧N</kbd> note · <kbd>j</kbd>/<kbd>k</kbd> next/prev ·
-<kbd>E</kbd> edit account · <kbd>T</kbd> quick-tag ·
-<kbd>s</kbd> skip · <kbd>u</kbd> undo · <kbd>B</kbd> bulk ·
+<kbd>E</kbd>/<kbd>B</kbd> edit account · <kbd>T</kbd> quick-tag ·
+<kbd>s</kbd> skip · <kbd>u</kbd> undo ·
 <kbd>Space</kbd>/<kbd>v</kbd> select · <kbd>⇧E</kbd> Editing ·
 <kbd>Alt</kbd>+<kbd>T</kbd> date range</p>
 </section>
@@ -273,12 +284,7 @@ def render_assign_content(data: dict,
 </section></div>
 <datalist id="assign-account-list">{accounts}</datalist>
 <script type="application/json" id="assign-data">{payload}</script>
-<div class="assign-thumbbar" aria-label="Quick actions">
-<button id="assign-thumb-skip" type="button" {dis}>Skip</button>
-<button id="assign-thumb-tag" type="button" {dis}>Tag</button>
-<button id="assign-thumb-accept" class="btn-primary" type="button" {dis}>✓ Accept</button>
-</div></div>"""
-
+</div>"""
 
 def render_assign_view(data: dict,
                          can_write: bool = False) -> str:
@@ -286,6 +292,5 @@ def render_assign_view(data: dict,
     return render_page(data, "assign", "Assign",
                        render_assign_content(data, can_write),
                        can_write)
-
 
 render_accounts_view = render_assign_view  # legacy alias

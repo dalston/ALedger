@@ -75,7 +75,11 @@ def _search_bar(data, view):
                           for k, v in hidden)
     reset = _link(data, view, account=[], search="", sort="",
                   uncategorized="")
-    return f"""<form class="global-search-bar" method="get"
+    # Floating stack: search floats/sticky at the top of
+    # #content (minimal height) while content scrolls
+    # beneath; header + period bar are fixed rows above.
+    return f"""<div class="floating-stack search-stack">
+<form class="global-search-bar" method="get"
  action="{_PATHS[view]}">
 <a class="reset-filters-btn" href="{reset}"
  title="Clear all filters except the date range (Alt+Shift+A)">↺</a>
@@ -88,7 +92,7 @@ def _search_bar(data, view):
 <span class="filter-tags">{''.join(pills)}</span>
 <button type="submit">Search</button>
 <span id="search-error" class="search-error" role="alert"
- {'hidden' if not data.get('search_error') else ''}>{esc(data.get('search_error') or '')}</span></form>"""
+ {'hidden' if not data.get('search_error') else ''}>{esc(data.get('search_error') or '')}</span></form></div>"""
 
 
 

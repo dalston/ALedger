@@ -1,11 +1,20 @@
-/* Accounts rapid-assign view + Agent chat + AI-suggest
+/* Assign rapid-assign view + Agent chat + AI-suggest
    chips (loaded on every page via shell.py). Theme vars
-   only; panes by background/shadow, no border lines. */
+   only; panes by background/shadow, no border lines.
+   Dec 29 streamline: search row + ONE assignment bar
+   (account / quick tag / actions) float together in
+   .floating-stack (components.css) across the top;
+   card + list below are transaction content only. */
 .assign-view{max-width:100%;overflow-x:hidden}
 .assign-view button,.assign-view input,.assign-view .assign-filter{
   min-height:48px}
-.assign-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;
-  margin:8px 0}
+.assign-title{font-size:1.15rem;margin:0 0 6px}
+.assign-filters{display:flex;flex-wrap:wrap;gap:6px;
+  align-items:center}
+.assign-filters .assign-filter,.assign-filters button{
+  min-height:36px}
+.assign-search input{min-height:36px;padding:4px 10px}
+.assign-search button{min-height:36px;padding:4px 12px}
 .assign-filter{display:inline-flex;align-items:center;padding:0 14px;
   border-radius:var(--radius);background:var(--bg-raised);
   color:var(--fg);text-decoration:none}
@@ -13,7 +22,8 @@
   font-weight:700}
 .assign-search{display:flex;gap:8px;flex:1 1 220px;min-width:0}
 .assign-search input{flex:1;min-width:0}
-.assign-progress{color:var(--fg-muted);margin:4px 0 10px}
+.assign-progress{color:var(--fg-muted);margin-left:auto;
+  white-space:nowrap;font-variant-numeric:tabular-nums}
 .assign-readonly{background:var(--bg-raised);border-radius:var(--radius);
   padding:10px 14px}
 .assign-layout{display:grid;grid-template-columns:minmax(320px,5fr) 7fr;
@@ -27,20 +37,34 @@
 .assign-desc{font-size:1.6rem;font-weight:700;line-height:1.25;
   margin:10px 0;overflow-wrap:anywhere}
 .assign-from{color:var(--fg-muted);overflow-wrap:anywhere}
-.assign-account-field input{font-size:1.15rem;width:100%}
-.assign-suggestion{color:inherit;font-weight:600;min-height:1.2em;
-  overflow-wrap:anywhere}
-.assign-proposal{display:flex;flex-wrap:wrap;gap:8px;align-items:center;
-  margin:6px 0}
-.assign-learn{display:flex;gap:8px;align-items:center;min-height:48px}
+.assign-bar{margin-top:6px;background:var(--bg-raised);
+  border-radius:var(--radius);padding:6px 8px}
+.assign-bar-row{display:flex;flex-wrap:wrap;gap:6px;
+  align-items:center;min-width:0}
+.assign-bar-row + .assign-bar-row{margin-top:6px}
+.assign-account-field{flex:2 1 240px;min-width:0;display:flex;
+  align-items:center;gap:8px}
+.assign-account-field span{font-size:.78rem;font-weight:700;
+  letter-spacing:.4px;color:var(--fg-muted);white-space:nowrap}
+.assign-account-field input{font-size:1.08rem;flex:1;
+  min-width:0;min-height:44px}
+.assign-bar-label{font-weight:700;color:var(--fg-muted);
+  white-space:nowrap}
+.assign-bar-tag input{flex:1 1 130px;min-width:0}
+#assign-selected-count{font-weight:700;white-space:nowrap;
+  font-variant-numeric:tabular-nums}
+.assign-suggestion{color:inherit;font-weight:600;
+  overflow-wrap:anywhere;min-width:0}
+.assign-proposal{display:flex;flex-wrap:wrap;gap:6px;
+  align-items:center}
+.assign-learn{display:flex;gap:6px;align-items:center;
+  min-height:36px;white-space:nowrap}
 .assign-learn input{width:24px;height:24px;min-height:24px}
-.assign-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.assign-actions button{flex:1 1 120px;font-size:1.05rem}
-#assign-accept{flex:2 1 160px}
-.assign-quicktag,.assign-bulk{display:flex;flex-wrap:wrap;gap:8px;
-  align-items:center;margin-top:12px;background:var(--bg-surface);
-  border-radius:var(--radius-lg);padding:10px}
-.assign-quicktag input,.assign-bulk input{flex:1 1 140px;min-width:0}
+.assign-actions{display:flex;flex-wrap:wrap;gap:6px;
+  flex:1 1 auto}
+.assign-actions button{flex:1 1 92px;font-size:1rem;
+  min-height:44px}
+#assign-accept{flex:2 1 130px;font-weight:700}
 .assign-quick-chip,.assign-tag-chip{background:var(--bg-raised);
   color:var(--fg);border-radius:999px;padding:0 14px}
 .assign-help{color:var(--fg-muted);font-size:.9rem}
@@ -65,32 +89,32 @@
 .assign-row-desc{flex:1;min-width:0;overflow-wrap:anywhere}
 .assign-row-acct{color:inherit;overflow-wrap:anywhere}
 .assign-tag-chip{min-height:32px;font-size:.85rem;margin-left:6px}
-.assign-thumbbar{display:none}
 @keyframes assign-flash{from{background:var(--green)}to{background:transparent}}
 .assign-flash .assign-card{animation:assign-flash .6s ease}
-/* Phone / narrow: single column, sticky thumb bar. */
+/* Phone / narrow: single column; the floating top bar
+   carries every action (44-48px targets), no thumb bar. */
 @media (max-width:720px){
   .assign-layout{grid-template-columns:1fr}
   .assign-desc{font-size:1.35rem}
-  .assign-actions{display:none}
-  .assign-thumbbar{display:flex;gap:8px;position:sticky;bottom:0;
-    background:var(--bg-surface);box-shadow:var(--shadow-lg);
-    padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));
-    z-index:5}
-  .assign-thumbbar button{flex:1;min-height:56px;font-size:1.05rem}
-  #assign-thumb-accept{flex:2}
+  .assign-account-field{flex-basis:100%}
+  .assign-filters .assign-filter,.assign-filters button,
+  .assign-search input,.assign-search button{min-height:44px}
+  .assign-actions button{flex:1 1 30%;min-height:48px}
+  #assign-accept{flex:2 1 46%}
+  .assign-bar-tag input{flex:1 1 110px}
   .assign-row-date{display:none}
 }
-/* Short landscape phones: compact card, bar stays reachable. */
+/* Short landscape phones: height is scarce — bar rows go
+   single-line scrollable, help hides, targets stay 44px. */
 @media (max-height:480px) and (orientation:landscape){
   .assign-desc{font-size:1.15rem;margin:4px 0}
   .assign-card{padding:10px}
-  .assign-help{display:none}
-  .assign-thumbbar{display:flex;gap:8px;position:sticky;bottom:0;
-    background:var(--bg-surface);box-shadow:var(--shadow-lg);
-    padding:6px;z-index:5}
-  .assign-thumbbar button{flex:1;min-height:48px}
-  #assign-thumb-accept{flex:2}
+  .assign-help,.assign-title{display:none}
+  .assign-bar-row{flex-wrap:nowrap;overflow-x:auto;
+    scrollbar-width:none;padding-bottom:2px}
+  .assign-bar-row>*{flex:none}
+  .assign-account-field{flex:1 1 220px}
+  .assign-actions button{min-height:44px}
 }
 /* Agent chat (right panel). */
 .agent-head{display:flex;justify-content:space-between;align-items:center;

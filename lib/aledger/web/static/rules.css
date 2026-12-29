@@ -3,9 +3,10 @@
    only), shadows never shift layout, theme vars only so
    dark/light/forest all work, rem sizes so font +/- scales. */
 #rules-app{max-width:1100px;margin:0 auto;padding:4px 2px 24px}
-.rules-toolbar{display:flex;flex-wrap:wrap;gap:8px;
-  align-items:center;margin-bottom:10px}
-#rules-search{flex:2 1 220px;min-width:0;padding:8px 11px}
+.rules-toolbar{display:flex;flex-wrap:wrap;gap:6px;
+  align-items:center}
+#rules-search{flex:2 1 200px;min-width:0;padding:4px 10px;
+  min-height:36px}
 #rules-file{flex:1 1 180px;min-width:0;max-width:340px;
   padding:8px 10px}
 #rules-save{flex:none;padding:8px 20px}
@@ -17,15 +18,15 @@
   margin-left:auto;text-align:right}
 .rules-banner{background:var(--bg-raised);color:var(--fg);
   border-radius:var(--radius);box-shadow:var(--shadow-sm),
-  inset 3px 0 0 var(--yellow);padding:9px 13px;
-  margin-bottom:10px;font-size:.93rem}
+  inset 3px 0 0 var(--yellow);padding:7px 11px;
+  margin-top:6px;font-size:.93rem}
 .rules-banner[hidden]{display:none}
 .rules-banner .rules-banner-item{display:block;color:var(--fg-muted)}
-/* Bulk bar: sticky under the pinned period bar while selecting */
-.rules-bulk{position:sticky;top:0;z-index:5;display:flex;
-  flex-wrap:wrap;gap:8px;align-items:center;
-  background:var(--bg-raised);border-radius:var(--radius-lg);
-  box-shadow:var(--shadow);padding:9px 12px;margin-bottom:10px}
+/* Bulk bar: inside the floating stack under the search
+   toolbar, so it floats with it while selecting. */
+.rules-bulk{display:flex;flex-wrap:wrap;gap:6px;
+  align-items:center;background:var(--bg-raised);
+  border-radius:var(--radius);padding:6px 8px;margin-top:6px}
 .rules-bulk[hidden]{display:none}
 #rules-bulk-count{font-weight:700;white-space:nowrap}
 .rules-ac-wrap{position:relative;flex:1 1 220px;min-width:0;

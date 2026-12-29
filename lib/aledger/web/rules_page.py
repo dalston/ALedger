@@ -93,6 +93,7 @@ def render_rules_content(can_write: bool = False) -> str:
         '</span></div>') if can_write else ""
     return f"""<section id="rules-app" data-can-write="{write}"
  aria-label="Rules editor">
+<div class="floating-stack rules-stack">
 <div class="rules-toolbar" role="toolbar" aria-label="Rules">
 <input id="rules-search" type="search" placeholder="Search rules…"
  title="Fuzzy · &quot;exact phrase&quot; · /regex/ · -exclude · $matches"
@@ -105,7 +106,7 @@ def render_rules_content(can_write: bool = False) -> str:
 </div>
 <div id="rules-banner" class="rules-banner" role="alert" hidden>
 </div>
-{bulk}
+{bulk}</div>
 <div class="rules-head"><span class="rules-check-col"><input type="checkbox" class="select-all-check" id="rules-select-all" aria-label="Select all visible rules" title="Select all visible rules"></span>
 <span>Pattern</span><span>Account</span><span title="Derived from the journal; not editable">Matches</span>
 <span></span></div>

@@ -44,10 +44,25 @@
   font-family:var(--font-mono);white-space:nowrap}
 .acct-row .bal .neg,.neg{color:var(--red)}
 .pos{color:var(--green)}
-/* Global search + filter pills */
-.global-search-bar{display:flex;gap:8px;align-items:center;
-  margin-bottom:12px;flex-wrap:wrap}
-.global-search-bar input{flex:1;min-width:0;padding:7px 10px}
+/* Floating stack (David Dec 29): search bar always floats
+   at the top of #content, minimal height, content scrolls
+   beneath. Header + period bar are fixed grid rows above
+   #content, so the full sticky order is header -> period
+   -> search (-> Assign bar / Rules bulk inside the same
+   stack). Background + shadow separation, no border lines.
+   z 60: above table headers (2)/action tray, below drawers
+   (480-500), period dropdown (300), tooltips/help (1100+). */
+.floating-stack{position:sticky;top:0;z-index:60;
+  background:var(--bg-surface);border-radius:var(--radius-lg);
+  box-shadow:var(--shadow);padding:6px 8px;margin-bottom:12px;
+  min-width:0}
+.floating-stack:focus-within{box-shadow:var(--shadow-lg)}
+/* Global search + filter pills (compact: one short row) */
+.global-search-bar{display:flex;gap:6px;align-items:center;
+  flex-wrap:wrap;min-width:0}
+.global-search-bar input{flex:1 1 160px;min-width:0;
+  padding:4px 10px;min-height:36px}
+.global-search-bar button{padding:4px 12px;min-height:36px}
 .reset-filters-btn{padding:6px 11px}
 .filter-tags{display:flex;gap:6px;flex-wrap:wrap}
 .filter-pill{background:var(--bg-raised);border-radius:999px;

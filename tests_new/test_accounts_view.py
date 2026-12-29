@@ -102,7 +102,6 @@ def test_assign_view_card_progress_filters_quicktag():
                    'data-quick-tag="tmp-trip"',
                    'id="assign-tag-input"',
                    'id="assign-select-tagged"',
-                   'id="assign-bulk-account"',
                    'id="assign-learn"', 'class="assign-row cursor"',
                    'data-tags="tmp-trip"'):
         assert needle in html, needle
@@ -110,16 +109,16 @@ def test_assign_view_card_progress_filters_quicktag():
     assert "\\u003cb\\u003e" in html  # JSON payload escaped
 
 
-def test_assign_view_shortcuts_help_and_thumbbar():
+def test_assign_view_shortcuts_help_and_top_bar():
     html = render_assign_content(_data(), can_write=True)
     for needle in ("<kbd>j</kbd>/<kbd>k</kbd>", "<kbd>Enter</kbd> assign selected/current",
-                   "<kbd>E</kbd> edit account", "<kbd>T</kbd> quick-tag",
+                   "<kbd>E</kbd>/<kbd>B</kbd> edit account", "<kbd>T</kbd> quick-tag",
                    "<kbd>⇧I</kbd> Ask AI", "<kbd>s</kbd> skip",
-                   "<kbd>u</kbd> undo", "<kbd>B</kbd> bulk",
-                   "<kbd>Space</kbd>/<kbd>v</kbd>",
-                   'id="assign-thumb-accept"',
-                   'id="assign-thumb-skip"',
-                   'id="assign-thumb-tag"'):
+                   "<kbd>u</kbd> undo",                    "<kbd>Space</kbd>/<kbd>v</kbd>",
+                   'class="floating-stack assign-stack"',
+                   'class="assign-bar"',
+                   'id="assign-accept"', 'id="assign-skip"',
+                   'id="assign-tag-apply"'):
         assert needle in html, needle
 
 
@@ -150,8 +149,10 @@ def test_assign_css_contract():
     assert "min-height:48px" in css
     assert "@media (max-width:720px)" in css
     assert "grid-template-columns:1fr" in css
-    assert "position:sticky;bottom:0" in css  # thumb bar
-    assert "min-height:56px" in css
+    # Dec 29: no thumb bar; actions float in the top bar
+    assert "thumbbar" not in css
+    assert ".assign-bar{" in css
+    assert "min-height:48px" in css  # phone bar actions
     assert "orientation:landscape" in css
     assert "overflow-x:hidden" in css
     assert "border:" not in css.replace("border-radius", "")

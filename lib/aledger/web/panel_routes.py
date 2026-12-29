@@ -41,6 +41,31 @@ def panel_transactions(handler, parsed, user,
     qs.pop("sort", None)  # newest first, like the panel
     data = build_page_data(organization, qs)
     rows = data.get("page_transactions") or []
+    patterns = [p for p in raw.get("rule_pattern", [])
+                if p.strip()][:50]
+    if patterns:
+        # Rules selection scope: union of transactions whose
+        # description matches any selected rule pattern,
+        # inside the same period/account/search filtered
+        # set (chart_pairs). Cap: first 100 shown, full
+        # count reported; scope line names truncation.
+        from ..rules import Rule
+        matchers = []
+        for pat in patterns:
+            regex = pat.startswith("re:")
+            try:
+                matchers.append(Rule(
+                    pat[3:] if regex else pat, "", regex))
+            except Exception:
+                continue
+        pairs = [(i, t) for i, t in
+                 data.get("chart_pairs") or []
+                 if any(m.matches(t.description)
+                        for m in matchers)]
+        pairs.sort(key=lambda it: (it[1].date, it[0]),
+                   reverse=True)
+        rows = [txn_dict(i - 1, t) for i, t in pairs[:100]]
+        data = {**data, "txn_total": len(pairs)}
     indices_raw = (raw.get("indices", [""])[0] or "").strip()
     if indices_raw:
         # Selected-subset scope (Transactions chart of the
@@ -69,6 +94,7 @@ def panel_transactions(handler, parsed, user,
         "accounts": data.get("account_filters") or [],
         "search": (data.get("search") or "").strip(),
         "uncategorized": bool(data.get("uncategorized_only")),
+        "rule_patterns": patterns,
         "html": mini_txn_rows(
             rows, can_write(handler, user, organization)),
     })

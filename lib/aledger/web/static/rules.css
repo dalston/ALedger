@@ -206,3 +206,27 @@ button.rules-comment:hover{background:var(--bg-raised);
 @media (prefers-reduced-motion:reduce){
   .rules-row,.rules-actions{transition:none}
 }
+/* Ask AI suggested-rules panel (inside floating stack) */
+.rules-ai-panel{background:var(--bg-raised);
+  border-radius:var(--radius);box-shadow:var(--shadow-sm);
+  padding:8px 10px;margin-top:6px;max-height:46vh;
+  overflow:auto}
+.rules-ai-panel[hidden]{display:none}
+.rules-ai-head{display:flex;flex-wrap:wrap;gap:6px;
+  align-items:center;margin-bottom:6px}
+.rules-ai-head b{margin-right:auto}
+.rules-ai-card{background:var(--bg-surface);
+  border-radius:var(--radius);box-shadow:var(--shadow-sm);
+  padding:8px 10px;margin-bottom:6px}
+.rules-ai-title{display:flex;flex-wrap:wrap;gap:6px;
+  align-items:baseline}
+.rules-ai-kind{color:var(--fg-muted);font-size:.82rem;
+  text-transform:uppercase;letter-spacing:.5px}
+.rules-ai-title code{font-family:var(--font-mono)}
+.rules-ai-meta,.rules-ai-examples,.rules-ai-note{
+  color:var(--fg-muted);font-size:.9rem;margin:3px 0}
+.rules-ai-warn{color:var(--yellow);font-size:.9rem;
+  margin:3px 0}
+.rules-ai-actions{display:flex;gap:6px;margin-top:5px}
+.rules-ai-actions button{min-height:44px;padding:6px 14px}
+.rules-row{scroll-margin-top:190px}

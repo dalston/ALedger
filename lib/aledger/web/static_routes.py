@@ -61,6 +61,8 @@ STATIC_FILES = {
     "/static/accounts.js": ("accounts.js",
                             "text/javascript; charset=utf-8"),
     "/static/rules.css": ("rules.css", "text/css; charset=utf-8"),
+    "/static/rules-ai.js": ("rules-ai.js",
+                            "text/javascript; charset=utf-8"),
     "/static/rules.js": ("rules.js",
                         "text/javascript; charset=utf-8"),
     "/static/import.css": ("import.css",

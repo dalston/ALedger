@@ -36,7 +36,8 @@ from ..rules.store import (StoreError, list_rule_files,
 __all__ = ["handle_rules"]
 
 _ROUTES = {"/api/rules/files": "GET", "/api/rules": "GET",
-           "/api/rules/save": "POST", "/api/rules/undo": "POST"}
+           "/api/rules/save": "POST", "/api/rules/undo": "POST",
+           "/api/rules/ai-suggest": "POST"}
 _STATUS = {"bad-input": 400, "not-found": 404, "stale": 409,
            "conflict": 409, "archived": 409, "internal": 500}
 _MAX_RULES = 5000
@@ -123,7 +124,9 @@ def handle_rules(handler, parsed, org_from) -> bool:
             handler._json(400, {"error": err})
             return True
         if set(data) - {"organization", "household", "file",
-                        "rules", "base_hash", "confirm_conflicts"}:
+                        "rules", "base_hash", "confirm_conflicts",
+                        "period", "offset", "begin", "end",
+                        "month", "range", "search", "account"}:
             handler._json(400, {"error": "unknown field(s)"})
             return True
     organization = org_from(qs, handler.headers, data)
@@ -178,6 +181,42 @@ def handle_rules(handler, parsed, org_from) -> bool:
             payload.update(result)
             payload["can_undo"] = True
             handler._json(200, payload)
+        elif parsed.path == "/api/rules/ai-suggest":
+            # Ask AI: analyze uncategorized in the current
+            # period/account/search scope; proposals only,
+            # accepted ones edit unsaved GUI state (Save
+            # diff writes). Write ACL: viewer disabled.
+            from ..ai.suggest import default_candidates
+            from ..services.rules_suggest import suggest_rules
+            from .parity_data import build_page_data
+            submitted, problem = _submitted(
+                {"rules": data.get("rules") or []})
+            if problem:
+                handler._json(400, problem)
+                return True
+            qs = {k: str(data[k]) for k in
+                  ("period", "offset", "begin", "end",
+                   "month", "range", "search")
+                  if data.get(k) not in (None, "")}
+            qs["account"] = [a for a in
+                             data.get("account") or []
+                             if isinstance(a, str)]
+            page = build_page_data(organization, qs)
+            txns = [t for _i, t in
+                    page.get("chart_pairs") or []]
+            existing = [{"id": r.id, "pattern": r.pattern,
+                         "account": r.account}
+                        for r in submitted]
+            accounts = sorted(
+                set(default_candidates(organization)) |
+                {r["account"] for r in existing if r["account"]})
+            result = suggest_rules(txns, existing, accounts)
+            _log(handler, "ai-suggest",
+                 proposals=len(result["proposals"]),
+                 uncategorized=result["uncategorized"])
+            handler._json(200, {"organization": organization,
+                                "file": data.get("file"),
+                                **result})
         else:
             result = undo_rules_file(organization,
                                      data.get("file"))

@@ -187,6 +187,9 @@ def make_handler(acl: ACL, token: str, token_required: bool,
             from .assign_routes import handle_assign
             if handle_assign(self, parsed, self._org_from):
                 return
+            from .rules_routes import handle_rules
+            if handle_rules(self, parsed, self._org_from):
+                return
             from .ai_routes import handle_ai
             if handle_ai(self, parsed, self._org_from):
                 return

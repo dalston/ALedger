@@ -72,7 +72,7 @@
   font-size:.9rem}
 .assign-list-head .assign-select-all{width:24px;height:24px;
   min-height:24px;flex:0 0 24px;margin:0}
-.assign-row{display:grid;gap:10px;align-items:center;
+.assign-row{scroll-margin-top:190px;display:grid;gap:10px;align-items:center;
   grid-template-columns:24px 7.5rem minmax(180px,2fr)
     minmax(140px,1fr) minmax(140px,1fr) minmax(90px,auto) 44px;
   min-height:48px;width:100%;box-sizing:border-box;

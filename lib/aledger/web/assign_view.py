@@ -262,7 +262,9 @@ def render_assign_content(data: dict,
 <p class="assign-help">Type to assign (starts
 <kbd>expenses:</kbd>) · <kbd>Enter</kbd> assign selected/current ·
 <kbd>Esc</kbd> revert field · <kbd>⇧I</kbd> Ask AI ·
-<kbd>⇧N</kbd> note · <kbd>j</kbd>/<kbd>k</kbd> next/prev ·
+<kbd>⇧N</kbd> note · <kbd>j</kbd>/<kbd>k</kbd>/<kbd>↑</kbd>/<kbd>↓</kbd> next/prev ·
+<kbd>PgUp</kbd>/<kbd>PgDn</kbd> page · <kbd>gg</kbd>/<kbd>G</kbd> top/bottom ·
+<kbd>Ctrl</kbd>+<kbd>D</kbd>/<kbd>U</kbd> half-page ·
 <kbd>E</kbd>/<kbd>B</kbd> edit account · <kbd>T</kbd> quick-tag ·
 <kbd>s</kbd> skip · <kbd>u</kbd> undo ·
 <kbd>Space</kbd>/<kbd>v</kbd> select · <kbd>⇧E</kbd> Editing ·

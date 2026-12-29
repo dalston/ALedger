@@ -50,6 +50,18 @@ range (bulk assign account needs Editing mode)</span></div>
 match wins); Enter commits, Esc cancels. Read-Only mode is
 view-only. ↗ beside an account opens its Transactions for the
 current range. Matches is derived from the journal</span></div>
+<div class="help-row"><span class="help-key"><kbd>PgUp</kbd>/
+<kbd>PgDn</kbd> · <kbd>gg</kbd>/<kbd>G</kbd> ·
+<kbd>Ctrl</kbd>+<kbd>D</kbd>/<kbd>U</kbd></span>
+<span>Page / top / bottom / half-page between rules
+(not while typing in a field)</span></div>
+<div class="help-row"><span class="help-key">Select rules</span>
+<span>Related transactions (union of pattern matches, current
+range) show live in the right-panel Transactions tab</span></div>
+<div class="help-row"><span class="help-key">✦ Ask AI</span>
+<span>Analyze uncategorized transactions for suggested new
+rules or additions to existing rules; accept into unsaved
+state, Save diff writes</span></div>
 <div class="help-row"><span class="help-key"><kbd>Ctrl</kbd>+
 <kbd>S</kbd></span><span>Preview changes and save</span></div>
 <div class="help-row"><span class="help-key"><kbd>Delete</kbd>
@@ -72,7 +84,11 @@ def render_rules_content(can_write: bool = False) -> str:
         'aria-pressed="false" title="Select multiple rules">'
         'Select</button>'         '<button id="rules-undo" type="button" hidden '
         'title="Restore the backup from before the last save">'
-        'Undo save</button>') if can_write else ""
+        'Undo save</button>'
+        '<button id="rules-ai" type="button" hidden '
+        'title="Ask AI: analyze uncategorized transactions '
+        'for suggested rules (proposals only; Save writes)">'
+        '✦ Ask AI</button>') if can_write else ""
     bulk = (
         '<div id="rules-bulk" class="rules-bulk" hidden>'
         '<span id="rules-bulk-count" role="status"></span>'
@@ -106,7 +122,8 @@ def render_rules_content(can_write: bool = False) -> str:
 </div>
 <div id="rules-banner" class="rules-banner" role="alert" hidden>
 </div>
-{bulk}</div>
+{bulk}
+<div id="rules-ai-panel" class="rules-ai-panel" hidden></div></div>
 <div class="rules-head"><span class="rules-check-col"><input type="checkbox" class="select-all-check" id="rules-select-all" aria-label="Select all visible rules" title="Select all visible rules"></span>
 <span>Pattern</span><span>Account</span><span title="Derived from the journal; not editable">Matches</span>
 <span></span></div>

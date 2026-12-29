@@ -134,7 +134,7 @@ def test_assign_view_viewer_readonly_and_empty_queue():
 def test_assign_js_contract():
     js = _read(STATIC / "assign.js")
     for needle in ('"/api/assign"', '"/api/assign/tag"',
-                   '"/api/entry/undo"', '"/api/ai/auto-assign"',
+                   '"/api/entry/undo"', "hlAiAssign.run(indexes",
                    "learn_rule", "aledger-quick-tags:",
                    "localStorage", "visual", "selectTagged",
                    "Remove temp tag", 'mode: "remove"',

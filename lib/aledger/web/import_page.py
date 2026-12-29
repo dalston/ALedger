@@ -155,6 +155,8 @@ only with this ticked will ALedger save merchant rules)</span></label>
 Confirm import</button>
 <button type="button" id="import-conflicts-btn" hidden{dis}>
 Resolve duplicate conflicts</button>
+<button type="button" id="import-ai-all-btn"{dis}
+ title="Ask AI for every included row, determined individually (proposal per row; click again to cancel)">✦ AI suggestions for included rows</button>
 <button type="button" id="import-start-over">Start over</button>
 </div></div>
 <div class="import-card" id="import-result" hidden aria-live="polite">

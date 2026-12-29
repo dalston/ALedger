@@ -101,7 +101,7 @@ def test_page_viewer_sample_and_controls_disabled():
 # --- JS invariants (behaviour verified in audit harness) -------------
 
 def test_js_double_load_busy_and_mapping_dirty_guards():
-    js = (STATIC / "import.js").read_text()
+    js = (STATIC / "import.js").read_text() + (STATIC / "import-ai.js").read_text()
     # Shell and page both include import.js: second load no-ops,
     # so Preview/Confirm can never double-fire.
     assert "data-import-wired" in js
@@ -118,7 +118,7 @@ def test_js_double_load_busy_and_mapping_dirty_guards():
 
 
 def test_js_manual_esc_invalid_and_ai_invariants():
-    js = (STATIC / "import.js").read_text()
+    js = (STATIC / "import.js").read_text() + (STATIC / "import-ai.js").read_text()
     assert "Escape" in js and "snapshot" in js  # Esc reverts edit
     assert '"manual"' in js  # manual edit clears check-me flag
     assert "ai (applied)" in js  # AI only on explicit Apply
@@ -126,7 +126,7 @@ def test_js_manual_esc_invalid_and_ai_invariants():
     assert "validAccount" in js
     assert "uncategorized" in js  # counted + attention filter
     assert "innerHTML" not in js  # textContent only
-    assert len(js.splitlines()) <= 300
+    assert len((STATIC / "import.js").read_text().splitlines()) <= 300
 
 
 def test_css_invariants():

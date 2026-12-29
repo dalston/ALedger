@@ -85,7 +85,7 @@ def render_rules_content(can_write: bool = False) -> str:
         '<button id="rules-bulk-apply" type="button">Apply'
         '</button>'
         '<button id="rules-bulk-ai" type="button" '
-        'aria-label="AI Suggestion for selected rules (I)">'
+        'aria-label="AI Suggestion for selected rules, determined individually per rule (I)">'
         '</button>'
         '<button id="rules-bulk-clear" type="button">Clear'
         '</button>'

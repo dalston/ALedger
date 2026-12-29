@@ -67,6 +67,8 @@ STATIC_FILES = {
                            "text/css; charset=utf-8"),
     "/static/import.js": ("import.js",
                           "text/javascript; charset=utf-8"),
+    "/static/import-ai.js": (
+        "import-ai.js", "text/javascript; charset=utf-8"),
     "/static/import-conflicts.js": (
         "import-conflicts.js", "text/javascript; charset=utf-8"),
     "/static/import-conflict-render.js": (
@@ -143,6 +145,8 @@ STATIC_FILES = {
         "agent-chat.js", "text/javascript; charset=utf-8"),
     "/static/ai-suggest.js": (
         "ai-suggest.js", "text/javascript; charset=utf-8"),
+    "/static/ai-assign.js": (
+        "ai-assign.js", "text/javascript; charset=utf-8"),
     "/static/status-bar.js": (
         "status-bar.js", "text/javascript; charset=utf-8"),
     "/static/status.css": (

@@ -1,6 +1,11 @@
 """web.ai_routes — POST /api/ai/suggest (proposals) +
 POST /api/ai/auto-assign {index|indexes} (write ACL; applies
 at confidence threshold, one undo; services.ai_assign).
+Multi-select: each entry determined individually. With
+{"async": true} the run is a cancellable job (202 {job_id,
+completed, total}); GET /api/ai/auto-assign/jobs/<id> polls
+progress/result, POST .../jobs/<id>/cancel cancels before
+the single commit (nothing written).
 
 Body: {"description": "..."} XOR {"descriptions": ["...", ...]},
 optional "candidates": ["expenses:...", ...] (default: the
@@ -44,6 +49,7 @@ harmless.) Also add the route to the handlers.py docstring list.
 """
 from __future__ import annotations
 
+import re
 import sys
 from urllib.parse import parse_qs
 
@@ -71,6 +77,12 @@ _CACHES: dict[str, SuggestionCache] = {}
 def clear_caches() -> None:
     """Drop all session suggestion caches (tests / config reload)."""
     _CACHES.clear()
+    from .ai_assign_jobs import clear_jobs
+    clear_jobs()
+
+
+_JOB_RE = re.compile(
+    r"^/api/ai/auto-assign/jobs/([0-9a-f]+)(/cancel)?$")
 
 
 def _validate(data: dict) -> str | None:
@@ -110,8 +122,13 @@ def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
     headers/command/verbose). `client_factory` (tests only) is a
     zero-arg callable returning a chat(prompt)->str client; default
     builds one from config per request (cheap; no connection)."""
-    if parsed.path not in (_PATH, _ASSIGN_PATH, _HEALTH_PATH):
+    job_match = _JOB_RE.match(parsed.path)
+    if parsed.path not in (_PATH, _ASSIGN_PATH, _HEALTH_PATH) \
+            and not job_match:
         return False
+    if job_match:
+        from .ai_assign_jobs import handle_job
+        return handle_job(handler, parsed, org_from, job_match)
     if parsed.path == _HEALTH_PATH:
         if getattr(handler, "command", "") != "GET":
             handler._json(405, {"error": "method not allowed"})
@@ -133,10 +150,12 @@ def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
     assign = parsed.path == _ASSIGN_PATH
     if assign:
         unknown = set(data) - {"organization", "household",
-                               "index", "indexes"}
+                               "index", "indexes", "async"}
         indexes = data.get("indexes") or (
             [data["index"]] if "index" in data else None)
-        if unknown or not isinstance(indexes, list) or not indexes:
+        if unknown or not isinstance(indexes, list) or not indexes \
+                or ("async" in data
+                    and not isinstance(data["async"], bool)):
             handler._json(400, {"error": "send index or indexes",
                                 "code": "bad-input"})
             return True
@@ -158,10 +177,18 @@ def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
         from ..core.errors import AledgerError
         from ..entry import logic as _logic
         from ..services.ai_assign import ai_auto_assign
+        cache = _CACHES.setdefault(organization,
+                                   SuggestionCache())
         try:
             client = client_factory() if client_factory else None
+            if data.get("async"):
+                from .ai_assign_jobs import start_job
+                view = start_job(organization, user, indexes,
+                                 client=client, cache=cache)
+                handler._json(202, view)
+                return True
             result = ai_auto_assign(organization, indexes,
-                                    client=client)
+                                    client=client, cache=cache)
         except SuggestError as exc:
             handler._json(_STATUS.get(exc.code, 502),
                           {"error": exc.message, "code": exc.code,
@@ -193,11 +220,36 @@ def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
     try:
         client = client_factory() if client_factory else None
         if per_item:
-            found = suggest_each(descriptions, candidates,
-                                 client=client, allow_new=allow_new,
-                                 cache=cache)
-            payload = {"organization": organization, "applied": False,
-                       "suggestions": [s.to_dict() for s in found]}
+            # One determination per description; one entry's
+            # failure is an aligned error object, never a
+            # failed batch (fatal codes repeat per remaining
+            # entry without more model calls via cache-less
+            # short-circuit below).
+            suggestions = []
+            fatal = None
+            for desc in descriptions:
+                if fatal is not None:
+                    suggestions.append(dict(fatal))
+                    continue
+                try:
+                    one = suggest_each(
+                        [desc], candidates, client=client,
+                        allow_new=allow_new, cache=cache)[0]
+                    suggestions.append(one.to_dict())
+                except SuggestError as exc:
+                    entry = {"suggestion": None, "confidence": 0,
+                             "source": "ai", "rationale": "",
+                             "is_new": False, "cached": False,
+                             "error": exc.message,
+                             "code": exc.code, "hint": exc.hint}
+                    suggestions.append(entry)
+                    if exc.code in ("ollama-unreachable",
+                                    "ollama-model-missing",
+                                    "ollama-disabled"):
+                        fatal = entry
+            payload = {"organization": organization,
+                       "applied": False,
+                       "suggestions": suggestions}
         else:
             found = suggest_category(descriptions, candidates,
                                      client=client,

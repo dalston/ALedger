@@ -331,7 +331,7 @@ def test_assets_invariants():
     static = Path(__file__).parent.parent / "lib" / "aledger" \
         / "web" / "static"
     css = (static / "import.css").read_text()
-    js = (static / "import.js").read_text()
+    js = (static / "import.js").read_text() + (static / "import-ai.js").read_text()
     assert "border:" not in css.replace("border:none", "") \
         .replace("border-radius", "")
     assert "min-height:44px" in css

@@ -221,8 +221,10 @@ def test_tray_has_ask_ai_action():
     assert 'data-action="ai"' in html
     assert "Ask AI" in html
     js = _static("txn-actions.js")
-    assert "/api/ai/auto-assign" in js
-    assert 'actionLabel: "Undo"' in js
+    assert "hlAiAssign.run" in js  # shared runner (ai-assign.js)
+    assert "/api/ai/auto-assign" in _static("ai-assign.js")
+    assert 'actionLabel: assigned ? "Undo" : null' in \
+        _static("ai-assign.js")
 
 
 def test_from_never_ai():
@@ -237,7 +239,7 @@ def test_from_never_ai():
 def test_bulk_ai_and_status_bar_wiring():
     bulk = _static("bulk-edit.js")
     assert "bulk-ai-assign" in bulk
-    assert "/api/ai/auto-assign" in bulk
+    assert "hlAiAssign.run" in bulk
     shell = (ROOT / "lib/aledger/web/shell.py") \
         .read_text(encoding="utf-8")
     assert 'id="bulk-ai-assign"' in shell

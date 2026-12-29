@@ -148,7 +148,7 @@ def _top_bar(item, dis: str, quick_chips: str,
 <button id="assign-accept" class="btn-primary" type="button" {dis}
  title="Accept account and advance (Enter); assigns every selected row when a selection exists">✓ Accept</button>
 <button id="assign-ai" type="button" {dis}
- title="Ask AI — auto-assign account (Shift+I)">✦ Ask AI</button>
+ title="Ask AI — auto-assign account (Shift+I); with a selection, each selected entry is determined individually">✦ Ask AI</button>
 <button id="assign-note" type="button"
  title="Note (Shift+N)">✎ Note</button>
 <button id="assign-skip" type="button" {dis}

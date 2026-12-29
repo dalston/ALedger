@@ -27,7 +27,7 @@ from .txn_chart_panel import chart_tab_html, panel_actions_html
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "chart2"
+STATIC_VERSION = "aiassign1"
 # NAV/nav_html live in web.nav (shared with Files + degraded).
 # Font-size +/- right of Read-Only; theme.js wires + persists.
 _FONT_CONTROLS = (
@@ -159,7 +159,7 @@ the fields to change (amount + description never bulk-edit):
  title="AI Suggestion for To account (proposal only)"
  aria-label="AI Suggestion for To account">✦</button></span></label>
 <span id="bulk-ai-proposal" class="bulk-proposal"></span>
-<button id="bulk-ai-assign" class="bulk-field" type="button" title="AI Auto-Assign selected transactions (per-transaction recommendation; applies at 60%+ confidence, one Undo)" aria-label="AI Auto-Assign selected transactions">✦ AI Auto-Assign selected</button>
+<button id="bulk-ai-assign" class="bulk-field" type="button" title="AI Auto-Assign selected transactions — each entry determined individually (never one account for all); applies per entry at 60%+ / 80%+ new, progress + Cancel, one Undo" aria-label="AI Auto-Assign selected transactions">✦ AI Auto-Assign selected</button>
 <label class="field"><span>Status</span>
 <select id="bulk-status" class="bulk-field">
 <option value="">Leave unchanged</option>
@@ -291,9 +291,9 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/selection.js?v={v}" defer></script>
 <script src="/static/settings.js?v={v}" defer></script>
 <script src="/static/org-picker.js?v={v}" defer></script>
-<script src="/static/txn-actions.js?v={v}" defer></script>
+<script src="/static/ai-assign.js?v={v}" defer></script><script src="/static/txn-actions.js?v={v}" defer></script>
 <script src="/static/calendar.js?v={v}" defer></script><script src="/static/interact.js?v={v}" defer></script>
 <script src="/static/entry.js?v={v}" defer></script>
 <script src="/static/accounts.js?v={v}" defer></script>
-<script src="/static/right-panel.js?v={v}" defer></script><script src="/static/chart-links.js?v={v}" defer></script><script src="/static/widget-select.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script><script src="/static/date-range.js?v={v}" defer></script><script src="/static/txn-edit.js?v={v}" defer></script><script src="/static/txn-vim.js?v={v}" defer></script><script src="/static/bulk-edit.js?v={v}" defer></script><script src="/static/txn-chart-core.js?v={v}" defer></script><script src="/static/txn-chart.js?v={v}" defer></script><script src="/static/panel-send.js?v={v}" defer></script><script src="/static/assign.js?v={v}" defer></script><script src="/static/agent-chat.js?v={v}" defer></script><script src="/static/ai-suggest.js?v={v}" defer></script><script src="/static/status-bar.js?v={v}" defer></script><script src="/static/account-fit.js?v={v}" defer></script><script src="/static/compare.js?v={v}" defer></script>
+<script src="/static/right-panel.js?v={v}" defer></script><script src="/static/chart-links.js?v={v}" defer></script><script src="/static/widget-select.js?v={v}" defer></script><script src="/static/rules.js?v={v}" defer></script><script src="/static/import-ai.js?v={v}" defer></script><script src="/static/import.js?v={v}" defer></script><script src="/static/uncategorized.js?v={v}" defer></script><script src="/static/account-colors.js?v={v}" defer></script><script src="/static/transaction-colors.js?v={v}" defer></script><script src="/static/columns.js?v={v}" defer></script><script src="/static/date-range.js?v={v}" defer></script><script src="/static/txn-edit.js?v={v}" defer></script><script src="/static/txn-vim.js?v={v}" defer></script><script src="/static/bulk-edit.js?v={v}" defer></script><script src="/static/txn-chart-core.js?v={v}" defer></script><script src="/static/txn-chart.js?v={v}" defer></script><script src="/static/panel-send.js?v={v}" defer></script><script src="/static/assign.js?v={v}" defer></script><script src="/static/agent-chat.js?v={v}" defer></script><script src="/static/ai-suggest.js?v={v}" defer></script><script src="/static/status-bar.js?v={v}" defer></script><script src="/static/account-fit.js?v={v}" defer></script><script src="/static/compare.js?v={v}" defer></script>
 </body></html>"""

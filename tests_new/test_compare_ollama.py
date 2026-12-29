@@ -143,7 +143,7 @@ def test_no_ai_button_beside_row_account_fields():
     assert "/api/ai/suggest" not in uncat
     # Kept scopes:
     assert "rules-ai-btn" in (STATIC / "rules.js").read_text()
-    assert "AI Suggestion" in (STATIC / "import.js").read_text()
+    assert "AI Suggestion" in (STATIC / "import-ai.js").read_text()
     shell = (REPO / "lib/aledger/web/shell.py").read_text()
     assert "bulk-ai-assign" in shell  # Bulk Edit keeps AI
     tray = (REPO / "lib/aledger/web/txn_actions.py").read_text()

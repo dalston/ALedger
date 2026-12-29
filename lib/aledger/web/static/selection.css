@@ -80,3 +80,11 @@ tr.bulk-updated { animation: bulk-updated-flash 2.2s ease-out; }
 .bulk-proposal { display: flex; gap: .4rem; align-items: center;
   flex-wrap: wrap; }
 .bulk-hint { opacity: .75; font-size: .85em; }
+
+/* Per-entry AI proposal chips (multi-select Ask AI): each
+   entry's own account/confidence/reason, never one forced
+   account for the batch. Background separation, no borders. */
+.ai-proposal-chip { background: var(--bg-raised);
+  color: var(--fg); border-radius: 999px; padding: 6px 12px;
+  min-height: 36px; text-align: left; overflow-wrap: anywhere; }
+.ai-proposal-chip:disabled { opacity: .85; cursor: default; }

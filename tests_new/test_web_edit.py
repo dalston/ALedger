@@ -337,6 +337,7 @@ def test_dashboard_has_edit_forms_actions_and_calendar(tmp_path):
         assert "http://" not in html.replace(
             "http://www.w3.org", "").replace(
             "http://127.0.0.1:11434", "").replace(
+            "http://127.0.0.1:1", "").replace(  # conftest hermetic
             "http://host.docker.internal:11434", "")
         js = ""
         for asset in ("/static/app.js", "/static/interact.js",

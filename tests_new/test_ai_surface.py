@@ -164,6 +164,9 @@ def test_missing_model_hint_names_pull_and_fallback(journal_file, capsys):
 def test_default_client_uses_config_defaults(journal_file, tmp_path,
                                              monkeypatch, capsys):
     monkeypatch.setenv("ALEDGER_DATA", str(tmp_path / "data"))
+    # Assert the built-in default endpoint, not conftest's
+    # closed-port hermetic override.
+    monkeypatch.delenv("ALEDGER_OLLAMA_HOST", raising=False)
     made = {}
 
     class RecordingClient(FakeClient):

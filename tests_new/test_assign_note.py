@@ -84,13 +84,12 @@ def test_assign_ask_ai_post_reaches_ai_route(org):
         code, _h, body = _req(
             srv, "/api/ai/auto-assign", "POST",
             {"organization": ORG, "index": 1})
-        # No Ollama here: coded 503 (or 200 if one happens to
-        # run) — never the old 501 'not implemented' fallthrough
-        # into the import fallback.
-        assert code in (200, 502, 503), (code, body)
+        # conftest points Ollama at a closed port: coded 503,
+        # fast, even where a real Ollama is running — never the
+        # old 501 'not implemented' fallthrough into import.
+        assert code == 503, (code, body)
         assert "not implemented" not in body
-        if code != 200:
-            assert json.loads(body)["code"].startswith("ollama-")
+        assert json.loads(body)["code"].startswith("ollama-")
         code, _h, body = _req(srv, "/api/nope", "POST",
                               {"organization": ORG})
         assert code == 404 and "not implemented" not in body

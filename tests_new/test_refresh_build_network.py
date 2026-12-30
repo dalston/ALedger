@@ -72,6 +72,7 @@ def run_refresh(tmp_path, scenario, *flags):
                ALEDGER_DATA=str(tmp_path / "data"),
                STUB_LOG=str(log), STUB_SCENARIO=scenario)
     env.pop("ALEDGER_INSTALL_EXTRAS", None)
+    env.pop("ALEDGER_OLLAMA_HOST", None)  # conftest hermetic override
     env.pop("ALEDGER_BUILD_NETWORK", None)
     proc = subprocess.run(
         ["bash", "bin/refresh.sh", "--fast", "--no-ssh", "--no-pull",
@@ -144,6 +145,7 @@ def test_diagnose_probe_bridge_vs_host_verdict(tmp_path):
     env = dict(os.environ, PATH=f"{stub_bin}:{os.environ['PATH']}",
                HOME=str(tmp_path), ALEDGER_DATA=str(tmp_path / "data"),
                STUB_LOG=str(log), STUB_SCENARIO="probe-bridge-fails")
+    env.pop("ALEDGER_OLLAMA_HOST", None)  # conftest hermetic override
     proc = subprocess.run(["bash", "bin/refresh.sh", "--diagnose"],
                           capture_output=True, text=True, env=env,
                           cwd=REPO, timeout=120)

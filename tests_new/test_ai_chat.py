@@ -63,7 +63,7 @@ def org(tmp_path, monkeypatch):
 
 
 class FakeMessagesClient:
-    model = "qwen3:8b"
+    model = "qwen4:latest"
 
     def __init__(self, answer="ok", error=None):
         self.answer, self.error, self.calls = answer, error, []
@@ -77,7 +77,7 @@ class FakeMessagesClient:
 
 class FakePromptClient:
     """Single-prompt client (no chat_messages) still works."""
-    model = "qwen3:8b"
+    model = "qwen4:latest"
 
     def __init__(self):
         self.prompts = []
@@ -199,7 +199,7 @@ def test_model_missing_hint_names_pull_and_fallback(txns):
     fake = FakeMessagesClient(error=OllamaModelMissing("nope"))
     with pytest.raises(ChatError) as exc:
         chat("hi", txns=txns, client=fake)
-    assert "ollama pull qwen3:8b" in exc.value.hint
+    assert "ollama pull qwen4:latest" in exc.value.hint
     assert "qwen2.5:3b" in exc.value.hint
 
 

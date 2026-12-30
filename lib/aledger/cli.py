@@ -73,7 +73,9 @@ def _cmd_status(args) -> int:
     _migration_offer()
     from .services.ollama_health import ollama_health
     health = ollama_health(cfg)
-    print(f"ollama:    {health['message']}")
+    suffix = ("" if health["model"] in health["message"]
+              else f" (model {health['model']})")
+    print(f"ollama:    {health['message']}{suffix}")
     if health["hint"]: print(f"           hint: {health['hint']}")
     print(f"hledger:   {shutil.which('hledger') or '(not found; optional)'}")
     if cfg.get("errors"):
@@ -91,7 +93,7 @@ def _cmd_doctor(args) -> int:
     print(f"hledger:   {shutil.which('hledger') or '(not found; optional)'}")
     from .services.ollama_health import ollama_health
     health = ollama_health(cfg)
-    print(f"ollama:    {health['message']} (fallback {health['fallback_model']}{' present' if health['fallback_present'] else ''})")
+    print(f"ollama:    {health['message']} (model {health['model']}; fallback {health['fallback_model']}{' present' if health['fallback_present'] else ''})")
     if health["models"]: print(f"           models: {', '.join(health['models'])}")
     if health["hint"]: print(f"           hint: {health['hint']}")
     from .services.journal_health import journal_health

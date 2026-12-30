@@ -4,7 +4,7 @@ Audit 2026-12-22, `main@7e9176c` read-only. Legacy source in tree
 is blob-identical to main. No legacy security flaw resurrected:
 no shell, no model self-confirm writes, no flag injection, no
 unsandboxed files, no plaintext session DB, no float money.
-AI is optional local Ollama (`127.0.0.1:11434`, `qwen3:8b`
+AI is optional local Ollama (`127.0.0.1:11434`, `qwen4:latest`
 default, `qwen2.5:3b` fallback named in hints); rules/learned/
 keyword heuristics are the core and never need a model.
 AI output is always a proposal: Use fills/queues only, writes
@@ -51,7 +51,7 @@ need explicit user confirm and are undoable.
 - Proposals (assign/rule) render Use/Dismiss; Use prefills the
   Assign view or copies a rule for review. Never applied.
 - Errors coded: unreachable / model-missing (`ollama pull
-  qwen3:8b`, fallback `qwen2.5:3b`) / disabled / other.
+  qwen4:latest`, fallback `qwen2.5:3b`) / disabled / other.
 
 ## AI Suggestion coverage (account drop-downs)
 

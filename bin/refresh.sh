@@ -866,8 +866,12 @@ EOF_SS
   if [ -z "$OLLAMA_MODEL" ] && [ -f "$cfg" ]; then
     OLLAMA_MODEL="$(grep -E '^[[:space:]]*model:' "$cfg" 2>/dev/null | head -1 | sed 's/.*model:[[:space:]]*//; s/["'\'']//g' || true)"
   fi
-  [ -z "$OLLAMA_MODEL" ] && OLLAMA_MODEL="qwen3:8b"
-  export OLLAMA_PORT OLLAMA_BIND OLLAMA_BINDS OLLAMA_MODEL
+  [ -z "$OLLAMA_MODEL" ] && OLLAMA_MODEL="qwen4:latest"
+  # Pass the detected model (env > config > default) to compose so
+  # the container and the verdict below always name the same model.
+  ALEDGER_OLLAMA_MODEL="$OLLAMA_MODEL"
+  export OLLAMA_PORT OLLAMA_BIND OLLAMA_BINDS OLLAMA_MODEL \
+    ALEDGER_OLLAMA_MODEL
   echo "refresh.sh: ollama: port $OLLAMA_PORT ($OLLAMA_SOURCE), model $OLLAMA_MODEL"
   [ -n "$OLLAMA_BINDS" ] \
     && echo "refresh.sh: ollama: host bind(s) ${OLLAMA_BINDS% }:$OLLAMA_PORT"

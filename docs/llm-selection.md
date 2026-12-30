@@ -16,21 +16,22 @@
 
 | Model | Role | Size | Why |
 |---|---|---|---|
-| `qwen3:8b` (Q4_K_M) | Default | ~5 GB | Best quality that fits comfortably in 64 GB RAM with headroom for the OS, Docker, and hledger; strong at short structured outputs (categorisation, extraction); Qwen3 is the successor to the prototype's Qwen2.5 line. |
+| `qwen4:latest` | Default | Depends on the current `latest` tag | David's selected default (2026-12-29). An explicit `ollama.model` in config or `ALEDGER_OLLAMA_MODEL` in the environment overrides it; existing config is never rewritten. |
 | `qwen2.5:3b` | Fallback | ~2 GB | Fast, low memory; the prototype's default. Use when RAM is constrained or for quick categorisation passes. |
 
-| Rejected | Why |
+| Previous / alternate | Why |
 |---|---|
-| `qwen2.5:7b` | Superseded by Qwen3:8B at similar size; no advantage on this hardware. |
-| `llama3.1:8b` | Comparable size, weaker than Qwen3 on structured/short outputs in this use. |
+| `qwen3:8b` | Previous default; superseded by `qwen4:latest` at David's direction. Still usable through `ollama.model`. |
+| `qwen2.5:7b` | No advantage over the selected default on this hardware. |
+| `llama3.1:8b` | Alternate only; not the selected default. |
 | `llama3.2:3b` | Weaker than Qwen2.5:3B for this task; no advantage. |
-| `gemma3:4b` | Good, but Qwen3:8B fits and is stronger; keep as an alternate to try. |
+| `gemma3:4b` | Alternate to try; not the selected default. |
 | 14B+ models | Fit in 64 GB, but slower on Arc/CPU-only inference; no need for categorisation-grade tasks. Revisit if the AI role grows (free-form accounting chat). |
 
 ## Setup
 
 ```bash
-ollama pull qwen3:8b
+ollama pull qwen4:latest
 ollama pull qwen2.5:3b
 ollama list
 curl -s http://127.0.0.1:11434/api/tags | python3 -m json.tool
@@ -42,7 +43,7 @@ curl -s http://127.0.0.1:11434/api/tags | python3 -m json.tool
 # $ALEDGER_DATA/config/aledger.yaml
 ollama:
   endpoint: http://127.0.0.1:11434
-  model: qwen3:8b
+  model: qwen4:latest
   fallback_model: qwen2.5:3b
   enabled: true
   timeout: 120

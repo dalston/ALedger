@@ -25,7 +25,7 @@ CONFIG = {
     "web": {"host": "127.0.0.1", "port": 8080,
             "token_required": True},
     "ollama": {"endpoint": "http://127.0.0.1:11434",
-               "model": "qwen3:8b", "fallback_model": "qwen2.5:3b",
+               "model": "qwen4:latest", "fallback_model": "qwen2.5:3b",
                "enabled": True, "timeout": 120},
     "currency": {"default": "USD", "rates_source": "static"},
     "organizations": {"default": "organization-1"},

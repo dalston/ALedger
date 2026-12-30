@@ -23,7 +23,7 @@ __all__ = ["OllamaError", "OllamaUnreachable", "OllamaModelMissing",
            "FALLBACK_MODEL"]
 
 DEFAULT_ENDPOINT = "http://127.0.0.1:11434"
-DEFAULT_MODEL = "qwen3:8b"
+DEFAULT_MODEL = "qwen4:latest"
 FALLBACK_MODEL = "qwen2.5:3b"
 
 

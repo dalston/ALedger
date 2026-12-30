@@ -96,7 +96,7 @@ class _FakeOllama(threading.Thread):
         except OSError:
             pass
         self.requests.append(data)
-        body = b'{"models":[{"name":"qwen3:8b"}]}'
+        body = b'{"models":[{"name":"qwen4:latest"}]}'
         try:
             conn.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: "
                          + str(len(body)).encode()
@@ -143,7 +143,7 @@ def test_proxy_forwards_bytes_and_half_close(tmp_path):
                 if not chunk:
                     break
                 reply += chunk
-        assert b"200 OK" in reply and b"qwen3:8b" in reply
+        assert b"200 OK" in reply and b"qwen4:latest" in reply
         assert any(b"GET /api/tags" in r for r in fake.requests)
         # Second connection (threaded accept loop keeps serving).
         with socket.create_connection(("127.0.0.1", listen),
@@ -185,7 +185,7 @@ def _run_refresh(tmp_path, ss_line=None, ip_addr="127.0.0.1",
           "172.17.255.255 scope global docker0'\n")
     gw = gateway_ip or ""
     probe = ("ERROR:<urlopen error [Errno 111] Connection refused>"
-             if probe_error else "MODELS:qwen3:8b,qwen2.5:3b")
+             if probe_error else "MODELS:qwen4:latest,qwen2.5:3b")
     _stub(stub / "docker",
           "#!/usr/bin/env bash\n"
           'echo "$@" >> "$DOCKER_LOG"\n'
@@ -352,7 +352,7 @@ def test_unreachable_hint_concise_detail_full():
 
     cfg = {"ollama": {"endpoint":
                       "http://host.docker.internal:11435",
-                      "model": "qwen3:8b", "enabled": True}}
+                      "model": "qwen4:latest", "enabled": True}}
     down = ollama_health(cfg, client=Down())
     assert down["code"] == "ollama-unreachable"
     assert len(down["hint"]) <= 200

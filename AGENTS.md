@@ -6,7 +6,7 @@
 | Entry points | `bin/aledger` (new, `aledger` CLI) · `bin/hl` (legacy launcher, unchanged) |
 | Data | `$ALEDGER_DATA` (default `$HOME/.aledger/`). Organization data never in the repo. |
 | Money | `Decimal` only. Multi-currency, USD default. Display conversion never rewrites the journal. |
-| AI | Local Ollama, optional only. Rules/heuristics are the core. |
+| AI | Local Ollama, optional only; default model `qwen4:latest`, fallback `qwen2.5:3b` (config `ollama.model` / `ALEDGER_OLLAMA_MODEL` overrides; existing config never rewritten). Rules/heuristics are the core. |
 | Branching | Branch only, no PRs. Never commit to `main`. Push to `overhaul/vibe-coding-architecture`. |
 | Structure (standing rule, David Dec 16 2026) | Always structure for vibe coding: CLI/TUI/GUI/API share the same back-end libraries, thin interface adapters, no duplicated domain logic, libraries sized for optimum AI context (~120–250 lines, cap 300, single responsibility) — unless repo context files explicitly say not to or David requests otherwise. See `docs/codebase-structure.md`. |
 

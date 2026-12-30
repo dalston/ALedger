@@ -48,7 +48,7 @@ def org(tmp_path, monkeypatch):
 
 
 class Fake:
-    model = "qwen3:8b"
+    model = "qwen4:latest"
     timeout = 5
 
     def __init__(self, account, confidence):

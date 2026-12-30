@@ -2,7 +2,7 @@
 
 Purpose: ask questions about the journal in plain language, using
   ONLY a local Ollama server (default http://127.0.0.1:11434,
-  model qwen3:8b, fallback qwen2.5:3b — config `ollama:` section).
+  model qwen4:latest, fallback qwen2.5:3b — config `ollama:` section).
 Context / privacy:
   - The prompt context is AGGREGATES ONLY: transaction counts,
     totals by two-level account group, and income/expense/net by month.
@@ -14,7 +14,7 @@ Context / privacy:
     shows exactly what would be sent.
 Errors (coded, from core.errors; never a traceback):
   - server down  -> `ollama`       (hint: ollama serve ...)
-  - model absent -> `ollama-model` (hint: ollama pull qwen3:8b ...)
+  - model absent -> `ollama-model` (hint: ollama pull qwen4:latest ...)
   - ai disabled  -> `ollama`       (ollama.enabled: false in config)
   --json one-shot prints the same coded error as JSON on stderr.
 REPL: /help (or ?), /context, /quit (or /exit, EOF, Ctrl-C).

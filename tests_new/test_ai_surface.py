@@ -74,7 +74,7 @@ def txns():
 
 class FakeClient:
     """Records prompts; optionally raises a typed Ollama error."""
-    model = "qwen3:8b"
+    model = "qwen4:latest"
 
     def __init__(self, answer="Groceries are your top category.",
                  error=None):
@@ -114,7 +114,7 @@ def test_ask_no_context_and_json(journal_file, capsys):
                     "--ask", "meaning?", "--json"], client=fake)
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
-    assert payload == {"model": "qwen3:8b", "question": "meaning?",
+    assert payload == {"model": "qwen4:latest", "question": "meaning?",
                        "answer": "42", "context": False}
     assert "Aggregate" not in fake.prompts[0]
 
@@ -147,7 +147,7 @@ def test_unreachable_json_error_on_stderr(journal_file, capsys):
     assert rc == 1
     payload = json.loads(capsys.readouterr().err)
     assert payload["error"] == "ollama"
-    assert payload["model"] == "qwen3:8b"
+    assert payload["model"] == "qwen4:latest"
 
 
 def test_missing_model_hint_names_pull_and_fallback(journal_file, capsys):
@@ -157,7 +157,7 @@ def test_missing_model_hint_names_pull_and_fallback(journal_file, capsys):
     assert rc == 1
     err = capsys.readouterr().err
     assert "aledger: ollama-model:" in err
-    assert "ollama pull qwen3:8b" in err
+    assert "ollama pull qwen4:latest" in err
     assert "ollama pull qwen2.5:3b" in err
 
 
@@ -174,7 +174,7 @@ def test_default_client_uses_config_defaults(journal_file, tmp_path,
     monkeypatch.setattr(chat, "OllamaClient", RecordingClient)
     assert chat.main(["--journal", journal_file, "--ask", "hi"]) == 0
     assert made == {"endpoint": "http://127.0.0.1:11434",
-                    "model": "qwen3:8b", "timeout": 120}
+                    "model": "qwen4:latest", "timeout": 120}
 
 
 def test_make_client_disabled_and_non_loopback_warning(capsys):

@@ -161,18 +161,18 @@ class _Fake:
 
 
 def _cfg(endpoint="http://host.docker.internal:11434"):
-    return {"ollama": {"endpoint": endpoint, "model": "qwen3:8b",
+    return {"ollama": {"endpoint": endpoint, "model": "qwen4:latest",
                        "fallback_model": "qwen2.5:3b",
                        "enabled": True}}
 
 
 def test_ollama_health_verdicts():
     from aledger.ai import OllamaUnreachable
-    ok = ollama_health(_cfg(), client=_Fake(["qwen3:8b"]))
+    ok = ollama_health(_cfg(), client=_Fake(["qwen4:latest"]))
     assert ok["code"] == "ok" and ok["reachable"]
     missing = ollama_health(_cfg(), client=_Fake(["qwen2.5:3b"]))
     assert missing["code"] == "ollama-model-missing"
-    assert "ollama pull qwen3:8b" in missing["hint"]
+    assert "ollama pull qwen4:latest" in missing["hint"]
     assert "fallback" in missing["message"]
     down = ollama_health(
         _cfg(), client=_Fake(exc=OllamaUnreachable("refused")))
@@ -229,7 +229,7 @@ def _run_refresh(tmp_path, ss_body, docker_body, env_extra=None):
 
 DOCKER_OK = """#!/usr/bin/env bash
 case "$1" in
-  exec) echo "MODELS:qwen3:8b,qwen2.5:3b" ;;
+  exec) echo "MODELS:qwen4:latest,qwen2.5:3b" ;;
   compose) exit 0 ;;
   *) exit 0 ;;
 esac
@@ -268,7 +268,7 @@ def test_refresh_probe_unreachable_verdict(tmp_path):
           "echo 'LISTEN 0 4096 127.0.0.1:11434 0.0.0.0:* "
           "users:((\"ollama\",pid=1,fd=3))'\n")
     docker = DOCKER_OK.replace(
-        'echo "MODELS:qwen3:8b,qwen2.5:3b"',
+        'echo "MODELS:qwen4:latest,qwen2.5:3b"',
         'echo "ERROR:Connection refused"')
     proc = _run_refresh(tmp_path, ss, docker)
     out = proc.stdout + proc.stderr

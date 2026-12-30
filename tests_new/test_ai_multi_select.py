@@ -65,7 +65,7 @@ def org(tmp_path, monkeypatch):
 class PerEntry:
     """Fake Ollama: answer depends on the ONE description in
     the prompt, so a conflated batch prompt cannot pass."""
-    model = "qwen3:8b"
+    model = "qwen4:latest"
     timeout = 5
     endpoint = "http://127.0.0.1:11434"
     ANSWERS = {

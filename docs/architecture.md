@@ -171,7 +171,7 @@ def acquire(path):
 # Check Ollama (copy/paste)
 curl -s http://127.0.0.1:11434/api/tags | python3 -m json.tool
 ollama list
-ollama pull qwen3:8b        # default model
+ollama pull qwen4:latest        # default model
 ollama pull qwen2.5:3b      # fallback
 bin/aledger doctor          # distinguishes unreachable vs missing model
 ```

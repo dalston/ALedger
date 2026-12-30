@@ -31,17 +31,17 @@ class _404Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.end_headers()
         self.wfile.write(json.dumps(
-            {"error": "model 'qwen3:8b' not found"}).encode())
+            {"error": "model 'qwen4:latest' not found"}).encode())
 
 
 def test_404_is_missing_model_not_unreachable():
     srv, url = _server(_404Handler)
     try:
-        client = OllamaClient(url, model="qwen3:8b", timeout=5)
+        client = OllamaClient(url, model="qwen4:latest", timeout=5)
         with pytest.raises(OllamaModelMissing) as exc:
             client.chat("hello")
         assert exc.value.status == 404
-        assert "ollama pull qwen3:8b" in str(exc.value)
+        assert "ollama pull qwen4:latest" in str(exc.value)
     finally:
         srv.shutdown()
 
@@ -55,7 +55,7 @@ class _OkHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.end_headers()
         self.wfile.write(json.dumps(
-            {"models": [{"name": "qwen3:8b"}]}).encode())
+            {"models": [{"name": "qwen4:latest"}]}).encode())
 
     def do_POST(self):
         self.send_response(200)
@@ -69,7 +69,7 @@ def test_chat_ok_and_list_models():
     srv, url = _server(_OkHandler)
     try:
         client = OllamaClient(url, timeout=5)
-        assert client.list_models() == ["qwen3:8b"]
+        assert client.list_models() == ["qwen4:latest"]
         assert client.chat("hi") == "hello back"
     finally:
         srv.shutdown()

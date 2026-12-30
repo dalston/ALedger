@@ -399,11 +399,11 @@ bin/aledger import $ALEDGER_DATA/organizations/organization-1/import/prosperity.
 
 | Model | When | Size |
 |---|---|---|
-| `qwen3:8b` (Q4_K_M) | Default | ~5 GB, 64 GB RAM workstation |
+| `qwen4:latest` | Default | Size depends on the current `latest` tag |
 | `qwen2.5:3b` | Fallback (low-end / fast) | ~2 GB |
 
 ```bash
-ollama pull qwen3:8b
+ollama pull qwen4:latest
 ollama pull qwen2.5:3b   # fallback
 curl -s http://127.0.0.1:11434/api/tags | python3 -m json.tool
 bin/aledger doctor       # distinguishes: unreachable vs model missing

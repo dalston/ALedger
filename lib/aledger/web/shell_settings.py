@@ -30,11 +30,12 @@ GEAR_HTML = (
 def settings_panel() -> str:
     """Settings view mode of the right panel (hidden at rest;
     settings.js shows it and hides #detail-normal)."""
+    from ..ai import DEFAULT_MODEL
     from ..core.config import load_config
     from .html import esc
     ollama = load_config().get("ollama") or {}
     endpoint = esc(ollama.get("endpoint") or "http://127.0.0.1:11434")
-    model = esc(ollama.get("model") or "qwen3:8b")
+    model = esc(ollama.get("model") or DEFAULT_MODEL)
     return f"""<div id="detail-settings" hidden>
 <div class="settings-head">Settings</div>
 <div class="detail-tabs settings-tabs" role="tablist"

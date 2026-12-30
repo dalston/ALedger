@@ -54,7 +54,9 @@ services:
       # + token auth (local owns every org). Never set in production.
       ALEDGER_SINGLE_USER: ${ALEDGER_SINGLE_USER:-}
       ALEDGER_OLLAMA_HOST: ${ALEDGER_OLLAMA_HOST:-http://host.docker.internal:11434}
-      ALEDGER_OLLAMA_MODEL: ${ALEDGER_OLLAMA_MODEL:-qwen3:8b}
+      # Empty = config ollama.model, else built-in qwen4:latest.
+      # (A non-empty env value is an explicit override.)
+      ALEDGER_OLLAMA_MODEL: ${ALEDGER_OLLAMA_MODEL:-}
       ALEDGER_WEB_TOKEN: ${ALEDGER_WEB_TOKEN:-}
     ports:
       - "127.0.0.1:8080:8080"

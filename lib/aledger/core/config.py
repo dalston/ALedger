@@ -71,7 +71,7 @@ def save_config(cfg: dict[str, Any], root: Path | None = None) -> Path:
 DEFAULTS: dict[str, Any] = {
     "web": {"host": "127.0.0.1", "port": 8080, "token_required": True},
     "ollama": {"endpoint": "http://127.0.0.1:11434",
-               "model": "qwen3:8b", "fallback_model": "qwen2.5:3b",
+               "model": "qwen4:latest", "fallback_model": "qwen2.5:3b",
                "enabled": True, "timeout": 120},
     "currency": {"default": "USD", "rates_source": "static"},
     "organizations": {"default": "organization-1"},
@@ -124,7 +124,10 @@ def load_config(root: Path | None = None) -> dict[str, Any]:
             and cfg.get("web", {}).get("host") in (None, "127.0.0.1")):
         cfg.setdefault("web", {})["host"] = "0.0.0.0"
     for env, (section, key) in ENV_OVERRIDES.items():
-        if env in os.environ:
+        # Empty env values are "unset" (docker-compose passes an
+        # empty ALEDGER_OLLAMA_MODEL when no override is chosen);
+        # they must not erase a configured value or the default.
+        if os.environ.get(env):
             val: Any = os.environ[env]
             if key == "port":
                 try:

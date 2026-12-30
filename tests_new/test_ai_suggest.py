@@ -32,7 +32,7 @@ OK = json.dumps({"category": "expenses:food:grocery",
 
 class FakeClient:
     """chat(prompt)->str stand-in; records every prompt it sees."""
-    model = "qwen3:8b"
+    model = "qwen4:latest"
     timeout = 5
 
     def __init__(self, reply=OK, exc=None):
@@ -90,7 +90,7 @@ def test_unreachable_vs_missing_model_codes_and_hints():
         suggest_category("X", CANDS,
                          client=FakeClient(exc=OllamaModelMissing("404")))
     assert e2.value.code == "ollama-model-missing"
-    assert e2.value.hint == "ollama pull qwen3:8b"
+    assert e2.value.hint == "ollama pull qwen4:latest"
 
 def test_invalid_output_and_off_list_rejected():
     for reply in ("I think it might be groceries, probably",
@@ -172,7 +172,7 @@ def test_rules_suggest_missing_model_is_coded(org, monkeypatch, capsys):
         lambda timeout=None: FakeClient(exc=OllamaModelMissing("404")))
     assert rules_main(["suggest", "ZEBRA MART"]) == 1
     err = capsys.readouterr().err
-    assert "ollama-model" in err and "ollama pull qwen3:8b" in err
+    assert "ollama-model" in err and "ollama pull qwen4:latest" in err
 
 def test_run_suggest_cli_json_applied_false(capsys):
     assert run_suggest_cli("WALMART", organization=ORG, candidates=CANDS,

@@ -52,7 +52,7 @@ def test_forecast_mean_of_last_3_months():
 def test_config_defaults():
     cfg = load_config()
     assert cfg["currency"]["default"] == "USD"
-    assert cfg["ollama"]["model"] == "qwen3:8b"
+    assert cfg["ollama"]["model"] == "qwen4:latest"
     assert cfg["ollama"]["fallback_model"] == "qwen2.5:3b"
     assert cfg["web"]["host"] == "127.0.0.1"
     assert cfg["web"]["token_required"] is True

@@ -48,7 +48,7 @@ case "$1" in
   exec)
     if [ "${STUB_TAGS:-0}" = 1 ] || [ -n "${STUB_SS_FILE:-}" ] \
         && grep -q 11434 "$STUB_SS_FILE"; then
-      echo "MODELS:qwen3:8b"
+      echo "MODELS:qwen4:latest"
     else
       echo "ERROR:<urlopen error [Errno 111] Connection refused>"
     fi

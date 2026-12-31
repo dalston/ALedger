@@ -12,7 +12,11 @@
 #   incl. this compose network's gateway ->
 #   127.0.0.1:11434, never 0.0.0.0/LAN) and exports
 #   ALEDGER_OLLAMA_HOST=http://host.docker.internal:11435, which
-#   overrides the :11434 default below. Prefer bin/refresh.sh -d
+#   overrides the :11434 default below. Configured tailnet/LAN
+#   AI endpoints (Settings -> AI) likewise get per-endpoint
+#   bridge proxies (ports 11440+) + a generated mapping in
+#   /data/config/ai-endpoint-routes.json, applied only in the
+#   container. Prefer bin/refresh.sh -d
 #   over a bare `docker compose up` so detection/proxy/probe run.
 #   Or uncomment the ollama service and set
 #   ALEDGER_OLLAMA_HOST=http://ollama:11434
@@ -57,6 +61,9 @@ services:
       # Empty = config ollama.model, else built-in qwen4:latest.
       # (A non-empty env value is an explicit override.)
       ALEDGER_OLLAMA_MODEL: ${ALEDGER_OLLAMA_MODEL:-}
+      # Optional explicit endpoint-route JSON override; empty =
+      # generated /data/config/ai-endpoint-routes.json.
+      ALEDGER_AI_ENDPOINT_ROUTES: ${ALEDGER_AI_ENDPOINT_ROUTES:-}
       ALEDGER_WEB_TOKEN: ${ALEDGER_WEB_TOKEN:-}
     ports:
       - "127.0.0.1:8080:8080"

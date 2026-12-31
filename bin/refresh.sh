@@ -51,6 +51,16 @@
 #   ~/.cache/aledger/ollama-proxy.* (reused if healthy, stopped
 #   on --down, reported by --diagnose). After up, an
 #   in-container /api/tags probe prints the AI verdict + models.
+#   Configured non-local AI endpoints (Settings -> AI, e.g.
+#   Steve Z2 tailnet 100.79.108.89:11435) get the same
+#   treatment per endpoint: the container is bridge-NATed, not
+#   on the tailnet, so tailnet/LAN/loopback endpoints are
+#   proxied on deterministic ports 11440+ (bridge gateways
+#   only, fixed target, never LAN) and mapped in
+#   $ALEDGER_DATA/config/ai-endpoint-routes.json; public
+#   endpoints stay direct unless the in-container probe fails
+#   while the workstation probe succeeds. --diagnose prints
+#   workstation/container-direct/via-proxy/model per endpoint.
 # Env: PYTHON (default python3), ALEDGER_DATA (default $HOME/.aledger),
 #   SSH_KEY_FINGERPRINT (key that must be loaded in the agent),
 #   ALEDGER_INSTALL_EXTRAS=1 (force extras, =0 network-free,
@@ -185,7 +195,24 @@ take_container_down() {
   # running container keeps/reuses it).
   if [ "$DOWN" = 1 ]; then
     stop_ollama_proxy "--down"
+    ai_endpoint_proxy stop-all
   fi
+}
+
+ai_endpoint_proxy() {
+  # Per-endpoint bridge proxies for configured tailnet/LAN/
+  # public-but-container-unreachable AI endpoints. AI is
+  # optional: never fail the refresh for this.
+  if [ "$OLLAMA_HOST_NETWORK" = 1 ] && [ "$1" != stop-all ]; then
+    echo "refresh.sh: ai endpoint proxy: host-network mode;" \
+      "container dials endpoints as the workstation, no proxy"
+    return 0
+  fi
+  PYTHONPATH=lib "${PYTHON:-python3}" \
+    -m aledger.services.ai_proxy_manager "$1" \
+    || echo "refresh.sh: WARNING: ai endpoint proxy $1" \
+      "failed; AI endpoints may be unreachable from the" \
+      "container (bin/refresh.sh --diagnose)" >&2
 }
 
 build_attempt() {
@@ -787,8 +814,15 @@ detect_ollama() {
   if [ -z "$OLLAMA_PORT" ] && [ -f "$cfg" ]; then
     local ep
     ep="$(grep -E '^[[:space:]]*endpoint:' "$cfg" 2>/dev/null | head -1 | sed 's/.*endpoint:[[:space:]]*//; s/["'\'']//g' || true)"
-    OLLAMA_PORT="$(ollama_port_from "$ep")"
-    [ -n "$OLLAMA_PORT" ] && OLLAMA_SOURCE="config $cfg"
+    case "$ep" in
+      *://127.0.0.1*|*://localhost*|*://\[::1\]*|*://host.docker.internal*)
+        OLLAMA_PORT="$(ollama_port_from "$ep")"
+        [ -n "$OLLAMA_PORT" ] && OLLAMA_SOURCE="config $cfg" ;;
+      "") ;;
+      *) echo "refresh.sh: ollama: config endpoint $ep is" \
+           "non-local; local detection continues, endpoint" \
+           "bridge proxy handles it" ;;
+    esac
   fi
   local ss_all="" ss_lines=""
   OLLAMA_SS_LINE=""; OLLAMA_DETECT_DETAIL=""
@@ -864,7 +898,23 @@ EOF_SS
   export OLLAMA_TARGET_HOST
   OLLAMA_MODEL="${ALEDGER_OLLAMA_MODEL:-}"
   if [ -z "$OLLAMA_MODEL" ] && [ -f "$cfg" ]; then
-    OLLAMA_MODEL="$(grep -E '^[[:space:]]*model:' "$cfg" 2>/dev/null | head -1 | sed 's/.*model:[[:space:]]*//; s/["'\'']//g' || true)"
+    # Local model only: a remote primary (e.g. Steve
+    # gpt-oss:20b) must not become the local verdict model.
+    OLLAMA_MODEL="$(PYTHONPATH=lib "${PYTHON:-python3}" -c '
+import sys
+from aledger.core import yamlmini
+try:
+    cfg = yamlmini.load(open(sys.argv[1]).read()) or {}
+except Exception:
+    cfg = {}
+ollama = cfg.get("ollama") or {}
+model = ""
+for entry in ollama.get("endpoints") or []:
+    if isinstance(entry, dict) and entry.get("id") == "local-default":
+        model = entry.get("model") or ""
+        break
+print(model or ollama.get("model") or "")
+' "$cfg" 2>/dev/null || true)"
   fi
   [ -z "$OLLAMA_MODEL" ] && OLLAMA_MODEL="qwen4:latest"
   # Pass the detected model (env > config > default) to compose so
@@ -1126,6 +1176,14 @@ EOF_H
   step "diagnose: ollama detect + proxy status + container probe"
   detect_ollama report
   proxy_status
+  local ep_diag=""
+  ep_diag="$(PYTHONPATH=lib "${PYTHON:-python3}" \
+    -m aledger.services.ai_proxy_manager diagnose 2>&1 || true)"
+  printf '%s\n' "$ep_diag"
+  case "$ep_diag" in
+    *"next: bin/refresh.sh -d"*)
+      [ -z "$DIAG_NEXT" ] && DIAG_NEXT="bin/refresh.sh -d  # starts/rebinds AI endpoint bridge proxies" ;;
+  esac
   [ "$have_container" = 1 ] && proxy_gateway_status
   if [ "$have_container" = 1 ]; then
     probe_ollama_container
@@ -1209,6 +1267,7 @@ if [ "$RUN_DOCKER" = 1 ]; then
   [ -f .env ] || echo "refresh.sh: no .env — using defaults (see .env.example)"
   detect_ollama
   take_container_down
+  ai_endpoint_proxy ensure
   # --down stopped the proxy above; this refresh brings the
   # container back up, so re-ensure it (fresh pid) before build.
   if [ "$DOWN" = 1 ] && [ "${OLLAMA_MODE:-}" = proxy ]; then
@@ -1254,6 +1313,7 @@ if [ "$RUN_DOCKER" = 1 ]; then
       echo "refresh.sh: WARNING: /api/health did not answer within 15s — run: bin/refresh.sh --diagnose" >&2
     fi
     reconcile_ollama_proxy_gateway
+    ai_endpoint_proxy after-up
     probe_ollama_container
     [ "$LOGS" = 1 ] && docker compose logs -f
   else

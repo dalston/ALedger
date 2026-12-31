@@ -233,16 +233,16 @@ class _Resp:
 def test_client_chat_messages_and_malformed(monkeypatch):
     client = OllamaClient()
     monkeypatch.setattr(
-        "aledger.ai.urllib.request.urlopen",
-        lambda req, timeout=None: _Resp(
+        OllamaClient, "_open",
+        lambda self, req, timeout: _Resp(
             b'{"message": {"content": "hello"}}'))
     assert client.chat_messages(
         [{"role": "user", "content": "hi"}]) == "hello"
     assert client.chat("hi") == "hello"  # compat path
     for body in (b"not json", b'{"message": {}}', b"[1,2]"):
         monkeypatch.setattr(
-            "aledger.ai.urllib.request.urlopen",
-            lambda req, timeout=None, b=body: _Resp(b))
+            OllamaClient, "_open",
+            lambda self, req, timeout, b=body: _Resp(b))
         with pytest.raises(OllamaError):
             client.chat_messages([{"role": "user", "content": "hi"}])
     with pytest.raises(OllamaError):

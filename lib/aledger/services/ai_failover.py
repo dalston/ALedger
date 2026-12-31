@@ -30,10 +30,15 @@ class FailoverClient:
             raise OllamaError("no AI endpoint is enabled")
         self.cancelled = cancelled
         self.on_event = on_event
-        self._factory = client_factory or (
-            lambda e: OllamaClient(
-                endpoint=e["endpoint"], model=e["model"],
-                timeout=e.get("timeout") or 120))
+        def _default_factory(e):
+            kwargs = {}
+            if e.get("tls_hostname"):
+                kwargs["tls_hostname"] = e["tls_hostname"]
+            return OllamaClient(
+                endpoint=e.get("route_endpoint")
+                or e["endpoint"], model=e["model"],
+                timeout=e.get("timeout") or 120, **kwargs)
+        self._factory = client_factory or _default_factory
         self._clients: dict[str, object] = {}
         self._sticky = 0
         self.events: list[dict] = []
@@ -136,6 +141,8 @@ class FailoverClient:
             self.used = {"id": entry["id"],
                          "name": entry["name"],
                          "endpoint": entry["endpoint"],
+                         "via_bridge_proxy": bool(
+                             entry.get("via_bridge_proxy")),
                          "model": entry["model"]}
             return value
         # All designated candidates failed: surface the

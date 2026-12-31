@@ -1,27 +1,14 @@
 """services.ai_endpoints — multiple Ollama endpoint configs.
 
-One shared back-end for Settings -> AI, CLI/TUI/Web AI calls,
-doctor/status, and failover. Config lives only under
-$ALEDGER_DATA/config/aledger.yaml:
-
-  ollama:
-    enabled: true
-    endpoint/model/timeout: legacy mirror of the primary
-    fallback_model: qwen2.5:3b (same-endpoint hint, unchanged)
-    endpoints: [{id, name, endpoint, model, enabled,
-                 fallback, timeout}, ...]  # list order = priority
-
-Priority semantics (David Dec 30): first enabled entry is the
-primary; a later entry is tried automatically ONLY when its
-`fallback` checkbox is designated (and it is enabled). Nothing
-else is ever silently substituted. Failover triggers are
-unreachable/timeout and model-missing; other Ollama errors do
-not fail over. A FailoverClient is one operation: once a
-fallback answers, later calls in that operation start there
-(no per-entry thrash back to a dead primary).
-Presets: the current local default, plus Steve's Z2 over
-Tailscale (fallback NOT pre-designated — descriptions leaving
-the machine stays the user's explicit choice).
+Shared back-end for Settings -> AI, CLI/TUI/Web, doctor,
+failover. Config only under $ALEDGER_DATA/config/aledger.yaml
+(ollama.endpoints list order = priority; legacy endpoint/
+model mirror the primary). First enabled = primary; later
+entries tried ONLY when fallback-designated. Failover on
+unreachable/timeout/model-missing, sticky per operation.
+Presets: local default + Steve Z2 Tailscale (never
+pre-designated). Container bridge-proxy routes annotate
+entries (services.ai_routes) without rewriting endpoints.
 """
 from __future__ import annotations
 
@@ -185,13 +172,22 @@ def endpoint_configs(config: dict | None = None) -> list[dict]:
         if loaded else ""
     for entry in entries:
         if entry["id"] == _LOCAL_ID:
-            if env_host:
+            # Env override = container route to LOCAL Ollama;
+            # never clobber a remote-pointed local entry
+            # (bridge-proxy route handles that one).
+            host = (urlparse(entry["endpoint"]).hostname
+                    or "").lower()
+            localish = host in ("127.0.0.1", "localhost", "::1",
+                                "host.docker.internal",
+                                "host.containers.internal")
+            if env_host and localish:
                 entry["endpoint"] = env_host.rstrip("/")
                 entry["env_endpoint"] = True
-            if env_model:
+            if env_model and localish:
                 entry["model"] = env_model
                 entry["env_model"] = True
-    return entries
+    from .ai_routes import apply_routes
+    return apply_routes(entries)
 
 
 def candidate_endpoints(config: dict | None = None) -> list[dict]:
@@ -238,6 +234,9 @@ def save_endpoints(raw, *, enabled=True, root=None) -> list[dict]:
     from ..core import yamlmini
     from ..core.config import save_config
     from ..core.paths import config_file
+    raw = [{k: v for k, v in e.items()
+            if k in _FIELDS} if isinstance(e, dict) else e
+           for e in raw] if isinstance(raw, list) else raw
     entries = validate_endpoints(raw)
     path = config_file(root)
     cfg: dict = {}

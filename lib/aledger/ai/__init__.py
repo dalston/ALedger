@@ -14,9 +14,12 @@ Invariants:
 """
 from __future__ import annotations
 
+import http.client
 import json
+import ssl
 import urllib.error
 import urllib.request
+from urllib.parse import urlparse
 
 __all__ = ["OllamaError", "OllamaUnreachable", "OllamaModelMissing",
            "OllamaCancelled", "OllamaClient", "DEFAULT_ENDPOINT", "DEFAULT_MODEL",
@@ -47,19 +50,55 @@ class OllamaModelMissing(OllamaError):
     """Server is up, model is not pulled. Run: ollama pull <model>."""
 
 
+class _TLSConnection(http.client.HTTPSConnection):
+    """HTTPS to a bridge-proxy address verifying/SNI-ing the
+    original endpoint hostname (raw TCP proxy passthrough)."""
+    tls_hostname = ""
+
+    def connect(self):
+        http.client.HTTPConnection.connect(self)
+        context = self._context or ssl.create_default_context()
+        self.sock = context.wrap_socket(
+            self.sock, server_hostname=self.tls_hostname
+            or self.host)
+
+
+class _TLSHandler(urllib.request.HTTPSHandler):
+    def __init__(self, tls_hostname):
+        super().__init__()
+        self._tls_hostname = tls_hostname
+
+    def https_open(self, req):
+        host = urlparse(req.full_url).hostname or ""
+        if self._tls_hostname and self._tls_hostname != host:
+            cls = type("Conn", (_TLSConnection,),
+                       {"tls_hostname": self._tls_hostname})
+            return self.do_open(cls, req)
+        return super().https_open(req)
+
+
 class OllamaClient:
     def __init__(self, endpoint: str = DEFAULT_ENDPOINT,
-                 model: str = DEFAULT_MODEL, timeout: int = 120):
+                 model: str = DEFAULT_MODEL, timeout: int = 120,
+                 tls_hostname: str = ""):
         self.endpoint = endpoint.rstrip("/")
         self.model = model
         self.timeout = timeout
+        self.tls_hostname = tls_hostname
+
+    def _open(self, req, timeout):
+        # Never via proxy env: endpoints are direct/tailnet/
+        # bridge addresses a proxy cannot route to.
+        opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}),
+            _TLSHandler(self.tls_hostname))
+        return opener.open(req, timeout=timeout)
 
     def list_models(self) -> list[str]:
         """GET /api/tags. Raises OllamaUnreachable if server is down."""
         try:
-            with urllib.request.urlopen(
-                    f"{self.endpoint}/api/tags",
-                    timeout=self.timeout) as resp:
+            with self._open(f"{self.endpoint}/api/tags",
+                            self.timeout) as resp:
                 data = json.loads(resp.read())
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", "replace")[:300]
@@ -113,7 +152,7 @@ class OllamaClient:
             f"{self.endpoint}/api/chat", data=payload,
             headers={"Content-Type": "application/json"}, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            with self._open(req, self.timeout) as resp:
                 try:
                     data = json.loads(resp.read())
                 except (ValueError, UnicodeDecodeError) as exc:

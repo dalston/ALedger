@@ -58,8 +58,12 @@ def unreachable_hint(endpoint: str) -> str:
     if host in ("127.0.0.1", "localhost", "::1"):
         return ("start Ollama (`ollama serve`); in Docker, "
                 "run `bin/refresh.sh -d` on the host instead")
-    return ("start Ollama (`ollama serve`), then "
-            "`bin/refresh.sh --diagnose` on the host")
+    # Tailnet/LAN/public endpoint: workstation may reach it
+    # while the container cannot (bridge NAT source is not
+    # on the tailnet). Refresh proxies it; diagnose proves.
+    return ("run `bin/refresh.sh -d` on the host (bridge-"
+            "proxy route for tailnet/LAN endpoints), or "
+            "`bin/refresh.sh --diagnose` for detail")
 
 
 def unreachable_detail(endpoint: str) -> str:
@@ -102,6 +106,10 @@ def ollama_health(config: dict | None = None,
            "code": "ollama-unreachable", "message": "",
            "hint": "", "detail": "",
            "primary": primary.get("name", ""),
+           "via_bridge_proxy": bool(
+               primary.get("via_bridge_proxy")),
+           "route_endpoint": primary.get("route_endpoint")
+           or endpoint,
            "endpoints": public_endpoints(config)["endpoints"]}
     if ollama.get("enabled") is False:
         out.update(enabled=False, code="ollama-disabled",
@@ -111,8 +119,11 @@ def ollama_health(config: dict | None = None,
                         "$ALEDGER_DATA/config/aledger.yaml")
         return out
     if client is None:
-        client = OllamaClient(endpoint=endpoint, model=model,
-                              timeout=3)
+        client = OllamaClient(
+            endpoint=primary.get("route_endpoint") or endpoint,
+            model=model, timeout=3,
+            **({"tls_hostname": primary["tls_hostname"]}
+               if primary.get("tls_hostname") else {}))
     try:
         models = [m for m in client.list_models() if m]
     except OllamaUnreachable:

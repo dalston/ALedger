@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
-"""aledger-ollama-proxy — bridge-only TCP forwarder to host Ollama.
+"""aledger-ollama-proxy — bridge-only TCP forwarder to an
+AI endpoint the workstation can reach.
 
-Why: Ollama commonly binds host loopback only (127.0.0.1:11434).
-The aledger container reaches the host via host-gateway (the
-docker bridge gateway IP), so it can never talk to a loopback-only
-Ollama directly. This proxy binds ONLY the docker bridge gateway
-addresses (e.g. 172.17.0.1:11435 and the compose-network gateway
-172.18.0.1:11435 — host-gateway resolves to the gateway of the
-network the container is actually on, which for compose is NOT
-docker0) and forwards to 127.0.0.1:<port>,
-so containers on the docker bridge can reach Ollama while the LAN
-cannot: the bind address is not on any LAN interface, and this
-program refuses to bind anything except loopback (tests/dev) or
-the docker-default private pool 172.16.0.0/12. It never binds
-0.0.0.0. The forward target must be loopback.
+Why: the container is on a docker bridge network, NATed
+behind the host with a bridge source address. It is not on
+the tailnet and not loopback, so loopback Ollama, tailnet
+peers (100.64.0.0/10, Tailscale ACLs/return routes), and
+LAN hosts that trust only the workstation may refuse/drop
+container traffic that the workstation itself reaches fine.
+This proxy binds ONLY docker bridge gateway addresses (e.g.
+172.17.0.1 and the compose-network gateway 172.18.0.1 —
+host-gateway resolves to the gateway of the network the
+container is actually on, which for compose is NOT docker0)
+and forwards TCP to ONE fixed configured target host:port
+(loopback, tailnet, LAN, or public; DNS resolved here on
+the workstation; HTTPS passes through raw, SNI/cert intact).
+Containers on the bridge can reach it; the LAN cannot: the
+bind address is not on any LAN interface, and this program
+refuses to bind anything except loopback (tests/dev) or the
+docker-default private pool 172.16.0.0/12. It never binds
+0.0.0.0 and is not an open relay (fixed target only).
 
 Managed by bin/refresh.sh (pidfile/state/log under
 ~/.cache/aledger/); not meant to be run by hand, but safe to:
@@ -67,16 +73,24 @@ def validate_bind(addr: str) -> str:
 
 
 def validate_target(host: str) -> str:
-    """Forward target must be loopback — that is the whole point."""
+    """Fixed forward target: any IP (loopback/tailnet/LAN/
+    public, v4 or v6) or DNS name, resolved on the
+    workstation at connect time. Wildcards refused. The
+    target comes only from the user's configured endpoint
+    (refresh.sh), never from the connecting client, so this
+    is a fixed forwarder, not an open relay."""
+    import re
+    host = host.strip().strip("[]")
+    if host in ("", "0.0.0.0", "::", "*"):
+        raise ValueError(f"refusing wildcard target {host!r}")
     try:
-        ip = ipaddress.ip_address(host.strip().strip("[]"))
-    except ValueError as exc:
-        raise ValueError(f"not an IP address: {host!r}") from exc
-    if not ip.is_loopback:
-        raise ValueError(
-            f"refusing non-loopback target {host}: this proxy "
-            "only forwards to host-loopback Ollama")
-    return str(ip)
+        return str(ipaddress.ip_address(host))
+    except ValueError:
+        pass
+    if re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?",
+                    host) and ".." not in host:
+        return host.lower()
+    raise ValueError(f"not an IP address or hostname: {host!r}")
 
 
 def _log(msg: str) -> None:
@@ -256,7 +270,7 @@ def probe(addr_port: str, http: bool = False,
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
-        description="Bridge-only TCP proxy to loopback Ollama.")
+        description="Bridge-only TCP proxy to a fixed AI endpoint.")
     p.add_argument("--bind", action="append", default=[],
                    help="bridge gateway IP to bind; repeatable "
                         "(never 0.0.0.0/LAN)")

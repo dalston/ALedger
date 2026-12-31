@@ -66,3 +66,4 @@
     0 0 22px 9px rgba(57,211,83,.9)}}
 @media (prefers-reduced-motion:reduce){
   #ai-activity.ai-running{animation:none}}
+.ai-ep-route{color:var(--muted);font-size:.88rem;margin:0}

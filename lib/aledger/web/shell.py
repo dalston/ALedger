@@ -27,7 +27,7 @@ from .txn_chart_panel import chart_tab_html, panel_actions_html
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "aiendpoints1"
+STATIC_VERSION = "airoutes1"
 # NAV/nav_html live in web.nav (shared with Files + degraded).
 # Font-size +/- right of Read-Only; theme.js wires + persists.
 _FONT_CONTROLS = (

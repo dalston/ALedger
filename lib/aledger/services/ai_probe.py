@@ -25,18 +25,26 @@ def probe_endpoint(entry: dict, *, refresh=False,
     """Cached /api/tags probe: reachable, models, model
     present, suggested model (gpt-oss only when listed)."""
     from .ai_endpoints import _clean_url
+    from .ai_routes import apply_routes, needs_bridge_proxy
     endpoint = _clean_url(entry.get("endpoint"))
     model = str(entry.get("model") or "").strip()
-    key = (endpoint, model)
+    routed = apply_routes([{"endpoint": endpoint}])[0]
+    route_endpoint = routed.get("route_endpoint") or endpoint
+    via_proxy = bool(routed.get("via_bridge_proxy"))
+    key = (endpoint, route_endpoint, model)
     now = time.monotonic()
     with _LOCK:
         hit = _CACHE.get(key)
     if hit and not refresh and now - hit[0] < _TTL:
         return {**hit[1], "cached": True}
-    probe = client or OllamaClient(endpoint=endpoint,
-                                   model=model or DEFAULT_MODEL,
-                                   timeout=5)
-    out = {"endpoint": endpoint, "model": model,
+    probe = client or OllamaClient(
+        endpoint=route_endpoint,
+        model=model or DEFAULT_MODEL, timeout=5,
+        **({"tls_hostname": routed["tls_hostname"]}
+           if routed.get("tls_hostname") else {}))
+    out = {"endpoint": endpoint,
+           "route_endpoint": route_endpoint,
+           "via_bridge_proxy": via_proxy, "model": model,
            "reachable": False, "models": [],
            "model_present": False, "suggested_model": "",
            "code": "ollama-unreachable", "message": "",
@@ -44,9 +52,32 @@ def probe_endpoint(entry: dict, *, refresh=False,
     try:
         models = [m for m in probe.list_models() if m]
     except OllamaUnreachable:
+        import os
         from .ollama_health import unreachable_hint
-        out.update(message=f"Not reachable at {endpoint}",
-                   hint=unreachable_hint(endpoint))
+        if via_proxy:
+            out.update(
+                code="ollama-unreachable",
+                message=f"Not reachable at {endpoint} "
+                        f"(via bridge proxy {route_endpoint})",
+                hint="endpoint may be down, or the proxy is "
+                     "stale: run `bin/refresh.sh -d` on the "
+                     "host, or `bin/refresh.sh --diagnose`")
+        elif os.environ.get("ALEDGER_IN_DOCKER") == "1" \
+                and needs_bridge_proxy(endpoint):
+            # Workstation may reach it; the container cannot
+            # dial tailnet/LAN/loopback as itself.
+            out.update(
+                code="container-route",
+                message=f"Container cannot dial {endpoint} "
+                        "directly (tailnet/LAN/loopback "
+                        "route), even if the workstation can",
+                hint="run `bin/refresh.sh -d` on the host: "
+                     "it starts a bridge-only proxy for "
+                     "this endpoint and routes the "
+                     "container through it")
+        else:
+            out.update(message=f"Not reachable at {endpoint}",
+                       hint=unreachable_hint(endpoint))
     except OllamaError as exc:
         out.update(code="ollama-error",
                    message=f"Ollama at {endpoint} errored: {exc}",
@@ -61,7 +92,9 @@ def probe_endpoint(entry: dict, *, refresh=False,
             if gpt and not model else "")
         if model and out["model_present"]:
             out.update(code="ok",
-                       message=f"Reachable; model {model} present")
+                       message=f"Reachable"
+                               f"{' via bridge proxy' if via_proxy else ''}"
+                               f"; model {model} present")
         elif model:
             out.update(
                 code="ollama-model-missing",

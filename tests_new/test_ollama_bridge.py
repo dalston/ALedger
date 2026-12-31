@@ -55,9 +55,14 @@ def test_proxy_bind_never_lan():
                 "172.32.0.1", "8.8.8.8", "not-an-ip"):
         with pytest.raises(ValueError):
             proxy.validate_bind(bad)
-    with pytest.raises(ValueError):
-        proxy.validate_target("192.168.1.5")
+    # Fixed configured target may be loopback/tailnet/LAN;
+    # the BIND above is what must never be LAN.
+    assert proxy.validate_target("192.168.1.5") == "192.168.1.5"
+    assert proxy.validate_target("100.79.108.89") == \
+        "100.79.108.89"
     assert proxy.validate_target("127.0.0.1") == "127.0.0.1"
+    with pytest.raises(ValueError):
+        proxy.validate_target("0.0.0.0")
 
 
 # --- proxy real-socket forwarding --------------------------------

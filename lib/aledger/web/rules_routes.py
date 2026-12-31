@@ -126,7 +126,8 @@ def handle_rules(handler, parsed, org_from) -> bool:
         if set(data) - {"organization", "household", "file",
                         "rules", "base_hash", "confirm_conflicts",
                         "period", "offset", "begin", "end",
-                        "month", "range", "search", "account"}:
+                        "month", "range", "search", "account",
+                        "ai_operation_id"}:
             handler._json(400, {"error": "unknown field(s)"})
             return True
     organization = org_from(qs, handler.headers, data)
@@ -210,7 +211,15 @@ def handle_rules(handler, parsed, org_from) -> bool:
             accounts = sorted(
                 set(default_candidates(organization)) |
                 {r["account"] for r in existing if r["account"]})
-            result = suggest_rules(txns, existing, accounts)
+            from .ai_operations import finish, register
+            op_id = data.get("ai_operation_id")
+            event = register(op_id, organization, user)
+            try:
+                result = suggest_rules(
+                    txns, existing, accounts,
+                    cancelled=event.is_set if event else None)
+            finally:
+                finish(op_id)
             _log(handler, "ai-suggest",
                  proposals=len(result["proposals"]),
                  uncategorized=result["uncategorized"])

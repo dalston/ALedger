@@ -2,10 +2,8 @@
 
 Pages: GET / /budget /burndown /transactions /calendar
   /workflows (shell in web.shell, bodies in web.views).
-APIs: POST /api/agent (read ACL, {question, history?} ->
-  {answer, proposals, applied: false} via services.ai_chat;
-  aggregate context only, proposals never applied; coded
-  errors 400/403/502/503), POST /api/workflows/run (write ACL, existing
+APIs: POST /api/agent (read ACL, aggregate context only,
+  proposals never applied), POST /api/workflows/run (write ACL, existing
   allowlisted workflow by name only — steps never come from
   the web), GET /api/report?format=csv (read ACL, download;
   account/search/uncategorized filters compose),
@@ -41,7 +39,6 @@ PAGE_PATHS = {"/": "dashboards", "/index.html": "dashboards",
               "/calendar": "calendar", "/workflows": "workflows",
               "/rules": "rules", "/import": "import"}
 
-
 def handle_page(handler, parsed, user: str,
                 organization: str) -> bool:
     """Render a parity page. Caller already did auth + read ACL."""
@@ -71,13 +68,11 @@ def handle_page(handler, parsed, user: str,
                    "Cache-Control": "no-store"})
     return True
 
-
 _AGENT_FIELDS = {"question", "history", "organization",
-                 "household"}
+                 "household", "ai_operation_id"}
 _AGENT_STATUS = {"bad-input": 400, "ollama-unreachable": 503,
                  "ollama-model-missing": 503,
-                 "ollama-disabled": 503, "ollama-error": 502}
-
+                 "ollama-disabled": 503, "ai-cancelled": 409, "ollama-error": 502}
 
 def _agent(handler, user, organization, data) -> None:
     """AI chat (read ACL). Proposals returned, never applied."""
@@ -96,24 +91,32 @@ def _agent(handler, user, organization, data) -> None:
         return
     path = journal_file(organization)
     txns = parse_file(path) if path.is_file() else []
+    from .ai_operations import finish, register
+    op_id = data.get("ai_operation_id")
+    event = register(op_id, organization, user)
     try:
         result = chat(data.get("question"),
                       history=data.get("history"), txns=txns,
-                      org=organization)
+                      org=organization,
+                      cancelled=event.is_set if event else None)
     except ChatError as exc:
+        finish(op_id)
         handler._json(_AGENT_STATUS.get(exc.code, 502),
                       {"error": exc.code, "code": exc.code,
                        "message": exc.message, "hint": exc.hint,
                        "applied": False})
         return
     except Exception as exc:  # never leak journal/body content
+        finish(op_id)
         handler._error_response(exc)
         return
+    finish(op_id)
     handler._json(200, {"organization": organization,
                         "answer": result["answer"],
                         "proposals": result["proposals"],
+                        "ai_used": result.get("ai_used"),
+                        "ai_events": result.get("ai_events") or [],
                         "applied": False})
-
 
 def _workflow_run(handler, user, organization, data) -> None:
     name = data.get("name")
@@ -137,7 +140,6 @@ def _workflow_run(handler, user, organization, data) -> None:
         "status": "ok" if result["exit_code"] == 0 else "failed",
         "exit_code": result["exit_code"],
         "steps_run": len(result["results"])})
-
 
 def _report(handler, parsed, user, organization) -> None:
     try:
@@ -183,7 +185,6 @@ _CAT_MESSAGES = {
     "archived": "organization is archived; restore it first",
     "conflict": "transaction changed since the page loaded; "
                 "reload and retry"}
-
 
 def _categorize(handler, user, organization, data) -> None:
     """Inline manual account assignment. Caller did token check;
@@ -244,7 +245,6 @@ def _categorize(handler, user, organization, data) -> None:
         "organization": organization, "index": index,
         "account": account.strip(), "changed": old != account.strip(),
         "rule_saved": bool(result.get("rule_saved"))})
-
 
 def handle_parity_api(handler, parsed, org_from) -> bool:
     """True when this module owned the request."""

@@ -64,6 +64,7 @@ def _cmd_status(args) -> int:
             "next_command": verdict["next_command"],
             "transactions": verdict["transactions"],
             "ollama_endpoint": cfg["ollama"]["endpoint"], "ollama_model": cfg["ollama"]["model"],
+            "ai_endpoints": __import__("aledger.services.ai_endpoints", fromlist=["public_endpoints"]).public_endpoints(cfg)["endpoints"],
             "ollama": __import__("aledger.services.ollama_health", fromlist=["ollama_health"]).ollama_health(cfg),
             "hledger": shutil.which("hledger"),
             "config_errors": cfg.get("errors") or []}, indent=2))
@@ -76,6 +77,11 @@ def _cmd_status(args) -> int:
     suffix = ("" if health["model"] in health["message"]
               else f" (model {health['model']})")
     print(f"ollama:    {health['message']}{suffix}")
+    for entry in health.get("endpoints") or []:
+        print(f"           {entry['role']}: {entry['name']} "
+              f"{entry['endpoint']} model "
+              f"{entry['model'] or '(choose in Settings -> AI)'}"
+              f"{'' if entry['enabled'] else ' [disabled]'}")
     if health["hint"]: print(f"           hint: {health['hint']}")
     print(f"hledger:   {shutil.which('hledger') or '(not found; optional)'}")
     if cfg.get("errors"):
@@ -94,6 +100,11 @@ def _cmd_doctor(args) -> int:
     from .services.ollama_health import ollama_health
     health = ollama_health(cfg)
     print(f"ollama:    {health['message']} (model {health['model']}; fallback {health['fallback_model']}{' present' if health['fallback_present'] else ''})")
+    for entry in health.get("endpoints") or []:
+        print(f"           {entry['role']}: {entry['name']} "
+              f"{entry['endpoint']} model "
+              f"{entry['model'] or '(choose in Settings -> AI)'}"
+              f"{'' if entry['enabled'] else ' [disabled]'}")
     if health["models"]: print(f"           models: {', '.join(health['models'])}")
     if health["hint"]: print(f"           hint: {health['hint']}")
     from .services.journal_health import journal_health

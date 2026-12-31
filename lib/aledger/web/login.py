@@ -26,11 +26,11 @@ LOGIN_HTML = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AL — ALedger sign in</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/favicon.svg">
-<link rel="stylesheet" href="/static/themes.css?v=aiassign1">
-<link rel="stylesheet" href="/static/layout.css?v=aiassign1">
-<link rel="stylesheet" href="/static/components.css?v=aiassign1">
-<link rel="stylesheet" href="/static/responsive.css?v=aiassign1">
-<script src="/static/theme.js?v=aiassign1"></script></head>
+<link rel="stylesheet" href="/static/themes.css?v=aiendpoints1">
+<link rel="stylesheet" href="/static/layout.css?v=aiendpoints1">
+<link rel="stylesheet" href="/static/components.css?v=aiendpoints1">
+<link rel="stylesheet" href="/static/responsive.css?v=aiendpoints1">
+<script src="/static/theme.js?v=aiendpoints1"></script></head>
 <body><main class="login-wrap"><section class="login-card">
 <div class="logo">AL <small>ALedger</small></div>
 <h1>ALedger</h1>
@@ -43,7 +43,7 @@ LOGIN_HTML = """<!doctype html>
 <button>Sign in</button></form>
 <p id="err" class="err" role="alert"></p>
 </section></main>
-<script src="/static/login.js?v=aiassign1" defer></script>
+<script src="/static/login.js?v=aiendpoints1" defer></script>
 </body></html>"""
 
 

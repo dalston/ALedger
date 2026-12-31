@@ -27,7 +27,7 @@ from .txn_chart_panel import chart_tab_html, panel_actions_html
 __all__ = ["esc", "render_page", "NAV", "STATIC_VERSION",
            "page_qs"]
 
-STATIC_VERSION = "aiassign1"
+STATIC_VERSION = "aiendpoints1"
 # NAV/nav_html live in web.nav (shared with Files + degraded).
 # Font-size +/- right of Read-Only; theme.js wires + persists.
 _FONT_CONTROLS = (
@@ -280,7 +280,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <span><kbd>⇧</kbd><kbd>↑↓←→</kbd> period</span><span><kbd>Alt</kbd>+<kbd>T</kbd> date range</span>
 <span><kbd>1</kbd>–<kbd>9</kbd> views · <kbd>0</kbd> Files</span>
 <span id="edit-status" role="status"></span>
-</footer><div id="status-bar"><span class="status-undo-redo"><button id="status-undo" type="button" disabled title="Undo (Ctrl+Z)" aria-label="Undo">↩ Undo</button><button id="status-redo" type="button" disabled title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↪ Redo</button></span><span id="status-messages" role="status" aria-live="polite"></span></div></div>
+</footer><div id="status-bar"><span class="status-undo-redo"><button id="status-undo" type="button" disabled title="Undo (Ctrl+Z)" aria-label="Undo">↩ Undo</button><button id="status-redo" type="button" disabled title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↪ Redo</button></span><span id="status-messages" role="status" aria-live="polite"></span><button id="ai-activity" type="button" hidden aria-label="Using AI — click to cancel" title="Using AI — click to cancel"><span aria-hidden="true">✦</span><span class="ai-activity-label">AI</span><span class="ai-activity-count" aria-hidden="true"></span></button></div></div>
 <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
 {HELP_HTML}
 {entry_panel(data)}
@@ -289,7 +289,7 @@ def render_page(data: dict, active: str, title: str, content: str,
 <script src="/static/search.js?v={v}" defer></script>
 <script src="/static/app.js?v={v}" defer></script>
 <script src="/static/selection.js?v={v}" defer></script>
-<script src="/static/settings.js?v={v}" defer></script>
+<script src="/static/settings.js?v={v}" defer></script><script src="/static/ai-activity.js?v={v}" defer></script><script src="/static/ai-settings.js?v={v}" defer></script>
 <script src="/static/org-picker.js?v={v}" defer></script>
 <script src="/static/ai-assign.js?v={v}" defer></script><script src="/static/txn-actions.js?v={v}" defer></script>
 <script src="/static/calendar.js?v={v}" defer></script><script src="/static/interact.js?v={v}" defer></script>

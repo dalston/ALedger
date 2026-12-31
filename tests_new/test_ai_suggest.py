@@ -151,7 +151,7 @@ def test_rules_suggest_prints_proposal_writes_nothing(
         org, tmp_path, monkeypatch, capsys):
     import aledger.ai.suggest as suggest_mod
     monkeypatch.setattr(suggest_mod, "client_from_config",
-                        lambda timeout=None: FakeClient())
+                        lambda timeout=None, **kw: FakeClient())
     before = _journal(tmp_path).read_bytes()
     rules_dir = tmp_path / "organizations" / ORG / "rules"
     rules_before = {p.name: p.read_bytes() for p in rules_dir.glob("*")}
@@ -169,7 +169,7 @@ def test_rules_suggest_missing_model_is_coded(org, monkeypatch, capsys):
     import aledger.ai.suggest as suggest_mod
     monkeypatch.setattr(
         suggest_mod, "client_from_config",
-        lambda timeout=None: FakeClient(exc=OllamaModelMissing("404")))
+        lambda timeout=None, **kw: FakeClient(exc=OllamaModelMissing("404")))
     assert rules_main(["suggest", "ZEBRA MART"]) == 1
     err = capsys.readouterr().err
     assert "ollama-model" in err and "ollama pull qwen4:latest" in err

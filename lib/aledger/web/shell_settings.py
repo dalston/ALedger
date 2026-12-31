@@ -4,9 +4,8 @@ Settings is not a normal right-panel tab: the gear (right of
 the font -/+ in the period bar) toggles the panel into a
 Settings view mode showing only these controls, grouped in
 sub-tabs by type. Sections hold only settings that exist:
-Appearance (theme select + background-image checkbox beside
-it, wired by theme.js/app.js as before) and General (the
-not-yet-migrated config note + Log out). Toggle/sub-tab
+Appearance, AI (endpoint priority list, static/ai-settings.js),
+and General (Log out). Toggle/sub-tab
 behaviour: static/settings.js; styles: static/settings.css.
 """
 from __future__ import annotations
@@ -30,13 +29,7 @@ GEAR_HTML = (
 def settings_panel() -> str:
     """Settings view mode of the right panel (hidden at rest;
     settings.js shows it and hides #detail-normal)."""
-    from ..ai import DEFAULT_MODEL
-    from ..core.config import load_config
-    from .html import esc
-    ollama = load_config().get("ollama") or {}
-    endpoint = esc(ollama.get("endpoint") or "http://127.0.0.1:11434")
-    model = esc(ollama.get("model") or DEFAULT_MODEL)
-    return f"""<div id="detail-settings" hidden>
+    return """<div id="detail-settings" hidden>
 <div class="settings-head">Settings</div>
 <div class="detail-tabs settings-tabs" role="tablist"
  aria-label="Settings sections">
@@ -44,6 +37,10 @@ def settings_panel() -> str:
  role="tab" aria-selected="true" tabindex="0"
  data-settings-tab="appearance">
 <span class="tab-label">Appearance</span></button>
+<button class="detail-tab settings-tab" type="button"
+ role="tab" aria-selected="false" tabindex="-1"
+ data-settings-tab="ai">
+<span class="tab-label">AI</span></button>
 <button class="detail-tab settings-tab" type="button"
  role="tab" aria-selected="false" tabindex="-1"
  data-settings-tab="general">
@@ -68,21 +65,15 @@ Reset all column widths</button></p>
 account. Personal appearance, saved in this browser,
 applied by index in every theme.</p>
 <div id="txn-colors"></div></div></section>
+<section data-settings-panel="ai" role="tabpanel" hidden>
+<div id="ai-settings"><p>Loading AI endpoints…</p></div>
+<p>Container reaches host Ollama at host.docker.internal.
+If Ollama binds host loopback only, <code>bin/refresh.sh -d</code>
+auto-starts a bridge-only proxy (never LAN-exposed); detail:
+<code>bin/refresh.sh --diagnose</code>.</p></section>
 <section data-settings-panel="general" role="tabpanel" hidden>
-<div class="field"><span>Ollama endpoint</span>
-<code id="ollama-endpoint">{endpoint}</code></div>
-<div class="field"><span>Ollama model</span>
-<code id="ollama-model">{model}</code></div>
-<button type="button" id="ollama-test">Test connection</button>
-<p id="ollama-test-result" role="status" aria-live="polite"></p>
-<p>Container reaches host Ollama at
-host.docker.internal. If Ollama binds host loopback only,
-<code>bin/refresh.sh -d</code> on the host auto-starts a
-bridge-only proxy (:11435, never LAN-exposed); detail:
-<code>bin/refresh.sh --diagnose</code>.</p>
-<p class="not-migrated">Not yet migrated: saving AI endpoint /
-model / date-format settings from the web (edit
-$ALEDGER_DATA/config/aledger.yaml).</p>
+<p>AI endpoints, models, priority, and fallbacks live in the
+AI tab.</p>
 <form method="post" action="/logout">
 <button type="submit">Log out</button></form></section>
 </div></div>"""

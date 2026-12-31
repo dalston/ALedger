@@ -45,6 +45,7 @@ def _public(job: dict) -> dict:
     out = {"job_id": job["id"], "status": job["status"],
            "completed": job["completed"],
            "total": job["total"],
+           "ai_events": list(job.get("ai_events") or []),
            "organization": job["organization"]}
     if job["status"] in ("done", "cancelled") \
             and job["result"] is not None:
@@ -62,6 +63,7 @@ def start_job(organization: str, user: str, indexes,
     job = {"id": uuid.uuid4().hex, "organization": organization,
            "user": user, "status": "running", "completed": 0,
            "total": len(indexes), "result": None, "error": None,
+           "ai_events": [],
            "finished_at": None,
            "cancel": threading.Event()}
     with _LOCK:
@@ -76,10 +78,14 @@ def start_job(organization: str, user: str, indexes,
 
     def run():
         try:
+            def on_event(event):
+                with _LOCK:
+                    job["ai_events"].append(event)
             result = ai_auto_assign(
                 organization, list(indexes), client=client,
                 cache=cache, progress=progress,
-                cancelled=job["cancel"].is_set)
+                cancelled=job["cancel"].is_set,
+                on_event=on_event)
             with _LOCK:
                 job["result"] = result
                 job["completed"] = job["total"] \

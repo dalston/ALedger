@@ -115,7 +115,8 @@ def test_ask_no_context_and_json(journal_file, capsys):
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload == {"model": "qwen4:latest", "question": "meaning?",
-                       "answer": "42", "context": False}
+                       "answer": "42", "context": False,
+                       "ai_used": None, "ai_events": []}
     assert "Aggregate" not in fake.prompts[0]
 
 
@@ -174,7 +175,9 @@ def test_default_client_uses_config_defaults(journal_file, tmp_path,
             super().__init__(answer="ok")
             made.update(endpoint=endpoint, model=model, timeout=timeout)
 
-    monkeypatch.setattr(chat, "OllamaClient", RecordingClient)
+    monkeypatch.setattr(
+        "aledger.services.ai_failover.OllamaClient",
+        RecordingClient)
     assert chat.main(["--journal", journal_file, "--ask", "hi"]) == 0
     assert made == {"endpoint": "http://127.0.0.1:11434",
                     "model": "qwen4:latest", "timeout": 120}

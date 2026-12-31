@@ -75,6 +75,9 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                                "text/html; charset=utf-8",
                                {"Cache-Control": "no-store"})
                     return
+            from .ai_settings_routes import handle_ai_settings
+            if handle_ai_settings(self, parsed, self._org_from):
+                return
             if handle_parity_api(self, parsed, self._org_from):
                 return
             from .rules_routes import handle_rules
@@ -181,6 +184,9 @@ def make_handler(acl: ACL, token: str, token_required: bool,
                     self.handle_org_action(user, parts[0], parts[1])
                     return
                 self._json(404, {"error": "not found"})
+                return
+            from .ai_settings_routes import handle_ai_settings
+            if handle_ai_settings(self, parsed, self._org_from):
                 return
             if handle_parity_api(self, parsed, self._org_from):
                 return

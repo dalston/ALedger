@@ -57,22 +57,21 @@ from ..ai.suggest import (SuggestionCache, SuggestError,
                           default_candidates, suggest_category,
                           suggest_each)
 from ..core.logging import redact
-
 __all__ = ["handle_ai", "clear_caches"]
-
 _PATH = "/api/ai/suggest"
 _ASSIGN_PATH = "/api/ai/auto-assign"
 _HEALTH_PATH = "/api/ai/health"
 _FIELDS = {"organization", "household", "description",
-           "descriptions", "candidates", "allow_new", "per_item"}
+           "descriptions", "candidates", "allow_new", "per_item",
+           "ai_operation_id"}
 _STATUS = {"bad-input": 400, "ollama-unreachable": 503,
            "ollama-model-missing": 503, "ollama-disabled": 503,
-           "ai-invalid-output": 502, "ollama-error": 502}
+           "ai-invalid-output": 502, "ollama-error": 502,
+           "ai-cancelled": 409}
 # Per-organization session caches (memory only; descriptions are
 # never persisted). Keyed by org so one org's proposals can never
 # be served to another, even with identical candidates.
 _CACHES: dict[str, SuggestionCache] = {}
-
 
 def clear_caches() -> None:
     """Drop all session suggestion caches (tests / config reload)."""
@@ -80,10 +79,9 @@ def clear_caches() -> None:
     from .ai_assign_jobs import clear_jobs
     clear_jobs()
 
-
 _JOB_RE = re.compile(
     r"^/api/ai/auto-assign/jobs/([0-9a-f]+)(/cancel)?$")
-
+_OP_RE = re.compile(r"^/api/ai/operations/([0-9a-f]+)/cancel$")
 
 def _validate(data: dict) -> str | None:
     """Error message or None. Type/shape checks only; the message
@@ -123,9 +121,13 @@ def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
     zero-arg callable returning a chat(prompt)->str client; default
     builds one from config per request (cheap; no connection)."""
     job_match = _JOB_RE.match(parsed.path)
+    op_match = _OP_RE.match(parsed.path)
     if parsed.path not in (_PATH, _ASSIGN_PATH, _HEALTH_PATH) \
-            and not job_match:
+            and not job_match and not op_match:
         return False
+    if op_match:
+        from .ai_operations import handle_cancel
+        return handle_cancel(handler, parsed, org_from, op_match)
     if job_match:
         from .ai_assign_jobs import handle_job
         return handle_job(handler, parsed, org_from, job_match)
@@ -150,7 +152,8 @@ def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
     assign = parsed.path == _ASSIGN_PATH
     if assign:
         unknown = set(data) - {"organization", "household",
-                               "index", "indexes", "async"}
+                               "index", "indexes", "async",
+                               "ai_operation_id"}
         indexes = data.get("indexes") or (
             [data["index"]] if "index" in data else None)
         if unknown or not isinstance(indexes, list) or not indexes \
@@ -173,6 +176,11 @@ def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
     except PermissionError as exc:
         handler._json(403, {"error": redact(str(exc))})
         return True
+    from .ai_operations import finish as _op_finish
+    from .ai_operations import register as _op_register
+    op_id = data.get("ai_operation_id")
+    op_event = _op_register(op_id, organization, user)
+    cancelled = op_event.is_set if op_event else None
     if assign:
         from ..core.errors import AledgerError
         from ..entry import logic as _logic
@@ -181,18 +189,26 @@ def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
                                    SuggestionCache())
         try:
             client = client_factory() if client_factory else None
+            if client is None and not data.get("async") \
+                    and cancelled is not None:
+                from ..ai.suggest import client_from_config
+                client = client_from_config(cancelled=cancelled)
             if data.get("async"):
                 from .ai_assign_jobs import start_job
                 view = start_job(organization, user, indexes,
                                  client=client, cache=cache)
                 handler._json(202, view)
                 return True
-            result = ai_auto_assign(organization, indexes,
-                                    client=client, cache=cache)
+            result = ai_auto_assign(
+                organization, indexes, client=client,
+                cache=cache, cancelled=cancelled)
         except SuggestError as exc:
+            _op_finish(op_id)
             handler._json(_STATUS.get(exc.code, 502),
                           {"error": exc.message, "code": exc.code,
-                           "hint": exc.hint})
+                           "hint": exc.hint,
+                           "ai_events": list(getattr(
+                               client, "events", []) or [])})
             return True
         except AledgerError as exc:
             handler._json(409 if exc.code == "archived" else 400,
@@ -202,6 +218,7 @@ def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
         except Exception as exc:
             handler._error_response(exc)
             return True
+        _op_finish(op_id)
         handler._json(200, {"organization": organization,
                             **result,
                             "history": _logic.history_state(
@@ -219,6 +236,9 @@ def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
     cache = _CACHES.setdefault(organization, SuggestionCache())
     try:
         client = client_factory() if client_factory else None
+        if client is None:
+            from ..ai.suggest import client_from_config
+            client = client_from_config(cancelled=cancelled)
         if per_item:
             # One determination per description; one entry's
             # failure is an aligned error object, never a
@@ -245,24 +265,35 @@ def handle_ai(handler, parsed, org_from, client_factory=None) -> bool:
                     suggestions.append(entry)
                     if exc.code in ("ollama-unreachable",
                                     "ollama-model-missing",
-                                    "ollama-disabled"):
+                                    "ollama-disabled",
+                                    "ai-cancelled"):
                         fatal = entry
             payload = {"organization": organization,
                        "applied": False,
+                       "ai_used": getattr(client, "used", None),
+                       "ai_events": list(getattr(
+                           client, "events", []) or []),
                        "suggestions": suggestions}
         else:
             found = suggest_category(descriptions, candidates,
                                      client=client,
                                      allow_new=allow_new, cache=cache)
             payload = {"organization": organization, "applied": False,
+                       "ai_used": found.ai_used,
+                       "ai_events": list(found.ai_events),
                        "suggestion": found.to_dict()}
     except SuggestError as exc:
+        _op_finish(op_id)
         handler._json(_STATUS.get(exc.code, 502),
                       {"error": exc.message, "code": exc.code,
-                       "hint": exc.hint})
+                       "hint": exc.hint,
+                       "ai_events": list(getattr(
+                           client, "events", []) or [])})
         return True
     except Exception as exc:  # never leak body/journal content
+        _op_finish(op_id)
         handler._error_response(exc)
         return True
+    _op_finish(op_id)
     handler._json(200, payload)
     return True

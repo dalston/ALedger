@@ -270,7 +270,7 @@ def test_agent_success_shape(org, monkeypatch):
     import aledger.services.ai_chat as ai_chat
     monkeypatch.setattr(
         ai_chat, "chat",
-        lambda q, history=None, txns=None, org=None: {
+        lambda q, history=None, txns=None, org=None, cancelled=None: {
             "answer": "a", "proposals": [{"type": "assign",
              "account": "expenses:food:grocery"}],
             "context_summary": {}, "applied": False})
@@ -282,6 +282,7 @@ def test_agent_success_shape(org, monkeypatch):
     assert payload == {"organization": ORG, "answer": "a",
                        "proposals": [{"type": "assign",
                         "account": "expenses:food:grocery"}],
+                       "ai_used": None, "ai_events": [],
                        "applied": False}
 
 

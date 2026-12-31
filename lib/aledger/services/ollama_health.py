@@ -87,15 +87,22 @@ def ollama_health(config: dict | None = None,
         from ..core.config import load_config
         config = load_config()
     ollama = (config or {}).get("ollama") or {}
-    endpoint = ollama.get("endpoint") or DEFAULT_ENDPOINT
-    model = ollama.get("model") or DEFAULT_MODEL
+    from .ai_endpoints import candidate_endpoints, public_endpoints
+    candidates = candidate_endpoints(config)
+    primary = candidates[0] if candidates else {}
+    endpoint = primary.get("endpoint") or \
+        ollama.get("endpoint") or DEFAULT_ENDPOINT
+    model = primary.get("model") or \
+        ollama.get("model") or DEFAULT_MODEL
     fallback = ollama.get("fallback_model") or FALLBACK_MODEL
     out = {"endpoint": endpoint, "model": model,
            "fallback_model": fallback, "enabled": True,
            "reachable": False, "models": [],
            "model_present": False, "fallback_present": False,
            "code": "ollama-unreachable", "message": "",
-           "hint": "", "detail": ""}
+           "hint": "", "detail": "",
+           "primary": primary.get("name", ""),
+           "endpoints": public_endpoints(config)["endpoints"]}
     if ollama.get("enabled") is False:
         out.update(enabled=False, code="ollama-disabled",
                    message="AI is disabled in config "

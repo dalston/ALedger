@@ -127,7 +127,8 @@ def _proposal(group, account, source, confidence,
 
 
 def suggest_rules(txns, existing_rules, accounts,
-                  client=None, use_ai=True) -> dict:
+                  client=None, use_ai=True, cancelled=None,
+                  on_event=None) -> dict:
     """{proposals, uncategorized, groups, ai_error}.
     `txns` is the already period/filter-scoped set;
     `existing_rules` is the GUI's current (possibly
@@ -144,12 +145,28 @@ def suggest_rules(txns, existing_rules, accounts,
         from ..ai.suggest import (SuggestError, suggest_each)
         top = groups[:MAX_GROUPS]
         try:
+            if client is None:
+                from ..ai.suggest import client_from_config
+                client = client_from_config(
+                    cancelled=cancelled, on_event=on_event)
             found = suggest_each(
                 [g["examples"][0] for g in top], accounts,
-                client=client, allow_new=True)
+                client=client, allow_new=True,
+                cancelled=cancelled, on_event=on_event)
             ai_by_key = {g["key"]: s
                          for g, s in zip(top, found)}
         except SuggestError as exc:
+            if exc.code == "ai-cancelled":
+                return {"proposals": [],
+                        "uncategorized": total,
+                        "groups": len(groups),
+                        "ai_error": {"code": exc.code,
+                                     "message": exc.message,
+                                     "hint": exc.hint},
+                        "cancelled": True,
+                        "ai_used": getattr(client, "used", None),
+                        "ai_events": list(getattr(
+                            client, "events", []) or [])}
             # Ollama down/disabled/model missing: expert
             # fallback, labelled heuristic, error named.
             ai_error = {"code": exc.code,
@@ -179,4 +196,7 @@ def suggest_rules(txns, existing_rules, accounts,
     return {"proposals": proposals,
             "uncategorized": total,
             "groups": len(groups),
-            "ai_error": ai_error}
+            "ai_error": ai_error,
+            "ai_used": getattr(client, "used", None),
+            "ai_events": list(getattr(client, "events", [])
+                              or [])}

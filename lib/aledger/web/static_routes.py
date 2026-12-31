@@ -149,6 +149,10 @@ STATIC_FILES = {
         "ai-suggest.js", "text/javascript; charset=utf-8"),
     "/static/ai-assign.js": (
         "ai-assign.js", "text/javascript; charset=utf-8"),
+    "/static/ai-activity.js": (
+        "ai-activity.js", "text/javascript; charset=utf-8"),
+    "/static/ai-settings.js": (
+        "ai-settings.js", "text/javascript; charset=utf-8"),
     "/static/status-bar.js": (
         "status-bar.js", "text/javascript; charset=utf-8"),
     "/static/status.css": (

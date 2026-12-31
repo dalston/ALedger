@@ -174,8 +174,8 @@ def test_agent_markup_and_js_contract():
         assert needle in shell, needle
     js = _read(STATIC / "agent-chat.js")
     for needle in ('"/api/agent"', "history", "sessionStorage",
-                   "aledger-agent-history:", "AbortController",
-                   "controller.abort()", "Copy answer",
+                   "aledger-agent-history:", "hlAiActivity.api",
+                   "hlAiActivity.cancelAll", "Copy answer",
                    "agent-proposal", "Dismiss",
                    "aledger-assign-proposal",
                    "never applies", "err.code", "err.hint",

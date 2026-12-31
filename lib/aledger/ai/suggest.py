@@ -1,15 +1,9 @@
-"""ai.suggest — AI account *proposals* (local Ollama, on request).
+"""ai.suggest — AI account *proposals* (Ollama, on request).
 
-Given description(s) + candidate accounts, ask the local model for ONE
-proposal (classify TUI `i`, POST /api/ai/suggest, `rules suggest`,
-`categorize --ai`, import --ai-suggest).
-Invariants: proposal only — this module writes NOTHING (applying is
-always a separate explicit user action); prompt carries ONLY the
-description(s) + candidate list (amounts/long digit runs scrubbed; no
-balances/dates/history/org id; the API has no amount parameter); runs
-only when explicitly requested; validated against candidates
-(canonical spelling), off-list only with allow_new=True (is_new);
-coded SuggestError errors; cache in-session memory only.
+Proposal only — writes NOTHING. Prompt carries ONLY scrubbed
+description(s) + candidate accounts (no amounts/dates/history).
+Validated against candidates; off-list only with allow_new.
+Failover across designated endpoints: services.ai_endpoints.
 """
 from __future__ import annotations
 import json
@@ -19,8 +13,9 @@ from dataclasses import dataclass, replace
 from typing import Iterable, Sequence
 from urllib.parse import urlparse
 
-from . import (DEFAULT_MODEL, OllamaClient, OllamaError,
-               OllamaModelMissing, OllamaUnreachable)
+from . import (DEFAULT_MODEL, OllamaCancelled, OllamaClient,
+               OllamaError, OllamaModelMissing,
+               OllamaUnreachable)
 
 __all__ = ["Suggestion", "SuggestError", "SuggestionCache", "build_prompt",
            "parse_response", "suggest_account", "suggest_category",
@@ -50,18 +45,19 @@ class Suggestion:
     rationale: str = ""
     is_new: bool = False      # True: not in candidates (allow_new only)
     cached: bool = False      # True: served from the session cache
+    ai_used: dict | None = None    # endpoint/model that answered
+    ai_events: tuple = ()          # failover events (popup)
 
     def to_dict(self) -> dict:
         return {"suggestion": self.suggestion, "confidence": self.confidence,
                 "source": self.source, "rationale": self.rationale,
-                "is_new": self.is_new, "cached": self.cached}
-
+                "is_new": self.is_new, "cached": self.cached,
+                "ai_used": self.ai_used,
+                "ai_events": list(self.ai_events)}
 def _scrub(description: str) -> str:
-    """One prompt-safe line: no amounts, no long digit runs (card/account
-    numbers), no newlines (a hostile description stays inert bullet text)."""
+    """One prompt-safe line: no amounts/digit runs/newlines."""
     text = _AMOUNT_RE.sub("#", str(description or ""))
     return re.sub(r"\s+", " ", text).strip()[:200]
-
 def _clean_descriptions(descriptions) -> list[str]:
     if isinstance(descriptions, str):
         descriptions = [descriptions]
@@ -73,7 +69,6 @@ def _clean_descriptions(descriptions) -> list[str]:
         raise SuggestError("bad-input", f"too many descriptions ({len(out)})",
                            f"send at most {MAX_DESCRIPTIONS} per request")
     return out
-
 def _clean_candidates(candidates: Iterable[str] | None) -> list[str]:
     seen: dict[str, str] = {}
     for cand in candidates or []:
@@ -81,7 +76,6 @@ def _clean_candidates(candidates: Iterable[str] | None) -> list[str]:
         if cand and cand.lower() != _UNCATEGORIZED:
             seen.setdefault(cand.lower(), cand)
     return list(seen.values())[:MAX_CANDIDATES]
-
 def build_prompt(descriptions: Sequence[str], candidates: Sequence[str],
                  allow_new: bool = False) -> str:
     """The whole prompt: descriptions + candidates ONLY (module docstring)."""
@@ -108,12 +102,10 @@ def build_prompt(descriptions: Sequence[str], candidates: Sequence[str],
                  "best fits them all):")
     lines += [f"- {d}" for d in descs]
     return "\n".join(lines)
-
 def parse_response(text: str, candidates: Sequence[str],
                    allow_new: bool = False) -> Suggestion:
-    """Validate model output. JSON preferred; a bare line naming a candidate
-    is accepted (small models). Anything else — including an off-list
-    account without allow_new — is ai-invalid-output, never a guess."""
+    """Validate model output; anything unusable (incl. off-list
+    without allow_new) is ai-invalid-output, never a guess."""
     by_lower = {c.lower(): c for c in _clean_candidates(candidates)}
     raw = (text or "").strip().strip("`").strip()
     account, confidence, rationale = "", 0.5, ""
@@ -154,8 +146,7 @@ def parse_response(text: str, candidates: Sequence[str],
                        "account explicitly (--allow-new)")
 
 class SuggestionCache:
-    """In-session cache: same descriptions+candidates -> same proposal, no
-    repeat model call. Memory only, never on disk."""
+    """In-session proposal cache. Memory only."""
     def __init__(self):
         self._store: dict[tuple, Suggestion] = {}
 
@@ -173,32 +164,36 @@ class SuggestionCache:
 
     def __len__(self) -> int:
         return len(self._store)
-
-def client_from_config(timeout: int | None = None) -> OllamaClient:
-    """OllamaClient from config `ollama:`. Warns on stderr when the endpoint
-    is not loopback: descriptions would leave this machine."""
+def client_from_config(timeout: int | None = None,
+                       cancelled=None, on_event=None):
+    """FailoverClient over designated endpoints (Settings ->
+    AI); warns when a candidate is not loopback."""
     from ..core.config import load_config
-    ollama = load_config().get("ollama") or {}
+    from ..services.ai_endpoints import (
+        candidate_endpoints, client_from_config as _make)
+    config = load_config()
+    ollama = config.get("ollama") or {}
     if ollama.get("enabled") is False:
         raise SuggestError("ollama-disabled",
                            "AI is disabled in config (ollama.enabled: false)",
                            "set ollama.enabled: true in "
                            "$ALEDGER_DATA/config/aledger.yaml")
-    endpoint = ollama.get("endpoint") or "http://127.0.0.1:11434"
-    if urlparse(endpoint).hostname not in ("127.0.0.1", "localhost", "::1",
-                                          "host.docker.internal",
-                                          "host.containers.internal"):
-        print(f"warning: Ollama endpoint {endpoint} is not loopback; "
-              "transaction descriptions will leave this machine", file=sys.stderr)
-    return OllamaClient(endpoint=endpoint, model=ollama.get("model") or DEFAULT_MODEL,
-                        timeout=int(timeout or DEFAULT_TIMEOUT))
-
+    for entry in candidate_endpoints(config):
+        if urlparse(entry["endpoint"]).hostname not in (
+                "127.0.0.1", "localhost", "::1",
+                "host.docker.internal",
+                "host.containers.internal"):
+            print(f"warning: AI endpoint {entry['name']} "
+                  f"({entry['endpoint']}) is not loopback; "
+                  "transaction descriptions may leave this "
+                  "machine", file=sys.stderr)
+    return _make(config, timeout=timeout or DEFAULT_TIMEOUT,
+                 cancelled=cancelled, on_event=on_event)
 def suggest_account(descriptions, candidates, *, client=None,
                      allow_new: bool = False, timeout: int | None = None,
-                     cache: SuggestionCache | None = None) -> Suggestion:
-    """One proposal for one description, or the common account for several.
-    `client` is any object with chat(prompt) -> str (OllamaClient in
-    production, a fake in tests). Raises SuggestError; writes nothing."""
+                     cache: SuggestionCache | None = None,
+                     cancelled=None, on_event=None) -> Suggestion:
+    """One proposal; writes nothing. Raises SuggestError."""
     descs, cands = _clean_descriptions(descriptions), _clean_candidates(candidates)
     if not cands and not allow_new:
         raise SuggestError("bad-input", "no candidate accounts",
@@ -206,12 +201,17 @@ def suggest_account(descriptions, candidates, *, client=None,
     if cache is not None and (hit := cache.get(descs, cands, allow_new)):
         return hit
     if client is None:
-        client = client_from_config(timeout)
+        client = client_from_config(timeout, cancelled=cancelled,
+                                    on_event=on_event)
     old_timeout = getattr(client, "timeout", None)
     try:
         if timeout is not None and old_timeout is not None:
             client.timeout = timeout
         reply = client.chat(build_prompt(descs, cands, allow_new))
+    except OllamaCancelled as exc:
+        raise SuggestError("ai-cancelled",
+                           "AI operation cancelled",
+                           "nothing was written") from exc
     except OllamaModelMissing as exc:
         model = getattr(client, "model", DEFAULT_MODEL)
         raise SuggestError("ollama-model-missing",
@@ -232,24 +232,29 @@ def suggest_account(descriptions, candidates, *, client=None,
         if timeout is not None and old_timeout is not None:
             client.timeout = old_timeout
     suggestion = parse_response(reply, cands, allow_new)
+    if getattr(client, "used", None) or getattr(client, "events", None):
+        suggestion = replace(
+            suggestion, ai_used=getattr(client, "used", None),
+            ai_events=tuple(getattr(client, "events", []) or ()))
     if cache is not None:
         cache.put(descs, cands, allow_new, suggestion)
     return suggestion
-
 def suggest_each(descriptions, candidates, *, client=None,
                  allow_new: bool = False,
-                 cache: SuggestionCache | None = None) -> list[Suggestion]:
-    """Per-item proposals, aligned with input. Identical descriptions share
-    one model call (session cache): bulk annotation costs one call per
-    distinct merchant."""
+                 cache: SuggestionCache | None = None,
+                 cancelled=None, on_event=None) -> list[Suggestion]:
+    """Per-item proposals. ONE client per operation: failover
+    happens once and sticks; identical descriptions share a
+    cached call."""
     cache = cache if cache is not None else SuggestionCache()
+    if client is None:
+        client = client_from_config(cancelled=cancelled,
+                                    on_event=on_event)
     return [suggest_account(d, candidates, client=client,
                              allow_new=allow_new, cache=cache)
             for d in descriptions]
-
 def default_candidates(organization: str | None = None) -> list[str]:
-    """FULL current account list from the journal (primary AI
-    options; uncategorized excluded), else keyword accounts."""
+    """Full journal account list, else keyword accounts."""
     if organization:
         try:
             from ..core.paths import journal_file
@@ -265,21 +270,17 @@ def default_candidates(organization: str | None = None) -> list[str]:
             pass
     from ..categorize import KEYWORD_TABLE
     return sorted({a for _kw, a in KEYWORD_TABLE})
-
-
 def format_suggestion(s: Suggestion) -> str:
     """One line: account (ai, confidence) + new/cached flags + rationale."""
     flags = (" [new account]" if s.is_new else "") + (" [cached]" if s.cached else "")
     line = f"{s.suggestion} ({s.source}, confidence {s.confidence:.2f}){flags}"
     return line + (f" — {s.rationale}" if s.rationale else "")
-
 def run_suggest_cli(descriptions, organization: str | None = None,
                     candidates=None, allow_new: bool = False,
                     json_out: bool = False, client=None,
                     rule_pattern: str | None = None) -> int:
-    """Shared CLI body for `categorize --ai` / `rules suggest`: print the
-    proposal (+ optional paste-ready rule snippet) and stop. Writes
-    nothing; raises SuggestError for the caller to map to a coded error."""
+    """CLI body for categorize --ai / rules suggest.
+    Proposal only; writes nothing."""
     cands = _clean_candidates(candidates) or default_candidates(organization)
     s = suggest_account(descriptions, cands, client=client, allow_new=allow_new)
     snippet = f"if {rule_pattern}\n account2 {s.suggestion}" if rule_pattern else None

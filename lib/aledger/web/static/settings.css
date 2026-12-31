@@ -20,3 +20,49 @@
 @media (max-width:720px){
   .time-period-bar>.gear-btn{order:9}
 }
+/* Settings -> AI endpoint priority list. Background steps +
+   shadow only, no border lines; 44px targets; phone stacks. */
+.ai-settings-head{display:flex;gap:10px;align-items:center;
+  justify-content:space-between;padding:6px 0}
+.ai-settings-note{color:var(--muted);font-size:.92rem}
+.ai-ep-list{display:flex;flex-direction:column;gap:12px}
+.ai-ep-card{background:var(--surface-raised,var(--surface));
+  border-radius:12px;box-shadow:var(--shadow-sm);
+  padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.ai-ep-card.ai-ep-dragging{opacity:.55}
+.ai-ep-card.ai-ep-drop{box-shadow:0 0 0 3px var(--accent),
+  var(--shadow-sm)}
+.ai-ep-top{display:flex;gap:8px;align-items:center}
+.ai-ep-handle{min-width:44px;min-height:44px;cursor:grab;
+  touch-action:none;font-size:1.2rem}
+.ai-ep-role{font-weight:700;flex:1}
+.ai-ep-top button,.ai-ep-buttons button,.ai-settings-actions button,
+.ai-settings-head button{min-height:44px}
+.ai-ep-field{display:flex;flex-direction:column;gap:3px}
+.ai-ep-field>span{color:var(--muted);font-size:.88rem}
+.ai-ep-field input{min-height:44px;width:100%}
+.ai-ep-toggles{display:flex;gap:14px;flex-wrap:wrap;
+  align-items:end}
+.ai-ep-toggles label{display:inline-flex;gap:7px;
+  align-items:center;min-height:44px}
+.ai-ep-toggles .ai-ep-field input{width:6.5rem}
+.ai-ep-buttons{display:flex;gap:8px;flex-wrap:wrap}
+.ai-ep-verdict{color:var(--muted);margin:0}
+.ai-settings-actions{display:flex;gap:8px;flex-wrap:wrap;
+  padding:12px 0}
+/* Global "using AI" icon: hidden idle, glows green running. */
+#ai-activity{display:inline-flex;gap:5px;align-items:center;
+  min-width:44px;min-height:44px;margin-left:auto;
+  border-radius:999px;font-weight:700}
+#ai-activity[hidden]{display:none!important}
+#ai-activity.ai-running{color:#0b3d1e;background:#39d353;
+  box-shadow:0 0 0 3px rgba(57,211,83,.45),
+    0 0 18px 6px rgba(57,211,83,.75);
+  animation:ai-glow 1.6s ease-in-out infinite}
+@keyframes ai-glow{
+  0%,100%{box-shadow:0 0 0 3px rgba(57,211,83,.4),
+    0 0 12px 4px rgba(57,211,83,.55)}
+  50%{box-shadow:0 0 0 4px rgba(57,211,83,.6),
+    0 0 22px 9px rgba(57,211,83,.9)}}
+@media (prefers-reduced-motion:reduce){
+  #ai-activity.ai-running{animation:none}}

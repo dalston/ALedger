@@ -43,7 +43,7 @@ def _bad(message: str):
 
 
 _FATAL = {"ollama-unreachable", "ollama-model-missing",
-          "ollama-disabled"}
+          "ollama-disabled", "ai-cancelled"}
 
 
 def _summary(assigned, proposals, skipped, errors, total):
@@ -60,9 +60,19 @@ def _summary(assigned, proposals, skipped, errors, total):
     }
 
 
+class _DisabledClient:
+    """Re-raises the disabled error per entry (bulk summary)."""
+    def chat(self, prompt):
+        raise SuggestError(
+            "ollama-disabled",
+            "AI is disabled in config (ollama.enabled: false)",
+            "set ollama.enabled: true in "
+            "$ALEDGER_DATA/config/aledger.yaml")
+
+
 def ai_auto_assign(organization: str, indexes, *,
                    client=None, cache=None, progress=None,
-                   cancelled=None) -> dict:
+                   cancelled=None, on_event=None) -> dict:
     """Recommend + (threshold permitting) assign each index.
 
     One determination per entry. Returns {assigned, proposals
@@ -88,8 +98,18 @@ def ai_auto_assign(organization: str, indexes, *,
             wanted.append(value)
     _path, _text, txns = load_journal(organization)
     candidates = default_candidates(organization)
-    assigned, proposals, skipped, errors, amap = [], [], [], [], {}
     total = len(wanted)
+    if client is None:
+        # One operation client: failover once, then sticky.
+        from ..ai.suggest import client_from_config
+        try:
+            client = client_from_config(
+                cancelled=cancelled, on_event=on_event)
+        except SuggestError:
+            if total == 1:
+                raise
+            client = _DisabledClient()
+    assigned, proposals, skipped, errors, amap = [], [], [], [], {}
     was_cancelled = False
     for done, index in enumerate(wanted, 1):
         if cancelled is not None and cancelled():
@@ -110,6 +130,9 @@ def ai_auto_assign(organization: str, indexes, *,
                                 client=client, allow_new=True,
                                 cache=cache)
         except SuggestError as exc:
+            if exc.code == "ai-cancelled":
+                was_cancelled = True
+                break
             if total == 1:
                 raise
             errors.append({"index": index, "code": exc.code,
@@ -179,6 +202,9 @@ def ai_auto_assign(organization: str, indexes, *,
     return {"assigned": assigned, "proposals": proposals,
             "skipped": skipped, "errors": errors,
             "changed_indexes": changed,
+            "ai_used": getattr(client, "used", None),
+            "ai_events": list(getattr(client, "events", [])
+                              or []),
             "candidates": len(candidates),
             "cancelled": was_cancelled,
             "summary": _summary(assigned, proposals, skipped,

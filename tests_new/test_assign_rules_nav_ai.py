@@ -270,7 +270,7 @@ def test_rules_page_ask_ai_button_editor_only():
     assert 'id="rules-ai"' in render_rules_content(True)
     assert 'id="rules-ai"' not in render_rules_content(False)
     ai_js = (STATIC / "rules-ai.js").read_text()
-    assert "Accept all" in ai_js and "AbortController" in ai_js
+    assert "Accept all" in ai_js and "hlAiActivity" in ai_js
     assert "Heuristic (non-AI" in ai_js
     assert "Save to write" in ai_js
 

@@ -1,24 +1,10 @@
 """services.ai_chat — shared AI chat over journal aggregates.
 
-For web POST /api/agent and `aledger chat` TUI (`aledger ai`
-REPL keeps its single-prompt path). Sent to the model, exactly:
-system prompt, question (card/long digit runs scrubbed), last 6
-history pairs (user/assistant only, scrubbed), aggregate summary
-(txn count, date range, uncategorized count, per-commodity
-balance totals = assets+liabilities summed per commodity — an
-aggregate, never per-account balances — last-12-months
-income/expense/net per commodity, top two-level expense groups).
-Never sent: descriptions, merchants, leaf accounts, per-account
-balances, single-txn amounts, org id. Never summed across
-commodities; aggregates go only to the configured Ollama
-endpoint (loopback default). Proposals: optional fenced
-```aledger-proposals JSON [{type: assign|rule, account,
-description_contains?, pattern?, rationale?}] — parsed/validated
-(invalid dropped, text scrubbed), returned as data ONLY; this
-module writes nothing, applied is always False. Errors:
-ChatError(code, message, hint): bad-input, ollama-unreachable,
-ollama-model-missing, ollama-disabled (ollama.enabled: false),
-ollama-error. Depends on: ai, core.accounts/config, rules.
+Sent exactly: system prompt, scrubbed question/history,
+aggregate summary (counts, per-commodity totals, 12-month
+income/expense/net, top expense groups). Never descriptions,
+merchants, leaf accounts, or org id. Proposals are data only;
+writes nothing. Failover: services.ai_endpoints.
 """
 from __future__ import annotations
 
@@ -29,8 +15,8 @@ from datetime import timedelta
 from decimal import Decimal
 
 from ..ai import (DEFAULT_ENDPOINT, DEFAULT_MODEL, FALLBACK_MODEL,
-                  OllamaClient, OllamaError, OllamaModelMissing,
-                  OllamaUnreachable)
+                  OllamaCancelled, OllamaError,
+                  OllamaModelMissing, OllamaUnreachable)
 from ..core.accounts import is_valid_account
 from ..rules import DEFAULT_ACCOUNT
 
@@ -227,10 +213,10 @@ def _disabled() -> ChatError:
         "$ALEDGER_DATA/config/aledger.yaml, or use "
         "`aledger ai expert ...` (no model needed)")
 
-def _resolve_client(client, config) -> tuple[object, str]:
-    """(client, model) honouring ollama.enabled; explicit
-    enabled: false wins even over an injected client (test seam
-    used as-is when no config given)."""
+def _resolve_client(client, config, cancelled=None,
+                    on_event=None) -> tuple[object, str]:
+    """(client, model); enabled:false wins even over an
+    injected client. Default: designated-endpoint failover."""
     ollama = (config or {}).get("ollama") or {}
     if ollama.get("enabled") is False:
         raise _disabled()
@@ -238,17 +224,18 @@ def _resolve_client(client, config) -> tuple[object, str]:
         return client, getattr(client, "model", DEFAULT_MODEL)
     if config is None:
         from ..core.config import load_config
-        ollama = load_config().get("ollama") or {}
+        config = load_config()
+        ollama = config.get("ollama") or {}
         if ollama.get("enabled") is False:
             raise _disabled()
-    model = ollama.get("model") or DEFAULT_MODEL
-    return OllamaClient(
-        endpoint=ollama.get("endpoint") or DEFAULT_ENDPOINT,
-        model=model,
-        timeout=int(ollama.get("timeout") or 120)), model
+    from .ai_endpoints import client_from_config
+    resolved = client_from_config(
+        config, cancelled=cancelled, on_event=on_event)
+    return resolved, resolved.model
 
 def chat(question, history=None, txns=None, client=None,
-         org: str | None = None, config: dict | None = None) -> dict:
+         org: str | None = None, config: dict | None = None,
+         cancelled=None, on_event=None) -> dict:
     """One question -> {answer, proposals, context_summary,
     applied: False}. ChatError on failure; writes nothing."""
     if not isinstance(question, str) or not question.strip() \
@@ -256,7 +243,8 @@ def chat(question, history=None, txns=None, client=None,
         raise ChatError("bad-input", "question is required "
                         f"(max {_MAX_QUESTION} characters)")
     history_msgs = validate_history(history)
-    resolved, model = _resolve_client(client, config)
+    resolved, model = _resolve_client(
+        client, config, cancelled, on_event)
     context = build_context(txns or [], org)
     messages = [{"role": "system", "content": SYSTEM_PROMPT
                  + "\n\nAggregate journal data:\n" + context["text"]}]
@@ -270,6 +258,10 @@ def chat(question, history=None, txns=None, client=None,
             prompt = "\n\n".join(f"{m['role'].title()}: {m['content']}"
                                  for m in messages) + "\n\nAssistant:"
             raw = resolved.chat(prompt)
+    except OllamaCancelled as exc:
+        raise ChatError("ai-cancelled",
+                        "AI operation cancelled",
+                        "nothing was written") from exc
     except OllamaModelMissing as exc:
         raise ChatError(
             "ollama-model-missing", f"model {model!r} is not pulled",
@@ -297,4 +289,7 @@ def chat(question, history=None, txns=None, client=None,
                         "Ollama returned a malformed response")
     answer, proposals = parse_proposals(raw)
     return {"answer": answer, "proposals": proposals,
-            "context_summary": context, "applied": False}
+            "context_summary": context, "applied": False,
+            "ai_used": getattr(resolved, "used", None),
+            "ai_events": list(getattr(resolved, "events", [])
+                              or [])}

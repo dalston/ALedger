@@ -48,10 +48,10 @@ def test_settings_not_a_normal_tab_but_a_panel_mode():
     assert 'id="detail-settings" hidden>' in DETAIL
     subtabs = re.findall(r'data-settings-tab="([^"]+)"',
                          settings)
-    assert subtabs == ["appearance", "general"]
+    assert subtabs == ["appearance", "ai", "general"]
     # Nothing from the old Settings tab was lost.
     for marker in ('id="cfg-theme"', 'id="cfg-theme-bg" checked',
-                   "Background image", "Not yet migrated",
+                   "Background image", 'data-settings-tab="ai"',
                    'action="/logout"', "Log out",
                    'value="forest"'):
         assert marker in settings, marker

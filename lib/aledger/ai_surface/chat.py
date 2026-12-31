@@ -1,8 +1,7 @@
 """chat — `aledger ai`: one-shot --ask + interactive REPL over Ollama.
 
-Purpose: ask questions about the journal in plain language, using
-  ONLY a local Ollama server (default http://127.0.0.1:11434,
-  model qwen4:latest, fallback qwen2.5:3b — config `ollama:` section).
+Purpose: ask questions about the journal via designated
+  Ollama endpoints (Settings -> AI; default qwen4:latest).
 Context / privacy:
   - The prompt context is AGGREGATES ONLY: transaction counts,
     totals by two-level account group, and income/expense/net by month.
@@ -21,7 +20,6 @@ REPL: /help (or ?), /context, /quit (or /exit, EOF, Ctrl-C).
   A down server ends the REPL (exit 1); other errors are reported
   and the loop continues. Last 6 Q/A pairs ride along as history
   (OllamaClient.chat is single-prompt).
-Invariants: AI is optional — expert/anomaly commands need no server.
 """
 from __future__ import annotations
 
@@ -33,8 +31,8 @@ from decimal import Decimal
 from urllib.parse import urlparse
 
 from ..ai import (DEFAULT_ENDPOINT, DEFAULT_MODEL, FALLBACK_MODEL,
-                  OllamaClient, OllamaError, OllamaModelMissing,
-                  OllamaUnreachable)
+                  OllamaCancelled, OllamaClient, OllamaError,
+                  OllamaModelMissing, OllamaUnreachable)
 from ..core.errors import AledgerError, guard, set_verbose
 from ..journal import Transaction
 from .data import add_journal_arguments, category_of, income_entries, \
@@ -55,7 +53,6 @@ Anything else is a question. Deterministic answers without a model:
 _HISTORY_PAIRS = 6
 _MAX_MONTHS = 12
 _MAX_CATEGORIES = 15
-
 
 def build_context(txns: list[Transaction]) -> str:
     """Aggregate-only context text. No descriptions/merchants ever."""
@@ -90,7 +87,6 @@ def build_context(txns: list[Transaction]) -> str:
                      f"expenses {exp}, net {inc - exp}")
     return "\n".join(lines)
 
-
 def build_prompt(question: str, context: str | None,
                  history: list[tuple[str, str]] | None = None) -> str:
     parts = ["You are a local accounting assistant for a plaintext "
@@ -104,23 +100,22 @@ def build_prompt(question: str, context: str | None,
     parts.append(f"User: {question}\nAssistant:")
     return "\n\n".join(parts)
 
-
 def ask(question: str, client, context: str | None = None,
         history: list[tuple[str, str]] | None = None) -> str:
     """One question -> answer text. Ollama errors propagate typed."""
     return client.chat(build_prompt(question, context, history)).strip()
 
-
 def _is_loopback(endpoint: str) -> bool:
     host = (urlparse(endpoint).hostname or "").lower()
     return host in ("127.0.0.1", "localhost", "::1")
 
-
 def make_client(model: str | None = None,
                 endpoint: str | None = None,
                 timeout: int | None = None,
-                config: dict | None = None) -> OllamaClient:
-    """OllamaClient from flags over config `ollama:` over defaults."""
+                config: dict | None = None):
+    """Designated-endpoint FailoverClient; explicit
+    --endpoint/--model pin a single endpoint (user's choice,
+    no failover beyond it)."""
     if config is None:
         from ..core.config import load_config
         config = load_config()
@@ -131,20 +126,35 @@ def make_client(model: str | None = None,
             hint="set ollama.enabled: true in "
                  "$ALEDGER_DATA/config/aledger.yaml, or use "
                  "`aledger ai expert ...` (no model needed)")
-    resolved_endpoint = endpoint or ollama.get("endpoint") \
-        or DEFAULT_ENDPOINT
-    if not _is_loopback(resolved_endpoint):
-        print(f"warning: Ollama endpoint {resolved_endpoint} is not "
-              f"loopback; aggregate financial data will leave this "
-              f"machine", file=sys.stderr)
-    return OllamaClient(
-        endpoint=resolved_endpoint,
-        model=model or ollama.get("model") or DEFAULT_MODEL,
-        timeout=int(timeout or ollama.get("timeout") or 120))
-
+    if endpoint or model:
+        resolved = endpoint or ollama.get("endpoint") \
+            or DEFAULT_ENDPOINT
+        if not _is_loopback(resolved):
+            print(f"warning: Ollama endpoint {resolved} is not "
+                  "loopback; aggregate financial data will "
+                  "leave this machine", file=sys.stderr)
+        return OllamaClient(
+            endpoint=resolved,
+            model=model or ollama.get("model") or DEFAULT_MODEL,
+            timeout=int(timeout or ollama.get("timeout") or 120))
+    from ..services.ai_endpoints import (
+        candidate_endpoints, client_from_config)
+    for entry in candidate_endpoints(config):
+        if not _is_loopback(entry["endpoint"]):
+            print(f"warning: AI endpoint {entry['name']} "
+                  f"({entry['endpoint']}) is not loopback; "
+                  "aggregate financial data may leave this "
+                  "machine if it is reached", file=sys.stderr)
+    return client_from_config(
+        config, timeout=timeout,
+        on_event=lambda e: print(
+            f"AI failover: {e['message']}", file=sys.stderr))
 
 def _coded(exc: OllamaError, model: str) -> AledgerError:
     """Map typed Ollama errors to coded CLI errors with fix hints."""
+    if isinstance(exc, OllamaCancelled):
+        return AledgerError("ollama", "AI operation cancelled",
+                            hint="nothing was written")
     if isinstance(exc, OllamaModelMissing):
         return AledgerError(
             "ollama-model", f"model {model!r} is not pulled",
@@ -160,7 +170,6 @@ def _coded(exc: OllamaError, model: str) -> AledgerError:
                  "top-expenses`")
     return AledgerError("ollama", str(exc))
 
-
 def _context_for(args) -> str | None:
     """Aggregate context, or None (--no-context / no journal yet)."""
     if args.no_context:
@@ -174,7 +183,6 @@ def _context_for(args) -> str | None:
               "(--no-context silences this)", file=sys.stderr)
         return None
     return build_context(txns)
-
 
 def _repl(client, context: str | None, input_fn) -> int:
     print("aledger ai — local model, aggregate context only. "
@@ -211,7 +219,6 @@ def _repl(client, context: str | None, input_fn) -> int:
         print(answer)
         history.append((line, answer))
 
-
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="aledger ai",
@@ -237,7 +244,6 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--verbose", action="store_true")
     add_journal_arguments(p)
     return p
-
 
 @guard
 def main(argv: list[str] | None = None, *, client=None,
@@ -272,13 +278,16 @@ def main(argv: list[str] | None = None, *, client=None,
             return err.exit_code
         raise err from exc
     if args.json:
-        print(json.dumps({"model": model, "question": question,
-                          "answer": answer,
-                          "context": bool(context)}, indent=2))
+        print(json.dumps({
+            "model": getattr(client, "model", model),
+            "question": question, "answer": answer,
+            "context": bool(context),
+            "ai_used": getattr(client, "used", None),
+            "ai_events": list(getattr(client, "events", [])
+                              or [])}, indent=2))
     else:
         print(answer)
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 
 __all__ = ["OllamaError", "OllamaUnreachable", "OllamaModelMissing",
-           "OllamaClient", "DEFAULT_ENDPOINT", "DEFAULT_MODEL",
+           "OllamaCancelled", "OllamaClient", "DEFAULT_ENDPOINT", "DEFAULT_MODEL",
            "FALLBACK_MODEL"]
 
 DEFAULT_ENDPOINT = "http://127.0.0.1:11434"
@@ -36,6 +36,11 @@ class OllamaError(Exception):
 
 class OllamaUnreachable(OllamaError):
     """Server not listening / connection failed. Start Ollama first."""
+
+
+class OllamaCancelled(OllamaError):
+    """The user cancelled the AI operation. Nothing partial
+    may be written by callers."""
 
 
 class OllamaModelMissing(OllamaError):
@@ -56,10 +61,24 @@ class OllamaClient:
                     f"{self.endpoint}/api/tags",
                     timeout=self.timeout) as resp:
                 data = json.loads(resp.read())
-        except urllib.error.URLError as exc:
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", "replace")[:300]
+            raise OllamaError(
+                f"Ollama HTTP {exc.code}: {body}",
+                status=exc.code) from exc
+        except (urllib.error.URLError, TimeoutError,
+                ConnectionError) as exc:
             raise OllamaUnreachable(
                 f"Ollama is not reachable at {self.endpoint}: {exc}") from exc
-        return [m.get("name", "") for m in data.get("models", [])]
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise OllamaError(
+                "Ollama returned a malformed response "
+                "(not JSON)") from exc
+        if not isinstance(data, dict):
+            raise OllamaError(
+                "Ollama returned a malformed response")
+        return [m.get("name", "") for m in data.get("models", [])
+                if isinstance(m, dict)]
 
     def chat(self, prompt: str, model: str | None = None) -> str:
         """POST /api/chat (non-streaming). Distinct errors, see module doc."""
@@ -111,7 +130,8 @@ class OllamaClient:
                     f"Detail: {body}", status=404) from exc
             raise OllamaError(
                 f"Ollama HTTP {exc.code}: {body}", status=exc.code) from exc
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, TimeoutError,
+                ConnectionError) as exc:
             raise OllamaUnreachable(
                 f"Ollama is not reachable at {self.endpoint}: {exc}. "
                 f"Start it: ollama serve (or systemctl --user start ollama).",

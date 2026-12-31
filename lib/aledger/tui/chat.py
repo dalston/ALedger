@@ -177,6 +177,8 @@ def _screen(stdscr, organization: str, client=None,
                               "failed\nhint: check Ollama is "
                               "running and retry")
             continue
+        for event in result.get("ai_events") or []:
+            transcript.append(f"AI failover: {event['message']}")
         transcript.append(result["answer"] or "(empty answer)")
         transcript += format_proposals(result["proposals"])
         history.append((line, result["answer"]))
@@ -221,6 +223,14 @@ def main(argv: list[str] | None = None, *, client=None) -> int:
             ollama["model"] = args.model
         if args.endpoint:
             ollama["endpoint"] = args.endpoint
+        # Explicit flags pin ONE endpoint (no failover).
+        ollama["endpoints"] = [{
+            "id": "cli-override", "name": "CLI override",
+            "endpoint": ollama.get("endpoint")
+            or "http://127.0.0.1:11434",
+            "model": ollama.get("model") or "qwen4:latest",
+            "enabled": True, "fallback": False,
+            "timeout": int(ollama.get("timeout") or 120)}]
         config = {**config, "ollama": ollama}
     return common.run(
         lambda s: _screen(s, organization, client, config))

@@ -400,6 +400,24 @@ bin/aledger import $ALEDGER_DATA/organizations/organization-1/import/prosperity.
 | Model | When | Size |
 |---|---|---|
 | `qwen4:latest` | Default | Size depends on the current `latest` tag |
+
+Settings → AI: multiple endpoint configs (name, URL, model
+browse/select from `/api/tags`, enabled, timeout, test).
+Drag rows / Alt+↑↓ / ↑↓ buttons set priority; first enabled
+is primary; the Fallback checkbox on later rows designates
+automatic failover (unreachable/timeout/model-missing only;
+unticked rows are never tried). "Use now" quick-switches
+primary and saves. Failover shows a passive bottom-right
+popup naming what failed and what is tried next. The green
+glowing "using AI" icon in the status bar cancels any running
+AI operation. Presets: Local Ollama (default, `qwen4:latest`,
+fallback model `qwen2.5:3b`) and Steve Z2 (Tailscale)
+`http://100.79.108.89:11435` (standby until you choose a model
+and tick Fallback or Use now — data leaving this machine is
+always your explicit choice). Persisted under
+`$ALEDGER_DATA/config/aledger.yaml` (`ollama.endpoints`);
+legacy `ollama.endpoint/model` migrate automatically and
+mirror the primary.
 | `qwen2.5:3b` | Fallback (low-end / fast) | ~2 GB |
 
 ```bash

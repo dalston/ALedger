@@ -38,7 +38,7 @@ _YAML_SCHEMAS = {
     "aledger.yaml": {
         "web": {"host", "port", "token", "token_required"},
         "ollama": {"endpoint", "model", "fallback_model",
-                   "enabled", "timeout"},
+                   "enabled", "timeout", "endpoints"},
         "currency": {"default", "rates_source"},
         "organizations": {"default"},
         "households": {"default"},  # legacy spelling, still read

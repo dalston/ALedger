@@ -63,6 +63,12 @@ def org_picker(data: dict) -> str:
                 f'data-name="{esc(name)}" disabled '
                 f'aria-label="Delete organization {esc(name)}" '
                 f'title="Delete organization">{_TRASH}</button>')
+        if oid == "demo" and r.get("role") in ("owner", "editor"):
+            icons += (
+                '<button class="org-icon-btn org-demo-reset-btn" '
+                'type="button" data-org="demo" disabled '
+                'aria-label="Reset Demo data to the example '
+                'dataset" title="Reset Demo data">↺</button>')
         sub = esc(oid) + (" · archived" if r.get("archived") else "")
         items.append(
             f'<div class="org-row{" current" if cur else ""}" '

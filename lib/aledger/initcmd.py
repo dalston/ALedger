@@ -274,6 +274,12 @@ def main(argv: list[str] | None = None) -> int:
               f"{result['journal']}")
         for path in result["seeded"]:
             print(f"  seeded: {path}")
+        from .services.demo import ensure_demo
+        demo = ensure_demo(root)
+        print("Demo organization: "
+              + ("created (synthetic Dallas family-of-5 data)"
+                 if demo["created"] else "present")
+              + "; reset: aledger demo reset --yes")
         return 0
     status(root, resolve_organization(args))
     return 0

@@ -21,6 +21,12 @@ def run_server(host: str = "127.0.0.1", port: int = 8080,
     management + token auth — 'local' owns every org on disk,
     regardless of users.yaml. Never use with a non-localhost bind."""
     cfg = load_config()
+    try:  # Demo org always provided; never block startup.
+        from ..services.demo import ensure_demo
+        ensure_demo(data_root())
+    except Exception as exc:  # noqa: BLE001
+        print(f"warning: Demo organization not provisioned: "
+              f"{exc}", file=sys.stderr, flush=True)
     if single_user is None:
         single_user = not (data_root() / "config" / "users.yaml").is_file()
     token = web_token() if token_required else ""

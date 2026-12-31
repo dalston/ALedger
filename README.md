@@ -23,6 +23,7 @@ bin/aledger init --example             # synthetic 6-month organization (164 txn
 bin/aledger init --empty               # empty journal + commented rules/budget templates
 
 bin/aledger status               # config, data root, journal, Ollama
+bin/aledger demo reset --yes     # reset Demo org to synthetic example data
 bin/aledger doctor               # hledger present? Ollama up? journal found?
 bin/aledger check                # parse + balance-check the journal
 bin/aledger web                  # web/API on http://127.0.0.1:8080 (token required)
@@ -480,3 +481,22 @@ into `~/.local/share/fonts/`, then `fc-cache -f` and reload.
 
 | Undo/redo | Status-bar ↩ Undo / ↪ Redo + `Ctrl+Z` / `Ctrl+Shift+Z` (`Ctrl+Y`): session-persistent transaction-edit history (account/inline/bulk/AI-assign/delete/tag/date/status/comment), survives reloads; new edit clears redo. Feedback is passive timed messages at the bottom-right of the status bar |
 | Import catch-all | No rule/learned/keyword/AI match → `expenses:uncategorized` (Uncategorized), never `expenses:household`; a legacy rules-file bare-`account2` default is ignored on import and flagged in Import preview + Rules footer |
+
+
+## Demo organization
+
+Always provided (auto-provisioned on `init`/web startup if
+missing, id `demo`, name **Demo**): synthetic family of 5
+(3 young kids), van + car, $2,000 mortgage, Dallas, TX area,
+rolling 6 months ending the current month, with budget,
+rules, and import CSVs. Reset it any time:
+
+```bash
+aledger demo reset --yes
+```
+
+or the ↺ icon on the Demo row in the organization picker /
+Settings → General → Reset Demo data (confirmation prompt).
+Prior Demo state moves to `trash/organizations/`; real
+organizations are never touched. Deterministic within a
+month, so reset is idempotent.

@@ -74,6 +74,9 @@ auto-starts a bridge-only proxy (never LAN-exposed); detail:
 <section data-settings-panel="general" role="tabpanel" hidden>
 <p>AI endpoints, models, priority, and fallbacks live in the
 AI tab.</p>
+<p>Demo organization: synthetic Dallas family-of-5 data,
+always provided. <button type="button" id="demo-reset-btn">
+Reset Demo data</button></p>
 <form method="post" action="/logout">
 <button type="submit">Log out</button></form></section>
 </div></div>"""
